@@ -231,3 +231,57 @@ todo lo que carga la GPU salvo lo imprescindible.
   no tiene ningún `[Vigilante]` ni `[Bucle] sin frames`, así que no volvió a pasar en esa sesión. Con
   el log de arrastre nuevo, la próxima vez se podrá ver si empezó justo tras soltar y con qué región.
   No se aventura diagnóstico.
+
+## Fase 4 — 100 % offline y una sola versión de three
+
+- **Una sola three (0.169.0).** Los bundles vendorizados de `@pixiv/three-vrm@2.1.3` y
+  `three-vrm-animation@2.1.3` importaban `three@0.164.1` (lo que esm.sh les resolvía por su peer
+  `^0.164.1`); ahora importan `/vendor/esm/three@0.169.0.js`, el mismo módulo que la página y que
+  `GLTFLoader`. Se borraron los dos archivos de 0.164.1. `vendor/espejo_esm.py` hace lo mismo al
+  regenerar (`THREE = "0.169.0"` y `unificar()` reescribe cualquier import del paquete three). Se
+  eligió 0.169.0 y no 0.164.1 porque ya estaba vendorizado con su `GLTFLoader` (0.164.1 habría
+  obligado a bajar otro `GLTFLoader` de internet) y porque la página está escrita contra 0.169.
+- **Riesgo conocido**: three-vrm 2.1.3 declara `three@^0.164.1` (en 0.x eso es `<0.165`): con 0.169
+  queda fuera de su rango declarado. En la app de prueba carga y funciona (ver abajo), pero **falta la
+  comparación visual** de los materiales MToon. Si se ve algo raro, revertir el commit de esta fase.
+- **Peticiones de red al arrancar**: ninguna URL externa en `web`/HTML/JS/CSS (grep de `http(s)://`
+  sin `localhost`/`127.0.0.1`/`w3.org`: 0). Todo sale de `localhost:18765`.
+- **Otras dependencias de internet en tiempo de ejecución** (Python): ninguna en la vía por defecto.
+  edge-tts y Groq ya no existen. Quedan, como opción o acción del usuario: Claude (`llm/claude.py`,
+  solo si `provider = "claude"`), la tool `buscar_en_navegador` (abre el navegador porque se pidió),
+  faster-whisper (caché local primero; solo descarga si el modelo falta, una vez) y
+  `vendor/espejo_esm.py` (herramienta para regenerar el vendor, no se ejecuta en la app). Ollama es
+  `127.0.0.1`.
+- **Verificación** (app real en ventana, entorno aislado, Hyprland anidado, `rem_chat.log` de la
+  prueba): `Multiple instances of Three.js being imported` aparecía 1 vez antes del cambio y **0**
+  después; `[VRM] OK` con las 14 expresiones; catálogo de clips cargado (172 clips, 115 activos);
+  turno en Eco con voz: dos audios con `playing` y `play() resuelto`. Captura de antes:
+  Neru bien renderizada. **Captura de después: no se pudo**: a los 6 s de arrancar la segunda prueba
+  la página dejó de recibir frames (`[Bucle] sin frames desde hace … s`, con la página viva) y `grim`
+  se quedaba colgado en el anidado. Lo más probable es que la sesión real apagara la pantalla por
+  inactividad (Esteban no estaba); no se encendió para no tocar su escritorio. Pendiente: abrir la app
+  con la pantalla encendida y comparar con la captura de `main` (MToon, contorno, sombras), y ver un
+  clip VRMA.
+
+## Fase 6 — Morphs por nombre real
+
+- `avatar/cara.js` → `_resolverLipsyncPorPerfil(tabla, gltf)`: cada entrada `{morph, idx?, peso}` se
+  resuelve (1) por el **nombre real** de `extras.targetNames`, leído del JSON del glTF con
+  `parser.associations` (ya existía `_nombresMorph`); (2) si no, `morph` como clave de
+  `morphTargetDictionary` (perfiles viejos); (3) si no, por el índice `idx` de respaldo. Loguea cuántos
+  morphs salieron por cada vía y avisa si cae al índice.
+- `avatar/config.js`: `VISEMAS_VROID` (Fcl_MTH_A/E/I/O/U por nombre, con su índice 39-43 de respaldo,
+  y las mismas proporciones que la autodetección por vocales, afinada a ojo) y entradas en
+  `CONFIG.modelos` para los cuatro modelos. Comprobado en el JSON de cada `.vrm`: los cuatro son de
+  VRoid y comparten nombres e índices (`Fcl_MTH_*` en 25-43).
+- Comprobación automática al cargar (`_compararConVocales`): resuelve también por los binds de las
+  expresiones aa/ee/ih/oh/ou (la fuente fiable de qué morph es cada vocal) y compara malla, índice y
+  peso uno a uno.
+- **Verificado con Neru** (el modelo activo en las pruebas): "7 malla(s) con extras.targetNames;
+  morphs resueltos por nombre real 13, por clave 0, por índice de respaldo 0", "el perfil por nombre
+  **coincide** con los binds de las vocales", `VÍA ACTIVA: directo (perfil) — 13/15 visemes` (sil y pp
+  no llevan morph, a propósito), en las dos arrancadas de la app. **Pendiente**: ls15, lili y noir no
+  se cargaron en la app (la batería y los frames, ver fase 4); por el JSON tienen los mismos nombres e
+  índices, y si en alguno el perfil no resolviera nada se cae solo a la autodetección por vocales.
+  Las capturas de la boca tampoco se pudieron hacer (misma causa).
+- `rem_naenae` y `rem`, que nombraba el plan, ya no están en el proyecto (ver fase 0).

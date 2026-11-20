@@ -4,10 +4,9 @@
 // rem_avatar.html lo carga ANTES que ellos: los <script type="module"> y los
 // <script defer> se ejecutan en el orden en que aparecen en el documento.
 // Módulos vendorizados en vendor/esm/ (espejo exacto de lo que servía esm.sh,
-// ver vendor/README.md): la página carga sin internet. OJO: three-vrm y
-// three-vrm-animation traen SU propio three (0.164.1, el que esm.sh les
-// resolvía por su peer ^0.164.1), distinto del 0.169.0 de la página — así
-// funcionaba ya antes de vendorizar, y se dejó igual a propósito.
+// ver vendor/README.md): la página carga sin internet. UNA sola copia de
+// three (0.169.0): three-vrm y three-vrm-animation importan la misma que la
+// página (antes esm.sh les daba la 0.164.1 de su peer; unificado el 2026-11-19).
 import * as THREE from '/vendor/esm/three@0.169.0.js';
 import { GLTFLoader }    from '/vendor/esm/three@0.169.0/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '/vendor/esm/@pixiv/three-vrm@2.1.3.js';

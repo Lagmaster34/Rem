@@ -5,7 +5,12 @@ ya no lo necesita. Uso (desde la raíz del proyecto):
 
     venv/bin/python vendor/espejo_esm.py vendor/esm
 
-Para cambiar de versión: editar ENTRADAS y los imports de rem_avatar.html.
+Para cambiar de versión: editar THREE/ENTRADAS y los imports de avatar/dependencias.mjs.
+
+UNA sola copia de three: esm.sh le resuelve a three-vrm su peer (^0.164.1) a
+otra versión; cualquier import de un three "pelado" (/three@X, con o sin
+?target=...) se reescribe a /three@THREE, así que la página y three-vrm
+comparten la misma (2026-11-19; antes había dos, 0.164.1 y 0.169.0).
 """
 import os
 import re
@@ -13,9 +18,13 @@ import sys
 import urllib.request
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "vendor/esm"
-ENTRADAS = ["/three@0.169.0", "/three@0.169.0/examples/jsm/loaders/GLTFLoader.js",
+THREE = "0.169.0"
+ENTRADAS = [f"/three@{THREE}", "/three@0.169.0/examples/jsm/loaders/GLTFLoader.js",
             "/@pixiv/three-vrm@2.1.3", "/@pixiv/three-vrm-animation@2.1.3"]
 RE = re.compile(r'((?:from|import)\s*\(?\s*)(["\'])(/[^"\'\s]+)\2')
+RE_THREE = re.compile(r"^/three@[^/?]+(\?.*)?$")   # el paquete three en sí, no un examples/...
+def unificar(p):
+    return f"/three@{THREE}" if RE_THREE.match(p) else p
 def local(p):
     path, _, q = p.partition("?")
     path = path.replace("^", "")
@@ -28,8 +37,8 @@ while cola:
     if p in hechos: continue
     with urllib.request.urlopen("https://esm.sh" + p) as r:
         txt = r.read().decode()
-    deps = [m.group(3) for m in RE.finditer(txt)]
-    txt = RE.sub(lambda m: f'{m.group(1)}{m.group(2)}/vendor/esm/{local(m.group(3))}{m.group(2)}', txt)
+    deps = [unificar(m.group(3)) for m in RE.finditer(txt)]
+    txt = RE.sub(lambda m: f'{m.group(1)}{m.group(2)}/vendor/esm/{local(unificar(m.group(3)))}{m.group(2)}', txt)
     dst = os.path.join(OUT, local(p))
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     open(dst, "w").write(txt)
