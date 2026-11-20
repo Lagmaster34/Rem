@@ -128,7 +128,11 @@ async function normalizarVrma(url) {
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     buf = await resp.arrayBuffer();
   } catch (e) {
-    throw new Error(`no se pudo descargar (${e.message})`);
+    const err = new Error(`no se pudo descargar (${e.message})`);
+    // TypeError = la petición ni llegó (p. ej. el proceso de red de WebKit se
+    // cayó): transitorio. Un HTTP 404 no lo es.
+    err.red = e instanceof TypeError;
+    throw err;
   }
   const dv = new DataView(buf);
   if (buf.byteLength < 20 || dv.getUint32(0, true) !== MAGIC || dv.getUint32(16, true) !== JSON_T) {
@@ -230,9 +234,25 @@ function porEstadoEfectivo(est) {
   return clips ? { ...m, clips } : m;
 }
 
+// Reintenta solo los fallos de red (la petición no llegó: el proceso de red de
+// WebKit puede caerse justo al arrancar, ver CLAUDE.md), 4 veces con espera
+// creciente; un HTTP de error se devuelve tal cual.
+async function fetchConReintentos(url, opciones, intentos = 4) {
+  for (let i = 1; ; i++) {
+    try {
+      return await fetch(url, opciones);
+    } catch (e) {
+      if (i >= intentos) throw e;
+      const espera = 500 * 2 ** i;
+      console.warn(`[Red] ${url}: ${e.message} (intento ${i}/${intentos}) — reintento en ${espera} ms`);
+      await new Promise(r => setTimeout(r, espera));
+    }
+  }
+}
+
 async function cargarCatalogo() {
   try {
-    const r = await fetch(CONFIG.animaciones.catalogoUrl, { cache: 'no-cache' });
+    const r = await fetchConReintentos(CONFIG.animaciones.catalogoUrl, { cache: 'no-cache' });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     _catalogo = await r.json();
     const ids = Object.keys(_catalogo.clips ?? {});
@@ -397,6 +417,13 @@ async function _cargarClip(id) {
     console.log(`[Anim] "${id}" cargado — ${va.duration?.toFixed?.(2) ?? '?'}s`);
     return { archivo: id, va, clip: null, gen: -1 };
   } catch (e) {
+    // Un fallo de RED (el crash del proceso de red de WebKit, ver CLAUDE.md) no
+    // saca el clip del repertorio para toda la sesión: no se cachea y el
+    // siguiente pedido lo reintenta, como un tiempo agotado (_temporal).
+    if (e.red || e instanceof TypeError || /Load failed|NetworkError/i.test(e.message)) {
+      console.warn(`[Anim] "${id}": error de red (${e.message}) — se reintentará la próxima vez`);
+      return { archivo: id, error: e, _temporal: true };
+    }
     console.warn(`[Anim] "${id}" no disponible: ${e.message} — se mantiene la animación procedural`);
     _clipsFallidos.add(id);
     return { archivo: id, error: e };

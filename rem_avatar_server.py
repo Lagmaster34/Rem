@@ -544,7 +544,7 @@ async def _procesar_mensaje_chat(texto: str, t_ref: float | None = None, por_voz
     global _chat_turno_activo
     if not por_voz and _conv_activa:
         _conversacion(False, "mensaje escrito")
-    if _ptt_estado in ("iniciando", "grabando"):
+    if _ptt_estado in ("iniciando", "grabando", "deteniendo"):
         # Hablarle a Rem por texto mientras se graba haría sonar su voz
         # encima del micrófono abierto — justo lo que el push-to-talk evita.
         _broadcast_ws({"tipo": "error", "mensaje": "Estás grabando con la tecla de voz — suéltala antes de escribir."})
@@ -621,7 +621,7 @@ async def _procesar_mensaje_chat(texto: str, t_ref: float | None = None, por_voz
 # algún frontend reportando audio sonando (voz_estado), o menos de
 # [stt].espera_tras_habla_s desde el último audio.
 # Todo lo de esta sección corre en _ws_loop (un solo hilo): sin locks.
-_ptt_estado       = "idle"    # idle | iniciando | grabando | transcribiendo
+_ptt_estado       = "idle"    # idle | iniciando | grabando | deteniendo | transcribiendo
 _ptt_grabador     = None
 _ptt_tope_handle  = None      # call_later del tope de grabación
 _ptt_stop_pedido  = False     # ptt_stop llegado mientras aún se abría el micrófono
@@ -759,6 +759,7 @@ def _ptt_motivo_ocupada():
     if _ptt_estado != "idle":
         return {"iniciando": "ya se está abriendo el micrófono",
                 "grabando": "ya se está grabando",
+                "deteniendo": "todavía cerrando el micrófono",
                 "transcribiendo": "todavía transcribiendo lo anterior"}[_ptt_estado]
     import personalidad as _personalidad
     nombre = _personalidad.NOMBRE_PERSONAJE
@@ -1121,6 +1122,13 @@ async def _ptt_detener(por_tope: bool = False, motivo_auto: str | None = None):
     if _ptt_estado == "iniciando":
         _ptt_stop_pedido = True
         return
+    if _ptt_estado == "deteniendo":
+        # Otro stop mientras el primero cierra el micrófono (dos pulsadores, o el
+        # detector de fin de frase y un stop a la vez). Antes el estado seguía en
+        # "grabando" durante el await de grabador.detener(), el segundo stop
+        # pasaba el chequeo y reventaba con _ptt_grabador ya en None.
+        _ptt_estado_ws("transcribiendo", nota="ya se está cerrando el micrófono")
+        return
     if _ptt_estado != "grabando":
         _ptt_stop_huerfano_t = time.monotonic()
         # Siempre se contesta (rem_ptt.py espera una confirmación): con el
@@ -1138,8 +1146,18 @@ async def _ptt_detener(por_tope: bool = False, motivo_auto: str | None = None):
     if _ptt_tope_handle is not None:
         _ptt_tope_handle.cancel()
         _ptt_tope_handle = None
+    # El estado se marca ANTES del primer await: a partir de aquí ningún otro
+    # _ptt_detener() puede tomar la misma grabación (ver la rama "deteniendo").
+    _ptt_estado = "deteniendo"
     grabador, _ptt_grabador = _ptt_grabador, None
-    audio = await asyncio.to_thread(grabador.detener)
+    try:
+        audio = await asyncio.to_thread(grabador.detener)
+    except Exception as e:
+        logger.exception("[PTT] falló al cerrar el micrófono")
+        _ptt_estado = "idle"
+        _ptt_estado_ws("idle", nota=f"falló al cerrar el micrófono: {e}")
+        _conversacion(False, "falló el micrófono")
+        return
     # Modo conversación: sonido de "micrófono cerrado"; un aviso con voz que
     # venga detrás espera a que acabe.
     retraso_aviso = 0.0

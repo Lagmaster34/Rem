@@ -192,3 +192,42 @@ tok/s) es la de la tabla de `config.toml`. El banco "después" de esta fase es l
 
 **Batería**: el portátil bajó del 68 % al 23 % en ~25 min de bancos con la GPU. Desde aquí se evitó
 todo lo que carga la GPU salvo lo imprescindible.
+
+## Fase 5 — Estabilidad
+
+- **Carrera de los dos `stop` del push-to-talk** (`rem_avatar_server._ptt_detener`): el estado seguía
+  en `"grabando"` durante el `await asyncio.to_thread(grabador.detener)`; un segundo stop en ese hueco
+  pasaba el chequeo y reventaba con `AttributeError: 'NoneType' object has no attribute 'detener'`.
+  **Pasó de verdad**: el `rem_chat.log` real del 14 nov lo tiene 3 veces (`Task exception was never
+  retrieved … _ptt_stop_de`), con SUPER+H (el `bindrt` de soltar Super manda un segundo stop). Arreglo:
+  estado nuevo `"deteniendo"`, marcado **antes** del primer await; un stop que llega entonces contesta
+  `ptt_estado: transcribiendo` con la nota "ya se está cerrando el micrófono" (rem_ptt.py siempre
+  espera una respuesta) y no hace nada más. Además, si `grabador.detener()` lanza, el estado vuelve a
+  `idle` (antes se habría quedado colgado). `_ptt_motivo_ocupada()` y el bloqueo de escribir mientras
+  se graba conocen el estado nuevo. Test nuevo `tests/test_ptt_carrera.py` (dos stop con `gather`, uno
+  escalonado en el hueco, y fallo al cerrar); **comprobado que falla con el código de `main`** (el
+  segundo stop da el `AttributeError`) y pasa con el nuevo.
+- **Log al soltar cada arrastre** (`escritorio.py`): la línea `arrastre:` ahora lleva monitor,
+  márgenes, tamaño de la capa y la región de clic (número de cajas y su caja envolvente), y 0,5 s
+  después otra línea `tras soltar (0,5 s): …` con la región ya recalculada para la posición nueva
+  (la del instante de soltar todavía es la de durante el arrastre). Es lo que pedía el pendiente de
+  CLAUDE.md para cruzar con un cuelgue que empiece justo tras soltar.
+- **Crash del proceso de red de WebKit**: en el `rem_chat.log` real (sesión del 14 nov, la última)
+  no aparece ningún `Network process crashed`, `internallyFailedLoad` ni `[VRM] error`; tampoco en
+  `lanzadores/logs/`. Las sesiones de prueba de hoy (ventana, varias recargas) tampoco. Con una sola
+  sesión real en el log no se puede decir que ya no pase; lo honesto es "no se ha vuelto a ver". La
+  página nunca dependió de la CDN en tiempo de ejecución desde el vendorizado, así que quitar la CDN
+  no cambia nada para este crash.
+- **Reintentos: qué cubrían y qué no.** WS del avatar y del chat: se reconectan siempre (sin tope). VRM:
+  8 intentos con espera exponencial (máx. 8 s) y luego se rinde. **No cubiertos** (arreglados de forma
+  acotada): (1) `Animaciones/catalogo.json` se pedía una sola vez: si fallaba, la sesión entera sin
+  clips; (2) `frases_escritorio.json`, igual: sin frases de reacción toda la sesión; (3) un `.vrma` cuya
+  descarga fallaba por red quedaba en `_clipsFallidos` y fuera del repertorio para toda la sesión.
+  Ahora (1) y (2) usan `fetchConReintentos()` (4 intentos, solo ante fallos de red, no ante un HTTP de
+  error), y (3) un error de red no se cachea ni se marca como fallido: el siguiente pedido lo
+  reintenta (como ya pasaba con un tiempo agotado). Un 404 o un `.vrma` roto siguen marcándose.
+- **Congelamiento del 10 nov**: no hay datos nuevos. El vigilante ya vuelca, si vuelve a pasar,
+  `wchan`/`syscall` del hilo principal y las pilas nativas con gdb (commit `2c07ada`); el log del 14 nov
+  no tiene ningún `[Vigilante]` ni `[Bucle] sin frames`, así que no volvió a pasar en esa sesión. Con
+  el log de arrastre nuevo, la próxima vez se podrá ver si empezó justo tras soltar y con qué región.
+  No se aventura diagnóstico.

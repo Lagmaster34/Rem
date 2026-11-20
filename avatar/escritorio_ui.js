@@ -66,7 +66,7 @@ let _prefsEscritorio = { capa: 'top', respetarBarras: true, tamano: 100 };
 // frases_escritorio.json: el servidor las tiene ya sintetizadas (frases_voz.py)
 // y suenan al instante con lipsync.
 let FRASES_ESCRITORIO = {};
-fetch('/frases_escritorio.json', { cache: 'no-cache' })
+fetchConReintentos('/frases_escritorio.json', { cache: 'no-cache' })  // clips.js
   .then(r => r.json()).then(d => { FRASES_ESCRITORIO = d; })
   .catch(e => console.warn('[Escritorio] sin frases_escritorio.json:', e));
 // «go-shujin-sama» nunca en dos reacciones seguidas: si la anterior lo llevaba, se

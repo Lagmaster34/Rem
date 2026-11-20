@@ -438,6 +438,26 @@ class AvatarEscritorio:
         # redibujado podía quedarse sin aplicar (ver "Modo overlay" en CLAUDE.md).
         self.win.queue_draw()
 
+    def _describir_capa(self):
+        """Monitor, márgenes, tamaño y región de clic, para el log (ver
+        _on_release: cruzarlo con un cuelgue que empiece justo tras soltar)."""
+        rects = [] if self.oculto else self.rects
+        if rects:
+            x0 = min(r[0] for r in rects); y0 = min(r[1] for r in rects)
+            x1 = max(r[0] + r[2] for r in rects); y1 = max(r[1] + r[3] for r in rects)
+            reg = f"{len(rects)} cajas en ({x0},{y0})-({x1},{y1})"
+        else:
+            reg = "vacía (todo click-through)"
+        ancho, alto = self.win.get_size()
+        return (f"monitor={self.monitor['nombre'] if self.monitor else '?'} "
+                f"izq={self.izq} inf={self.inf} tamaño={ancho}x{alto} | región: {reg}")
+
+    def _log_region_tras_soltar(self):
+        # La página recalcula la región cada ~90 ms: a los 0,5 s ya es la de la
+        # posición nueva (la del momento de soltar es la de durante el arrastre).
+        _log(f"tras soltar (0,5 s): {self._describir_capa()}")
+        return False
+
     def _avisar_si_no_hay_region(self):
         if not self.region_recibida:
             _log("AVISO: la página no mandó la región del cuerpo en 20 s: todo es click-through.")
@@ -687,8 +707,8 @@ class AvatarEscritorio:
             self._js("arrastreFin()")
             self.libre = (self.izq, self.inf)
             self._guardar()
-            _log(f"arrastre: {time.perf_counter() - p['t0']:.2f}s -> {self.monitor['nombre']} "
-                 f"izq={self.izq} inf={self.inf}")
+            _log(f"arrastre: {time.perf_counter() - p['t0']:.2f}s -> {self._describir_capa()}")
+            GLib.timeout_add(500, self._log_region_tras_soltar)
         elif e is None:
             pass
         elif p["armado"] and not p["movido"]:
