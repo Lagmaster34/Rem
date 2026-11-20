@@ -10,7 +10,37 @@ escritorio fijado" al final. Las secciones "Modo overlay: …" de abajo son hist
 **2026-11-19 (sesión sin supervisión, rama `mejoras/2026-11-19`)**: ver `NOTAS_SESION.md`. Yoru llama
 al usuario «go-shujin-sama» (con burla); banco `bancos/latencia.py`; una sola three (0.169.0); carrera
 de los dos `stop` del PTT arreglada; visemas por nombre real del morph; las páginas y `avatar/` pasaron
-a `web/`, las herramientas a `herramientas/` (los módulos de Python siguen en la raíz).
+a `web/`, las herramientas a `herramientas/`. **Después (rama `refactor/paquete`) el código pasó al
+paquete `yoru/`**: ver "Paquete yoru/ y lanzadores de la raíz" justo debajo.
+
+## Paquete `yoru/` y lanzadores de la raíz (2026-11-19)
+Todo el código de Python vive en `yoru/`, por función; los archivos conservan su nombre:
+
+| Subpaquete | Módulos |
+|---|---|
+| `yoru/` | `rutas.py` (la raíz del proyecto), `config.py`, `preferencias.py` |
+| `yoru/app/` | `rem_chat.py`, `rem_panel.py`, `rem_ptt.py`, `rem_escritorio.py`, `bench_chat.py` (las aplicaciones) |
+| `yoru/chat/` | `chat_sesion.py`, `personalidad.py`, `ejemplos_tono.py`, `tokens_contexto.py`, `acciones.py` |
+| `yoru/voz/` | `habla.py`, `lipsync.py`, `frases_voz.py` |
+| `yoru/stt/`, `yoru/llm/` | los paquetes `stt/` y `llm/` de siempre |
+| `yoru/servidor/` | `rem_avatar_server.py`, `modelos_vrm.py` |
+| `yoru/escritorio/` | `escritorio.py`, `webview_comun.py` |
+
+- **En la raíz solo hay lanzadores delgados** con los nombres de siempre (`rem_chat.py`, `rem_panel.py`,
+  `rem_ptt.py`, `rem_escritorio.py`, `bench_chat.py`, `lipsync.py`): `runpy.run_module("yoru.app.X",
+  run_name="__main__")`, **sin `alter_sys`**, para que `sys.argv[0]` siga siendo `rem_chat.py`. De ahí
+  saca GTK el nombre del programa: la clase de ventana (`rem_chat.py`, la de las `windowrule`) y las
+  carpetas `~/.cache/rem_chat.py` y `~/.local/share/rem_chat.py`. Los binds de Hyprland, `lanzadores/`,
+  los `.desktop`, `launch.json` y `tests/entorno_aislado.sh` los siguen llamando igual. Un punto de
+  entrada nuevo = un módulo en `yoru/app/` + su lanzador en la raíz.
+- **Imports**: siempre desde el paquete y con el mismo nombre local (`from yoru.voz import habla`,
+  `from yoru import config`, `from yoru.llm import Message`); nunca `import habla` plano.
+  `tests/test_paquete.py` revisa con `ast` TODOS los imports del proyecto, también los de dentro de
+  funciones (sin ejecutarlos), y falla con uno roto o plano.
+- **Rutas**: la raíz sale SOLO de `yoru/rutas.py` (`RAIZ`, `ruta("models", "vrm")`); `config.BASE_DIR`
+  es un alias. Ningún módulo de `yoru/` calcula la raíz desde su `__file__` (el test lo comprueba) ni
+  depende del directorio de trabajo. Los datos de ejecución siguen yendo por `config.ruta_datos()`.
+- CLIs sin lanzador: `venv/bin/python -m yoru.chat.tokens_contexto`.
 
 ## ⚠ Cambio 2026-11-04: avatar multimodelo y director de animación (leer antes que lo de abajo)
 - **Rem (rem.vrm, rem_naenae.vrm) y los 17 clips de `VRMA_MotionPack/` ("Rem anterior") salieron del
@@ -19,7 +49,7 @@ a `web/`, las herramientas a `herramientas/` (los módulos de Python siguen en l
 - Modelos en `models/vrm/` (neru, ls15, lili, noir; créditos en `models/README.md`), solo locales: `*.vrm`/`*.glb`
   en `.gitignore` y rechazados por `hooks/`. Cambio en caliente: botón 👤 / `/modelo` → `prefs_set modelo.vrm` →
   `prefs_actualizadas` → `cambiarModelo()` (desmonta con `VRMUtils.deepDispose`, `uncacheRoot`, invalida por
-  `_modeloGen`). `modelos_vrm.py` + WS `modelos_get`/`modelos_lista`.
+  `_modeloGen`). `yoru/servidor/modelos_vrm.py` + WS `modelos_get`/`modelos_lista`.
 - Autodetección por modelo: VRM 1.0 sin giro de 180° y con la pose procedural espejada (`_espejarHuesos`: x/z del
   cuaternión negados); lipsync por los binds de aa/ih/ou/ee/oh; emociones a apagar al hablar por nombre de morph.
   `CONFIG.modelos` queda solo para overrides.
@@ -50,7 +80,7 @@ no basta con copiar la carpeta.
 |------|-----------|
 | LLM | Ollama local (Qwen3.5-4B) por defecto; Claude (`claude-sonnet-5`, API de Anthropic) como alternativa |
 | TTS | Piper (`piper-tts` 1.8, CPU) con la voz de Yoru (`[tts].modelo`, por defecto `models/piper/`). Ver "Voz de Yoru (Piper)" |
-| STT | `faster-whisper` local (`stt/`), push-to-talk |
+| STT | `faster-whisper` local (`yoru/stt/`), push-to-talk |
 | GUI | GTK3 + WebKit2 (`rem_chat.py`) — la ventana del avatar con panel de chat, u overlay |
 | Avatar 3D | Three.js + `@pixiv/three-vrm` + `@pixiv/three-vrm-animation` en WebGL, vendorizados en `vendor/esm/` |
 | Ventana | GTK3 + WebKit2, `venv/bin/python` (PyGObject/pycairo instalados ahí, ver "El venv sí puede tener GTK" más abajo) |
@@ -58,29 +88,29 @@ no basta con copiar la carpeta.
 ## Archivos principales
 | Archivo | Qué hace |
 |---------|----------|
-| `rem_chat.py` | **La aplicación**: levanta el servidor HTTP/WS y abre UNA presentación, `--modo ventana` o `--modo escritorio` (sin `--modo`, el último usado; `--modo overlay` = escritorio fijado). Cambiar de modo desde el menú la reinicia. Ver "Lanzador Yoru y escritorio fijado" |
-| `escritorio.py` | El modo escritorio en GTK: la layer surface del avatar (arrastre, región de clic, cambio de monitor, posición guardada, fijar en la esquina en vivo) y la ventana de chat aparte. Ver "Modo escritorio" |
+| `rem_chat.py` (lanzador de `yoru/app/rem_chat.py`) | **La aplicación**: levanta el servidor HTTP/WS y abre UNA presentación, `--modo ventana` o `--modo escritorio` (sin `--modo`, el último usado; `--modo overlay` = escritorio fijado). Cambiar de modo desde el menú la reinicia. Ver "Lanzador Yoru y escritorio fijado" |
+| `yoru/escritorio/escritorio.py` | El modo escritorio en GTK: la layer surface del avatar (arrastre, región de clic, cambio de monitor, posición guardada, fijar en la esquina en vivo) y la ventana de chat aparte. Ver "Modo escritorio" |
 | `web/rem_chat_ventana.html` | La ventana de chat del modo escritorio: el panel de chat de siempre con su propio WebSocket (`web/avatar/chat_remoto.js`) |
-| `rem_escritorio.py` | CLI: `mostrar\|ocultar\|alternar` el avatar del modo escritorio (atajo de Hyprland, lanzador) |
-| `frases_voz.py` / `frases_escritorio.json` | Frases fijas del avatar de escritorio y su caché con voz (`cache_frases/`) |
-| `rem_avatar_server.py` | Servidor HTTP `:18765` + WebSocket `:18766` para el avatar, más la orquestación de push-to-talk (`ptt_start`/`ptt_stop`). Ver "Modo overlay: push-to-talk" más abajo |
+| `rem_escritorio.py` (lanzador de `yoru/app/rem_escritorio.py`) | CLI: `mostrar\|ocultar\|alternar` el avatar del modo escritorio (atajo de Hyprland, lanzador) |
+| `yoru/voz/frases_voz.py` / `frases_escritorio.json` | Frases fijas del avatar de escritorio y su caché con voz (`cache_frases/`) |
+| `yoru/servidor/rem_avatar_server.py` | Servidor HTTP `:18765` + WebSocket `:18766` para el avatar, más la orquestación de push-to-talk (`ptt_start`/`ptt_stop`). Ver "Modo overlay: push-to-talk" más abajo |
 | `web/rem_avatar.html` | HTML y CSS del avatar (ventana y overlay). El script vive en `web/avatar/` |
 | `web/avatar/` | Script del avatar partido en scripts clásicos que comparten ámbito global (núcleo 3D, clips, director, panel, overlay, WS). Ver `web/avatar/README.md` |
-| `bench_chat.py` | REPL de depuración: si hay servidor lo usa como cliente WS, si no lo levanta él (standalone). Ver "Puntos de entrada" más abajo |
-| `acciones.py` | Herramientas del modelo (tool calling nativo) + validación de rutas portada del viejo `Rem.py`. Ver "Acciones del sistema en rem_chat" más abajo |
-| `personalidad.py` / `ejemplos_tono.py` | System prompt + contexto dinámico / turnos few-shot del tono. Ver "Ejemplos de tono (few-shot)" |
+| `bench_chat.py` (lanzador de `yoru/app/bench_chat.py`) | REPL de depuración: si hay servidor lo usa como cliente WS, si no lo levanta él (standalone). Ver "Puntos de entrada" más abajo |
+| `yoru/chat/acciones.py` | Herramientas del modelo (tool calling nativo) + validación de rutas portada del viejo `Rem.py`. Ver "Acciones del sistema en rem_chat" más abajo |
+| `yoru/chat/personalidad.py` / `yoru/chat/ejemplos_tono.py` | System prompt + contexto dinámico / turnos few-shot del tono. Ver "Ejemplos de tono (few-shot)" |
 | `Animaciones/` | Clips `.vrma` del avatar — no van al repo, se descargan a mano. Ver `Animaciones/README.md` y "Animación de cuerpo con clips VRMA" más abajo |
-| `chat_sesion.py` | `SesionChat` + `procesar_turno()` — estado de una conversación y el turno "en crudo" contra el LLM, compartido entre `bench_chat.py` y el panel/caja de chat de `rem_chat.py`. Ver "Panel de chat" más abajo |
-| `tokens_contexto.py` | Recorte del historial para caber en `num_ctx` + contador de tokens exacto (CLI). Ver "Recorte del historial (num_ctx)" |
-| `habla.py` | Pipeline de voz de salida de un turno (Piper -> timeline -> `enviar_audio()`), compartido entre `bench_chat.py` y `rem_chat.py`. Ver "Voz de Yoru (Piper)" |
+| `yoru/chat/chat_sesion.py` | `SesionChat` + `procesar_turno()` — estado de una conversación y el turno "en crudo" contra el LLM, compartido entre `bench_chat.py` y el panel/caja de chat de `rem_chat.py`. Ver "Panel de chat" más abajo |
+| `yoru/chat/tokens_contexto.py` | Recorte del historial para caber en `num_ctx` + contador de tokens exacto (CLI). Ver "Recorte del historial (num_ctx)" |
+| `yoru/voz/habla.py` | Pipeline de voz de salida de un turno (Piper -> timeline -> `enviar_audio()`), compartido entre `bench_chat.py` y `rem_chat.py`. Ver "Voz de Yoru (Piper)" |
 | `lipsync.py` | Alineaciones fonema→audio de Piper → timeline de visemes. Ver "Lipsync desde las duraciones del propio modelo" |
-| `stt/` | Capa de abstracción de voz de ENTRADA (STT): contrato + provider (`local.py` = faster-whisper). Ver "Modo overlay: push-to-talk" más abajo |
-| `rem_ptt.py` | CLI del push-to-talk: `rem_ptt.py start\|stop` manda `ptt_start`/`ptt_stop` al servidor por WS — pensado para atarlo a una tecla mantenida en Hyprland |
-| `llm/` | Capa de abstracción de LLM (contrato + providers). Ver "Capa de abstracción de LLM" más abajo |
-| `config.py` | Módulo compartido: carga `.env` y lee `config.toml`. Lo usan `rem_chat.py`/`bench_chat.py`/`llm/`/`habla.py` |
-| `rem_panel.py` / `web/rem_panel.html` | Panel de control: ventana GTK+WebKit aparte, cliente del servidor de `rem_chat.py`. Ver "Panel de control (`rem_panel.py`)" más abajo |
-| `webview_comun.py` | Piezas GTK+WebKit compartidas por `rem_chat.py` y `rem_panel.py`: `crear_webview()`, `cargar_con_retry()`, `redirigir_salida_a_log()` |
-| `preferencias.py` | Preferencias editables en vivo desde el panel de control, en `preferencias.json` por encima de `config.toml`. Ver "Preferencias del panel de control" más abajo |
+| `yoru/stt/` | Capa de abstracción de voz de ENTRADA (STT): contrato + provider (`local.py` = faster-whisper). Ver "Modo overlay: push-to-talk" más abajo |
+| `rem_ptt.py` (lanzador de `yoru/app/rem_ptt.py`) | CLI del push-to-talk: `rem_ptt.py start\|stop` manda `ptt_start`/`ptt_stop` al servidor por WS — pensado para atarlo a una tecla mantenida en Hyprland |
+| `yoru/llm/` | Capa de abstracción de LLM (contrato + providers). Ver "Capa de abstracción de LLM" más abajo |
+| `yoru/config.py` | Módulo compartido: carga `.env` y lee `config.toml`. Lo usan `rem_chat.py`/`bench_chat.py`/`yoru/llm/`/`yoru/voz/habla.py` |
+| `rem_panel.py` (lanzador de `yoru/app/rem_panel.py`) / `web/rem_panel.html` | Panel de control: ventana GTK+WebKit aparte, cliente del servidor de `rem_chat.py`. Ver "Panel de control (`rem_panel.py`)" más abajo |
+| `yoru/escritorio/webview_comun.py` | Piezas GTK+WebKit compartidas por `rem_chat.py` y `rem_panel.py`: `crear_webview()`, `cargar_con_retry()`, `redirigir_salida_a_log()` |
+| `yoru/preferencias.py` | Preferencias editables en vivo desde el panel de control, en `preferencias.json` por encima de `config.toml`. Ver "Preferencias del panel de control" más abajo |
 | `herramientas/catalogo_animaciones.py` | Genera/actualiza `Animaciones/catalogo.json`: mide cada `.vrma` y conserva lo curado. Ver "Catálogo de animaciones" |
 | `herramientas/` | Utilidades de desarrollo que la app no importa: `catalogo_animaciones.py`, `dump_vrm.py` (se corren desde la raíz) |
 | `bancos/` | Bancos de medida: `latencia.py` (turno hablado de punta a punta, VRAM; ver NOTAS_SESION.md), `banco_wer.py` (STT); salidas en `bancos/resultados/` |
@@ -88,26 +118,26 @@ no basta con copiar la carpeta.
 | `config.toml` | Config no sensible versionada en git (a diferencia de `.env`, que tiene los secretos) — `[llm]`/`[llm.claude]`/`[tts]`/`[app]`/`[overlay]`/`[stt]` |
 | `vendor/` | three.js / three-vrm servidos en local (espejo de esm.sh) para que el avatar cargue sin internet. Ver `vendor/README.md` |
 
-## Capa de abstracción de LLM (`llm/`)
+## Capa de abstracción de LLM (`yoru/llm/`)
 Contrato común para poder cambiar de backend (Ollama local, Claude) sin tocar a los
-consumidores (`chat_sesion.procesar_turno()`). Proveedor por defecto: **Ollama** (`llm/local.py`);
-**Claude** (`llm/claude.py`) como alternativa — ver `get_provider()` más abajo. (Groq existió como
+consumidores (`chat_sesion.procesar_turno()`). Proveedor por defecto: **Ollama** (`yoru/llm/local.py`);
+**Claude** (`yoru/llm/claude.py`) como alternativa — ver `get_provider()` más abajo. (Groq existió como
 fallback; se eliminó el 2026-11-04; el último commit que lo tiene es «Saca del repo modelos de terceros (RVC y rem.vrm) e ignóralos».)
 
-- `llm/base.py`: tipos normalizados (`Message`, `ToolSpec`, `ToolCall`, `Chunk` = `TextDelta` |
+- `yoru/llm/base.py`: tipos normalizados (`Message`, `ToolSpec`, `ToolCall`, `Chunk` = `TextDelta` |
   `ToolCallChunk` | `Done`) y el ABC `LLMProvider` con `stream_chat(system, messages, tools=None)
   -> AsyncIterator[Chunk]`. **El system prompt es un parámetro explícito, no un `Message` más en la
   lista**: Claude lo lleva como campo de nivel superior y los endpoints OpenAI-compatible como un
   mensaje del array — si se metiera en `messages`, cada provider tendría que extraerlo de ahí para
   dárselo a su API en el formato que le corresponde, y ese paso de ida y vuelta es justo donde se
   rompe el prompt caching (ver "Nada volátil en el system prompt" más arriba).
-- `llm/_retry.py`: `reintentar_con_backoff()` — retry con backoff exponencial compartido por
+- `yoru/llm/_retry.py`: `reintentar_con_backoff()` — retry con backoff exponencial compartido por
   `claude.py` y `local.py`. Solo cubre conectar y obtener el stream (si la conexión se
   corta a mitad de la respuesta ya no reintenta: reintentar ahí rehace la respuesta desde cero y
   duplicaría texto que el consumidor ya recibió). Loguea tipo + `__cause__` de cada intento (no solo
   `str(e)`), y al agotar los reintentos lanza `RuntimeError(...) from ultimo_error` — la excepción
   original queda encadenada, no se pierde detrás de un mensaje genérico.
-- `llm/local.py`: `OllamaProvider`, sobre la API **nativa** de Ollama (`/api/chat` vía `httpx`
+- `yoru/llm/local.py`: `OllamaProvider`, sobre la API **nativa** de Ollama (`/api/chat` vía `httpx`
   crudo, streaming NDJSON) — no la compatible con OpenAI (`/v1/chat/completions`), que no acepta
   `think` ni `keep_alive`. Sin API key: corre local. Modelo por defecto
   `hf.co/HauhauCS/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive:Q4_K_M`, configurable en `config.toml` →
@@ -141,7 +171,7 @@ fallback; se eliminó el 2026-11-04; el último commit que lo tiene es «Saca de
     GC lo recolecta (p. ej. un loop nuevo y descartable por turno, como el `_drenar_stream_llm()`
     del viejo `Rem.py`), esa Task se destruye a mitad de camino (`Task was destroyed but it is pending!`).
     Reproducido, diagnosticado y arreglado sacando el `break`.
-- `llm/claude.py`: `ClaudeProvider`, streaming real vía `AsyncAnthropic`. Modelo por defecto
+- `yoru/llm/claude.py`: `ClaudeProvider`, streaming real vía `AsyncAnthropic`. Modelo por defecto
   `claude-sonnet-5` (familia intermedia, no el tope Opus 5/Fable 5 — para un asistente conversacional
   de escritorio la latencia importa más que la capacidad máxima, y cada turno reenvía el system
   prompt completo aunque esté cacheado; Haiku 4.5 es la alternativa más barata/rápida si hace falta
@@ -158,7 +188,7 @@ fallback; se eliminó el 2026-11-04; el último commit que lo tiene es «Saca de
     delta (el JSON parcial no es válido hasta estar completo).
   - Cada `Done` loguea `cache_creation_input_tokens`/`cache_read_input_tokens` por turno, para
     poder verificar a simple vista que el cache realmente pega.
-- `llm/__init__.py`: `get_provider()` — decide el provider por `REM_LLM_PROVIDER` (env) >
+- `yoru/llm/__init__.py`: `get_provider()` — decide el provider por `REM_LLM_PROVIDER` (env) >
   `[llm].provider` en `config.toml` > `"ollama"` por defecto (100% local, sin API key; hoy
   `config.toml` también fija `"ollama"`). Lee `config.toml` a través de
   `config.leer_config_toml()` (ver más abajo). Si falta la API key del provider elegido
@@ -167,7 +197,7 @@ fallback; se eliminó el 2026-11-04; el último commit que lo tiene es «Saca de
   criterio que `ClaudeProvider` rechazando una `api_key` vacía en su propio
   `__init__` (`OllamaProvider` no tiene ese chequeo, no necesita key). Falla con `ValueError` claro
   si se pide un provider que no existe.
-- `llm/sentence_splitter.py`: `dividir_en_oraciones()` consume un `AsyncIterator[Chunk]` y emite
+- `yoru/llm/sentence_splitter.py`: `dividir_en_oraciones()` consume un `AsyncIterator[Chunk]` y emite
   oraciones completas apenas se detecta su final (`. ! ?` seguido de espacio, descarta fragmentos
   < 3 chars). Maneja el caso de que una oración llegue partida entre dos chunks de red. Lo usa
   `chat_sesion.procesar_turno()` para encolar cada oración hacia la voz apenas está lista (ver
@@ -185,24 +215,24 @@ cliente reusado en otro loop distinto falla así — pero **solo si el primer re
 con éxito** (una conexión que nunca se estableció, p.ej. por un 401, no deja pool que reusar, así que
 un test con una API key inválida no alcanza para reproducirlo).
 
-**`config.py`** (módulo compartido, en la raíz, no en `llm/`): `cargar_dotenv()` (carga `.env` al
+**`yoru/config.py`** (módulo compartido, en la raíz, no en `yoru/llm/`): `cargar_dotenv()` (carga `.env` al
 entorno vía `os.environ.setdefault`, tolera valores con `=` dentro gracias a `split("=", 1)` — las
 API keys pueden llevarlo) y `leer_config_toml()` (parsea `config.toml` con `tomlkit`), más un
-`leer_*()` por sección. Un solo lugar que lee `.env`/`config.toml` — `llm/__init__.py` también lo usa,
+`leer_*()` por sección. Un solo lugar que lee `.env`/`config.toml` — `yoru/llm/__init__.py` también lo usa,
 en vez de tener su propia lectura duplicada.
 
 **Banco de pruebas (`bench_chat.py`)**: un REPL de depuración con dos modos alternables en caliente (`SesionChat.cambiar_modo()`, ver "bench.py
 eliminado" más abajo): `chat <texto>` corre un turno de LLM (streaming), `voz on|off` encadena la
-respuesta al pipeline de voz (`habla.py`), `state <estado>` / `open` controlan el avatar, `modo
+respuesta al pipeline de voz (`yoru/voz/habla.py`), `state <estado>` / `open` controlan el avatar, `modo
 ia|eco`, `reset`, `quit`. Cómo llega esos comandos al avatar depende de si detectó un servidor ya
 corriendo — ver "Puntos de entrada" abajo.
 
-## Modo eco (`llm/echo.py`) y `bench.py` eliminado
+## Modo eco (`yoru/llm/echo.py`) y `bench.py` eliminado
 `EchoProvider` implementa el contrato de `LLMProvider` sin llamar a ningún modelo: busca el último
 `Message` con `role="user"` en la lista (no asume que sea el último elemento, aunque en el uso normal
 lo es) y lo emite tal cual como un único `TextDelta`, ignorando `system` y `tools` por completo, y
 cierra con `Done(reason="stop")`. Sin estado, sin cliente HTTP, sin API key — nada que inicializar.
-Registrado en el factory (`llm/__init__.py`) como provider `"echo"`, sin requerir configuración.
+Registrado en el factory (`yoru/llm/__init__.py`) como provider `"echo"`, sin requerir configuración.
 Sirve para que Rem repita con su voz lo que se escriba, sin IA de por medio: prueba TTS/lipsync/
 avatar de punta a punta sin gastar tokens ni depender de que haya red o API key.
 
@@ -236,14 +266,14 @@ TTS; `bench_chat.py` siempre pasa por `dividir_en_oraciones()`, así que un text
 oraciones se parte en llamadas `_decir()` separadas — sin efecto perceptible con texto normal, solo
 importa para probar la síntesis de una frase larga sin cortes.
 
-## Personalidad: Kuroki Yoru (`personalidad.py`)
+## Personalidad: Kuroki Yoru (`yoru/chat/personalidad.py`)
 Desde 2026-11-04 el personaje es **Kuroki Yoru**: otaku hikikomori de 19 años, fría, seca y desganada,
 que llama "sirviente" al usuario, se cree superior y en el fondo le tiene aprecio (amistad, cero
 romance). Sin signos de exclamación, "…" para las pausas, jerga otaku/internet ocasional y la
 muletilla まあ、どうでもいい. Reemplazó a la "amiga paisa" (voseo, jerga antioqueña). El prompt
 conserva las reglas duras (longitud, honestidad —corrige lo falso con burla en la primera frase—, no
 inventar, herramientas, cuándo hablar de tecnología, emoción: casi nunca etiqueta, [FELIZ] solo
-excepcional) y está en tú, no en voseo. El tono sale de los 8 ejemplos de `ejemplos_tono.py` (turnos falsos; ningún mensaje de usuario cuenta
+excepcional) y está en tú, no en voseo. El tono sale de los 8 ejemplos de `yoru/chat/ejemplos_tono.py` (turnos falsos; ningún mensaje de usuario cuenta
 algo de la vida de Esteban, ver "Ejemplos de tono"). Desde 2026-11-05 el prompt incluye "Cómo se te nota
 el aprecio" (ideas de las personalidades tsundere/bro de Nerumi, reescritas) y el modo serio se detecta
 en código (ver "Modo serio y tope de oraciones"), con su propio ejemplo por categoría.
@@ -319,14 +349,14 @@ rem_chat.py — hilo principal (Gtk.main())
 ```
 
 ## Seguridad de acciones del sistema
-Lo que queda en el árbol es lo que usan las tools de `acciones.py` (ver "Acciones del sistema en
+Lo que queda en el árbol es lo que usan las tools de `yoru/chat/acciones.py` (ver "Acciones del sistema en
 rem_chat" más abajo); el ejecutor completo del viejo `Rem.py` (`ejecutar_comando` con whitelist y
 `_args_permitidos()`, `_git_permitido()`/`_systemctl_permitido()`, mover/copiar/eliminar con
 `_mover_a_papelera()`, `descargar_archivo()` saneado, el diálogo `confirmar_accion()`) **se eliminó
 con él** — sigue en el historial de git (último commit que lo tiene: 2026-09-22, «feat: portar 4 herramientas del ejecutor de acciones a rem_chat (tool calling nativo)»), con su auditoría.
 Si se porta algo de ahí, portar también su validación, no solo la acción.
 
-- `_ruta_segura(ruta, permitir_raiz=False)` (`acciones.py`): valida que la ruta esté dentro de
+- `_ruta_segura(ruta, permitir_raiz=False)` (`yoru/chat/acciones.py`): valida que la ruta esté dentro de
   `$HOME`, que no sea `$HOME` completo (salvo `permitir_raiz=True`), que no caiga en dirs del sistema
   (`/etc`, `/root`, ...) ni en la lista negra de subrutas sensibles (`_RUTAS_PROHIBIDAS_HOME`:
   `~/.ssh`, `~/.gnupg`, `~/.config`, `~/.local/share/keyrings`, `~/.mozilla`, y el `.env`/`.git` del
@@ -340,7 +370,7 @@ Si se porta algo de ahí, portar también su validación, no solo la acción.
   pase el chequeo.
 - `apagar_pc` pasa por confirmación (`TOOLS_QUE_CONFIRMAN`) y no se ofrece en overlay
   (`TOOLS_EXCLUIDAS_OVERLAY`): ahí no hay forma de confirmar.
-- CORS restringido a `localhost` en `rem_avatar_server.py`.
+- CORS restringido a `localhost` en `yoru/servidor/rem_avatar_server.py`.
 - **El WS valida el `Origin`** (`WS_ORIGENES_PERMITIDOS`, vía `websockets.serve(origins=...)`): un
   WebSocket no tiene CORS, así que sin esto cualquier página abierta en el navegador podía conectarse
   a `ws://localhost:18766` y mandar `chat_message` (que dispara tools). Solo se aceptan
@@ -412,7 +442,7 @@ por completo. El avatar sigue siendo el de Rem. Ruta del modelo: `config.toml` �
 (`config.leer_modelo_tts()`). **Parámetros de síntesis = los del `.onnx.json` tal cual**
 (`noise_scale` 0,667, `length_scale` 1,0, `noise_w` 0,8, sin volumen): no tocarlos.
 
-- **`habla.py`**: `PiperVoice` se carga UNA vez por proceso (`_voz`) y se reusa; síntesis en CPU
+- **`yoru/voz/habla.py`**: `PiperVoice` se carga UNA vez por proceso (`_voz`) y se reusa; síntesis en CPU
   (`onnxruntime`, `CPUExecutionProvider`). `sintetizar(texto)` → `(audio int16, sample_rate,
   timeline, con_alineacion)`; el sample rate sale del `.onnx.json` (vía `AudioChunk.sample_rate`,
   22050 Hz con este modelo), nunca fijo. `decir()` la corre en `asyncio.to_thread` y escribe un WAV
@@ -422,7 +452,7 @@ por completo. El avatar sigue siendo el de Rem. Ruta del modelo: `config.toml` �
   primer turno) y cada síntesis, porque el fonemizador de Piper (espeak-ng vía
   `piper/espeakbridge.so`) es estado C global del proceso y puede haber dos workers (REPL y panel)
   sintetizando a la vez. Cada síntesis dura ~0,03-0,6 s: serializar no se nota.
-- **Ya no hay sección `voz` en `preferencias.py`** (era `voz`/`rate` de edge-tts) ni
+- **Ya no hay sección `voz` en `yoru/preferencias.py`** (era `voz`/`rate` de edge-tts) ni
   `config.leer_config_voz()`/`leer_dispositivo_rvc()`. La pestaña Voz del panel quedó con
   `seccion: null` (sin opciones, como Personalidad). Un `preferencias.json` viejo con `voz` se
   ignora con un aviso (sección desconocida), sin romper nada.
@@ -465,7 +495,7 @@ de siempre (`{t, viseme, apertura, viseme_vrm, peso_vrm}`, el frontend no cambi�
 
 - **`web/rem_avatar.html` ya no importa de esm.sh**: `vendor/esm/` es un espejo exacto de los bundles
   que esm.sh servía (regenerable con `vendor/espejo_esm.py`, ver `vendor/README.md`), servido por el
-  HTTP de `rem_avatar_server.py` (sirve todo `BASE_DIR`; `.mjs`/`.js` salen como `text/javascript`).
+  HTTP de `yoru/servidor/rem_avatar_server.py` (sirve todo `BASE_DIR`; `.mjs`/`.js` salen como `text/javascript`).
 - **Hallazgo al vendorizar: la página carga DOS copias de three.** `three@0.169.0` (página +
   `GLTFLoader`) y `three@0.164.1`, que es lo que esm.sh le resolvía al peer `^0.164.1` de
   `@pixiv/three-vrm@2.1.3` y `@pixiv/three-vrm-animation@2.1.3` (`@pixiv/three-vrm@2` sin fijar
@@ -473,11 +503,11 @@ de siempre (`{t, viseme, apertura, viseme_vrm, peso_vrm}`, el frontend no cambi�
   Así funcionaba antes y se dejó igual; unificarlas es un cambio aparte, que habría que probar.
 - **Llamadas de red en tiempo de ejecución, revisadas** (Python + HTML):
   - Ollama (`127.0.0.1:11434`) — local.
-  - Claude (`llm/claude.py`) — solo si se elige como provider; con `ollama` + `stt local` no se
+  - Claude (`yoru/llm/claude.py`) — solo si se elige como provider; con `ollama` + `stt local` no se
     toca. (Groq también estaba en esta lista; se eliminó después.)
   - **faster-whisper**: `WhisperModel("small")` pasaba por `huggingface_hub.snapshot_download`, que
     **consulta el Hub en cada arranque** aunque el modelo esté en caché (y sin red espera a que
-    falle). Arreglado en `stt/local.py`: primero `local_files_only=True`; solo si el modelo no está
+    falle). Arreglado en `yoru/stt/local.py`: primero `local_files_only=True`; solo si el modelo no está
     se descarga (una vez, con aviso en el log). En esta máquina no estaba descargado: se bajó una vez
     (~150 s) y desde ahí carga en ~0,6-1 s sin red.
   - `buscar_en_navegador` (tool) y `bench_chat.py --open` abren el navegador — acción del usuario.
@@ -526,7 +556,7 @@ hablando con la voz de Yoru y la boca moviéndose.
 **Historia (RVC/edge-tts)**: lo que había —A/B de voces de edge-tts (`es-VE-PaolaNeural` `-8%`),
 la `rr` imperfecta del modelo RVC japonés, la calibración de `num_gpu` para hacerle sitio a RVC, el
 fix de `generate_from_cache()`, el lock de RVC y su precarga— está en git hasta el commit del 2026-10-22 «feat: pestaña Animaciones del panel de control»
-(CLAUDE.md, `habla.py`, `test_voz.py`). El `SentenceSplitter` sigue igual: cada oración se encola
+(CLAUDE.md, `yoru/voz/habla.py`, `test_voz.py`). El `SentenceSplitter` sigue igual: cada oración se encola
 apenas está completa y un worker por consumidor la sintetiza mientras la anterior suena.
 
 ## Datos del modelo rem.vrm
@@ -664,7 +694,7 @@ controla un mecanismo distinto de `media-playback-requires-user-gesture`.
 - Si `play()` devuelve una promesa rechazada, se loguea el motivo (`console.error`) para poder
   diagnosticar si alguna otra política de autoplay llegara a bloquear en el futuro.
 - Se eliminó el mensaje `{"tipo": "audio_bloqueado"}` que el frontend mandaba de vuelta por
-  WebSocket y el fallback a `sounddevice` en `rem_avatar_server.py` que dependía de él — ya no hace
+  WebSocket y el fallback a `sounddevice` en `yoru/servidor/rem_avatar_server.py` que dependía de él — ya no hace
   falta, `_ws_handler` volvió a descartar todo lo que llega del cliente (solo le importa el cierre
   de conexión, para el log breve en vez de traceback). **Ya no es así**: `_ws_handler` sí procesa
   mensajes del cliente desde que existe el panel de chat (`chat_message`/`cambiar_modo`/`reset`) —
@@ -1121,8 +1151,8 @@ giro → espera → disparo al terminar. Tras 5 disparos manuales seguidos los g
 volvieron solos (prueba de que `_gestoActivo` no quedó colgado), y `bench_chat.py` con
 `clip VRMA_06` siguió funcionando igual.
 
-## WebSocket bidireccional y `chat_sesion.py`
-El WS de `:18766` es bidireccional. `_ws_handler()` en `rem_avatar_server.py` procesa lo que manda
+## WebSocket bidireccional y `yoru/chat/chat_sesion.py`
+El WS de `:18766` es bidireccional. `_ws_handler()` en `yoru/servidor/rem_avatar_server.py` procesa lo que manda
 el cliente (el panel de `web/rem_avatar.html`, o `bench_chat.py` en modo cliente), con mensajes tipados
 por un campo `tipo`:
 
@@ -1148,7 +1178,7 @@ por un campo `tipo`:
 | Python → cliente | `modo_actual` | `{modo}` | El modo activo — se manda tras cualquier cambio real |
 | Python → cliente | `error` | `{mensaje}` | Algo falló (turno ya en curso, falta API key, modo/estado inválido) |
 
-**`SesionChat` se extrajo de `bench_chat.py` a `chat_sesion.py`** (junto con una función nueva,
+**`SesionChat` se extrajo de `bench_chat.py` a `yoru/chat/chat_sesion.py`** (junto con una función nueva,
 `procesar_turno()`) para que el REPL y el panel de chat usen la misma clase en vez de dos copias.
 `procesar_turno()` es una versión "en crudo" del turno: emite cada `TextDelta` tal como llega vía
 un callback `on_delta`, sin agrupar por oración — a propósito distinta de `_chat()` en
@@ -1197,9 +1227,9 @@ aunque la ventana existe justamente para hablar con Rem. `_chat()` (REPL de `ben
 `_procesar_mensaje_chat()` (panel) eran casi idénticas salvo el destino del texto/audio — se
 unificó la parte común (armar el turno, consumir el stream, hablar por oración) en
 `chat_sesion.procesar_turno()`, y el pipeline de voz en sí (antes atado al REPL) se extrajo a
-`habla.py`.
+`yoru/voz/habla.py`.
 
-**`habla.py`**: `precargar_tts()`/`sintetizar()`/`decir()`/`worker_habla()`/`TurnoHabla`, salido
+**`yoru/voz/habla.py`**: `precargar_tts()`/`sintetizar()`/`decir()`/`worker_habla()`/`TurnoHabla`, salido
 de `bench_chat.py` (antes con el prefijo `_`). `_voz`/`_voz_lock` son module-level (una sola
 PiperVoice por proceso) — importante porque hay DOS consumidores posibles en el mismo proceso (la
 cola del REPL y la del panel, ver más abajo) que no deben cargar el modelo por duplicado ni
@@ -1231,7 +1261,7 @@ un lado nunca termina también encolado en el worker del otro — ver más abajo
 por qué esto importa para no duplicar audio.
 
 **Interruptor de voz del panel** (`_chat_voz_activa`/`set_voz_chat_activa()` en
-`rem_avatar_server.py`, mensaje WS `{tipo: "voz", activa: bool}`): equivalente a `voz on|off` del
+`yoru/servidor/rem_avatar_server.py`, mensaje WS `{tipo: "voz", activa: bool}`): equivalente a `voz on|off` del
 REPL, pero **independiente** — no hay sincronización entre los dos, cada uno controla si SUS
 PROPIOS turnos hablan. Arranca en `True` (a diferencia de `voz_activa` del REPL, que arranca en
 `False`): la ventana existe para hablar con Rem, así que el botón (🔊/🔇 en el header del panel) es
@@ -1754,7 +1784,7 @@ coincidiendo ambos con el cálculo teórico hecho a mano para descartar que fuer
 CLAUDE.md decía "WebGL por software" porque `WebKitWebProcess` no salía en
 `nvidia-smi --query-compute-apps` — pero esa consulta solo lista procesos de **cómputo** (CUDA),
 nunca los gráficos: no podía verlo aunque usara la NVIDIA. No hubo ninguna decisión detrás
-(`webview_comun.py` pide `HardwareAccelerationPolicy.ALWAYS`). Medido con la app en modo escritorio
+(`yoru/escritorio/webview_comun.py` pide `HardwareAccelerationPolicy.ALWAYS`). Medido con la app en modo escritorio
 (Hyprland anidado): el `WebKitWebProcess` tiene abierto `/dev/dri/renderD128`, que es la Intel
 (`/sys/class/drm/renderD128` → driver `i915`; la NVIDIA es `renderD129`) y ningún `/dev/nvidia*`.
 Carga las librerías EGL/GL de NVIDIA y Mesa (`libgallium`), pero dibuja en la Intel. La tabla
@@ -1770,7 +1800,7 @@ Whisper (A/B 2026-11-06: 1,70-1,79 s en los tres casos), así que esa CPU no es 
 > **Histórico (2026-11-10)**: el modo overlay ya no existe aparte: es el escritorio fijado en la
 > esquina y `--modo overlay` es su alias (ver "Lanzador Yoru y escritorio fijado"). `_crear_overlay`
 > y `_EntradaOverlay` se borraron de `rem_chat.py`; lo medido aquí (teclado dinámico, `queue_draw()`
-> tras la región, instancia única) se trasladó a `escritorio.py` o sigue valiendo.
+> tras la región, instancia única) se trasladó a `yoru/escritorio/escritorio.py` o sigue valiendo.
 
 `rem_chat.py --modo overlay` (o `config.toml` -> `[app].modo = "overlay"`) abre, en el MISMO
 proceso y con el MISMO servidor que el modo ventana, una layer surface (`gtk-layer-shell`)
@@ -1807,7 +1837,7 @@ en silencio y el llamador creía que había levantado. Ahora usa el mismo mecani
 ## Modo overlay: click-through y la caja de texto (la región interactiva la mide la PÁGINA)
 
 > **Histórico (2026-11-10)**: fijado en la esquina, la región es la del escritorio (cuerpo + caja +
-> botones + menú, por el WebSocket, no por `messageHandlers`) y el teclado lo lleva `escritorio.py`
+> botones + menú, por el WebSocket, no por `messageHandlers`) y el teclado lo lleva `yoru/escritorio/escritorio.py`
 > (`_actualizar_teclado`). La lección del teclado (ON_DEMAND fijo secuestra el teclado) sigue valiendo.
 
 El overlay es click-through en TODA la superficie salvo el rectángulo de la caja de texto — pero,
@@ -1935,11 +1965,11 @@ principal, para que el CSS `pointer-events:none`/fondo transparente aplique desd
 sin esperar al módulo — un frame de fondo oscuro sobre el escritorio real sería un parpadeo
 visible).
 
-## Modo overlay: push-to-talk (voz de entrada, `stt/`)
+## Modo overlay: push-to-talk (voz de entrada, `yoru/stt/`)
 
 > El push-to-talk vale en todos los modos; el título es de cuando se hizo para el overlay.
 
-Paquete `stt/` (mismo patrón que `llm/`): `base.py` (`STTProvider`, ABC — `transcribir(audio:
+Paquete `yoru/stt/` (mismo patrón que `yoru/llm/`): `base.py` (`STTProvider`, ABC — `transcribir(audio:
 np.ndarray) -> str`, sincrónico a propósito, ver su docstring), `local.py`
 (`LocalSTTProvider`, faster-whisper; el único provider desde que se quitó el de Groq),
 `microfono.py` (`Grabador`, captura con `sounddevice`/PortAudio sobre PipeWire, abierto SOLO entre
@@ -1966,7 +1996,7 @@ fondo y un primer `ptt_stop` real pueden coincidir.
 tecla mantenida) manda `{tipo:'ptt_start'}`/`{tipo:'ptt_stop'}` por WS al servidor de `rem_chat.py`
 y espera una confirmación (`ptt_estado`) antes de salir — nunca falla en silencio: código 0
 aceptado, 1 sin conexión/sin respuesta, 2 ignorado (con el motivo impreso). Toda la lógica vive en
-`rem_avatar_server.py` (`_ptt_iniciar()`/`_ptt_detener()`), corriendo en `_ws_loop` sin locks (un
+`yoru/servidor/rem_avatar_server.py` (`_ptt_iniciar()`/`_ptt_detener()`), corriendo en `_ws_loop` sin locks (un
 solo hilo): `ptt_start` abre `stt.microfono.Grabador` (`asyncio.to_thread`, no bloquea el loop),
 manda `ptt_estado: escuchando`; `ptt_stop` lo cierra, descarta grabaciones más cortas que
 `[stt].min_grabacion_s` (toque accidental), transcribe (`asyncio.to_thread`), muestra el texto en
@@ -2172,7 +2202,7 @@ directo contra Ollama (mismo payload que `OllamaProvider`, prompt real de ~1170 
   causa confirmada (no se muestreó la GPU). Forzar relojes en batería (`nvidia-smi -lmc`) requiere
   root y no se hizo.
 - **Ninguna medición de tok/s sin este dato**: el log `[Ollama]` de cada turno ahora termina con
-  `energía: AC (batería 18% cargando) | GPU P0→P0 (mem 6001 MHz)` (`llm/_energia.py`: `/sys/class/
+  `energía: AC (batería 18% cargando) | GPU P0→P0 (mem 6001 MHz)` (`yoru/llm/_energia.py`: `/sys/class/
   power_supply` + `nvidia-smi`, de mejor esfuerzo — `n/d` si no están). La GPU se muestrea al llegar
   el primer token y al terminar (`P3→P5`: sube a P3 un par de segundos y luego cae; mirar solo uno
   engaña). También va en `Done.usage` (`energia`, `gpu_pstate_inicio/fin`, `gpu_mem_mhz_fin`).
@@ -2225,10 +2255,10 @@ usando?" → "12.5 GB" (real: 12); "¿el disco?" → "13.8 GB libres" (real: 14 
 charla técnica: "los logs del servidor", "¿ya actualizaste el kernel?") **no viene del contexto**: es
 el propio modelo de 4B con la personalidad técnica.
 
-### Acciones del sistema en rem_chat (`acciones.py`)
+### Acciones del sistema en rem_chat (`yoru/chat/acciones.py`)
 
 rem_chat ejecuta acciones por **tool calling nativo** (`stream_chat(tools=...)`), no por JSON en el
-texto (que en modo voz se leería en voz alta). `acciones.py` tiene 4 tools: `abrir_programa` (solo
+texto (que en modo voz se leería en voz alta). `yoru/chat/acciones.py` tiene 4 tools: `abrir_programa` (solo
 resuelve contra `.desktop` instalados, nunca ejecuta un nombre arbitrario), `apagar_pc` (con
 confirmación; no se ofrece en overlay), `buscar_en_navegador` y `buscar_archivos`. Si el modelo pide
 una tool, `procesar_turno()` descarta el texto que la acompañe y habla la respuesta de
@@ -2281,12 +2311,12 @@ eliminó con `Rem.py` (recuperable del commit del 2026-09-22, «feat: portar 4 h
   confirmación tiene que funcionar en GTK/overlay (¿cómo confirma una acción destructiva una
   superficie click-through con una caja de texto?); y la regla "toda acción destructiva pasa por
   confirmación" no puede degradarse por comodidad.
-- Actualizar la regla "HERRAMIENTAS" de `personalidad.py` para que liste lo que existe.
+- Actualizar la regla "HERRAMIENTAS" de `yoru/chat/personalidad.py` para que liste lo que existe.
 
     # IMPORTANTE: 
     AL MOMENTO DE HACER COMMIT NO PONGAS TU AUDITORIA Claude/Anthropic DETRO DEL COMMIT
 
-## Recorte del historial (num_ctx) — `tokens_contexto.py`
+## Recorte del historial (num_ctx) — `yoru/chat/tokens_contexto.py`
 
 **Qué hace Ollama si el turno no cabe** (verificado 2026-11-05, Ollama 0.33.3, num_ctx 4096: system con
 un secreto, un ejemplo con otro, 40 pares de relleno): conserva el mensaje de system pero descarta los
@@ -2305,7 +2335,7 @@ toca system, tools, ejemplos ni memoria larga, ni el último mensaje. Solo con p
 - **Histéresis de 600 tok**: quitar el turno más viejo invalida la caché KV de todo el historial. Sin
   histéresis se recortaba un par por turno y cada turno pasaba de ~0,8 a ~2 s; con ella, un recorte
   grande cada varios turnos.
-- `venv/bin/python tokens_contexto.py` imprime el desglose exacto del prefijo (system, ejemplos, cada
+- `venv/bin/python -m yoru.chat.tokens_contexto` imprime el desglose exacto del prefijo (system, ejemplos, cada
   tool); con rutas de archivo como argumentos, cuenta sus tokens. Usa el tokenizador real vía Ollama
   (evicta la caché KV: nunca dentro de un turno).
 
@@ -2339,7 +2369,7 @@ con ella, 1 sin ella), pero dos corridas idénticas posteriores dieron 8 y 1. Es
 la jerga: 6 de 20 turnos en una corrida, 1 de 20 en las dos siguientes, sin cambiar nada.
 
 **Tope de oraciones** (`[respuesta].max_oraciones`, 3): `_limitar_oraciones()` corta el stream al
-completar la N-ésima oración (mismo criterio que `llm/sentence_splitter`) y emite
+completar la N-ésima oración (mismo criterio que `yoru/llm/sentence_splitter`) y emite
 `Done(reason="limite_oraciones", usage=None)`. El cierre baja filtro por filtro hasta `stream_chat()`
 (decorador `_cierra_entrada`: salir de un `async for` no cierra el generador de entrada) y Ollama
 cancela la generación (`srv stop: cancel task` en su log). Lo cortado no llega al chat, a la voz ni al
@@ -2359,7 +2389,7 @@ lo aplana todo. Bugs encontrados al escribir el test: `$` en Python también cas
 (se cortaba la valla de cierre "```\n"; ahora `\Z`), y los ``` del final se cuentan en múltiplos de 3. Los casos de stream se prueban con 300 particiones aleatorias: el texto
 y lo registrado en el log tienen que salir idénticos en todas.
 
-## Ejemplos de tono (few-shot) — `ejemplos_tono.py`
+## Ejemplos de tono (few-shot) — `yoru/chat/ejemplos_tono.py`
 
 > **Histórico**: las mediciones de abajo (jerga, "chimba", tú/vos...) son de la personalidad paisa,
 > reemplazada el 2026-11-04 por Kuroki Yoru (ver "Personalidad" más arriba). El mecanismo
@@ -2476,7 +2506,7 @@ El viejo par `abrime el firefox` → "De una, ya te lo abro." se quitó: **sin**
 abrí." sin abrir nada. Lo reemplaza un par donde Rem se niega a algo que no puede hacer
 (`instalame el discord`).
 
-## Preferencias del panel de control (`preferencias.py`)
+## Preferencias del panel de control (`yoru/preferencias.py`)
 
 Base del panel de control (ventana GTK+WebKit aparte, en construcción: pestañas Personalidad,
 Animaciones, Voz y Modelo — el VRM del avatar, no el LLM). `preferencias.json` (ignorado por git)
@@ -2533,7 +2563,7 @@ Se abre desde el menú del clic derecho (Abrir panel, o Ajustes ▸ en escritori
   `rem_panel.log` con `'w'` (si no, lo truncaba — mismo cuidado que `rem_chat.py`).
 - **Log** `rem_panel.log` (consola de la página incluida, vía `webview_comun.redirigir_salida_a_log()`)
   e **inspector remoto en `:9223`** (fijo, no `setdefault`: `:9222` es de `rem_chat.py`).
-- **`webview_comun.py`**: `crear_webview()`/`cargar_con_retry()`/`redirigir_salida_a_log()` salieron
+- **`yoru/escritorio/webview_comun.py`**: `crear_webview()`/`cargar_con_retry()`/`redirigir_salida_a_log()` salieron
   de `rem_chat.py` tal cual (mismo orden Settings → WebsitePolicies → WebView). Se importa después de
   fijar el entorno y, en overlay, después de `GtkLayerShell`. Verificado: la ventana sigue con
   `WebsitePolicies.autoplay = ALLOW`, `[WS] conectado` y el VRM cargado.
@@ -2818,7 +2848,7 @@ en dos corridas idénticas; la jerga, 6 y 1 de 20. Toda comparación va con 2-3 
 
 Lanzador **Yoru** (`lanzadores/rem.sh`; abre el último modo, y si ya está abierto en escritorio lo
 vuelve a mostrar por WS o, si no responde, con SIGUSR1, en vez de reiniciar). Dos ventanas en el
-mismo proceso que el servidor (`escritorio.py`). Fijado en la esquina (el antiguo overlay), ver
+mismo proceso que el servidor (`yoru/escritorio/escritorio.py`). Fijado en la esquina (el antiguo overlay), ver
 "Lanzador Yoru y escritorio fijado":
 
 - **Avatar**: layer surface `rem_escritorio` (capa/tamaño en `config.toml` → `[escritorio]`, 380×620
@@ -2845,7 +2875,7 @@ Hyprland anidado; no con dos monitores físicos. Fuera de Hyprland no hay arrast
 - *Inclinación*: muelle amortiguado (~0,45 del crítico, `CONFIG.escritorio.inclinacion`) hacia
   `-vx·k` / `-vy·k`; rota la escena alrededor del punto agarrado (cuelga del cursor) y se aplica
   antes de `vrm.update()`, así pelo y falda reaccionan. Cara de sorpresa mientras se arrastra. **La
-  velocidad la calcula `escritorio.py`** (filtro de 60 ms con sus marcas de tiempo) y la manda en
+  velocidad la calcula `yoru/escritorio/escritorio.py`** (filtro de 60 ms con sus marcas de tiempo) y la manda en
   `posicion(gx, gy, vx, vy)`: calculada en la página, con las llamadas llegando a ráfagas, daba picos
   y ceros, y en la sesión real de Esteban la inclinación no se notaba (además la ganancia era la
   mitad: 300 px/s daban ~7°; ahora ~18°). Al soltar se loguea la inclinación máxima.
@@ -2855,7 +2885,7 @@ Hyprland anidado; no con dos monitores físicos. Fuera de Hyprland no hay arrast
   0,25 s y vuelve en 0,6 s. Procedural porque ningún clip sirvió: `@KA_Sit_SwingingLegs` y
   `@KA_Sit_WithBothLegsUp` de frente se leen como sentada (la falda atraviesa los muslos) y
   `@KA_Swimming_Idle` casi no se distingue de estar de pie (vistos en capturas).
-- *Mirada al cursor* (`CONFIG.escritorio.mirarCursor`): `escritorio.py` manda `cursor(x, y)` (px de
+- *Mirada al cursor* (`CONFIG.escritorio.mirarCursor`): `yoru/escritorio/escritorio.py` manda `cursor(x, y)` (px de
   superficie, de `cursorpos` a 10 Hz, solo si cambia); se suma a la base de la mirada en
   `_miradaBase()` (ojos con `peso` 0,6, cabeza con `CONFIG.mirada.cabezaFraccion`, ~5-9°) y vuelve al
   frente tras `volverTrasS` (4 s) sin mover el ratón. Los signos de yaw/pitch se le preguntan a
@@ -2865,7 +2895,7 @@ Hyprland anidado; no con dos monitores físicos. Fuera de Hyprland no hay arrast
   clips y al inclinarse. El pelo largo y las puntas de la falda quedan fuera (atraviesan).
 - *Clics*: cara breve + vaivén; 3+ en 4 s, molesta; 5+, enojada (`recibirEmocion('angry')`, su clip
   con enfriamiento) y 7 s sin reaccionar. Sin doble clic (retrasaría todas las reacciones).
-- *Frases con voz*: los textos fijos están en `frases_escritorio.json` (versionado). `frases_voz.py`
+- *Frases con voz*: los textos fijos están en `frases_escritorio.json` (versionado). `yoru/voz/frases_voz.py`
   los sintetiza con Piper al arrancar (19 frases en ~5 s) en `cache_frases/` (ignorado por git: WAV +
   timeline; la clave es el texto tal como lo lee la voz, tras `_para_voz`, y la identidad del modelo
   Piper, así que cambiar una frase o la voz la regenera; las que sobran se borran). La página manda
@@ -2903,7 +2933,7 @@ mostrar|ocultar|alternar` (por WebSocket); el lanzador lo usa si ya hay una inst
 escritorio (SIGUSR1 queda de respaldo).
 
 **Hyprland (líneas para `hyprland.conf`, no se editan desde aquí)**: el chat flotante, sin borde y
-centrado en el monitor del avatar (`escritorio.py` enfoca ese monitor antes de mapear la ventana;
+centrado en el monitor del avatar (`yoru/escritorio/escritorio.py` enfoca ese monitor antes de mapear la ventana;
 verificado con dos salidas en el anidado, 0.56.2), y un atajo para mostrar/ocultar:
 
 ```
@@ -2950,7 +2980,7 @@ frasesVoz}` (defaults en el código), `escritorio.{capa, respetarBarras, tamano}
 y `voz.{activa, volumen}`. **La voz activa pasa a ser una preferencia**: el mensaje WS `voz` va por
 `preferencias.aplicar("voz")`, su oyente llama a `set_voz_chat_activa()` (que difunde `voz_actual` a
 avatar, chat y panel) y al levantar el servidor se lee de ahí (`_iniciar_voz_desde_prefs`). Así sobrevive
-a un reinicio (verificado). `escritorio.py` aplica `escritorio` en vivo (`set_layer`,
+a un reinicio (verificado). `yoru/escritorio/escritorio.py` aplica `escritorio` en vivo (`set_layer`,
 `set_exclusive_zone` 0/−1, `set_size_request` con la esquina inferior izquierda fija; verificado: nivel
 2→3, 380×620→456×744 y vuelta). La página del avatar recibe `avatar`/`escritorio`/`voz` por
 `window.__remPrefs` (ws.js → `aplicarPrefsGenerales`) y el volumen va al `<audio>`.
@@ -2978,7 +3008,7 @@ reacciones apagadas; baile desde el panel; ventana y overlay sin errores. VRAM c
 
 ## Voz de entrada: fin de frase, veredictos y modo conversación (etapa 5 de la fase 2)
 
-Código propio en `stt/analisis.py` (los valores de referencia salen de la guía de Nerumi; el código
+Código propio en `yoru/stt/analisis.py` (los valores de referencia salen de la guía de Nerumi; el código
 no). Umbrales y tiempos en `config.toml [stt.voz]`; el modo conversación se enciende/apaga en el
 panel (pestaña **Micrófono**, preferencia `microfono.conversacion`, activo por defecto).
 
@@ -3092,7 +3122,7 @@ que la página manda al RECIBIR el audio (en `encolarAudio()`, antes de `play()`
 que `web/avatar/cara.js` manda en el evento `playing` del `<audio>`; la línea da las dos cifras desde que
 dejaste de hablar («audio recibido en la página» y «SONANDO»). Medido: 3,34 / 3,42 / 3,78 s sonando,
 0,07-0,08 s después de recibido. La línea de STT y la de medición llevan además
-`energía: AC|batería N% …; perfil <platform_profile>, EPP <preferencia>` (`llm/_energia.py`,
+`energía: AC|batería N% …; perfil <platform_profile>, EPP <preferencia>` (`yoru/llm/_energia.py`,
 `estado_alimentacion()` + `perfil_cpu()`: solo lee `/sys`, no `nvidia-smi`, porque Whisper va en CPU),
 y la de STT el factor de tiempo real sobre el audio grabado y sobre la voz sola: con 5,7 s grabados y
 2,6 s de voz (lo que cuenta el detector), Whisper tarda ~1,6 s = 0,28× el audio, 0,6× la voz. Las cifras
@@ -3111,7 +3141,7 @@ siempre). Lo que solo se lee (`config.toml`, `.env`, modelos, catálogo) sigue e
 `tmp_audio/` también (lo sirve el HTTP; son temporales). El log dice `ENTORNO AISLADO` al arrancar.
 
 El envoltorio siembra la carpeta (si es nueva; por defecto `${TMPDIR:-/tmp}/rem_prueba.XXXXXX`, y
-siempre fuera del repo: `-d` dentro del repo se rechaza, y `config.py` aborta si `REM_DATOS` cae dentro)
+siempre fuera del repo: `-d` dentro del repo se rechaza, y `yoru/config.py` aborta si `REM_DATOS` cae dentro)
 con una COPIA de los datos reales, corre el comando con `REM_DATOS` y al terminar busca cambios y
 borrados en los archivos reales (proyecto, `lanzadores/logs/` y
 `~/.cache|~/.local/share/rem_chat.py|rem_panel.py`): si hay alguno lo lista y sale con 3.
@@ -3130,7 +3160,7 @@ correrían con una configuración distinta de la real. Los lanzadores también r
 **Auditoría de escrituras** (2026-11-06, grep de `open` w/a, `json.dump`, `write_text`, `shutil`,
 `os.remove`/`unlink`/`rmtree`, `os.replace`, `sf.write`, `makedirs`, `FileHandler` —no hay—,
 `localStorage` y redirecciones de shell en todo lo versionado): pasan por `config.ruta_datos()` o
-`REM_DATOS` preferencias, estado del escritorio, `memoria_sistema` (`acciones.py`), caché de frases,
+`REM_DATOS` preferencias, estado del escritorio, `memoria_sistema` (`yoru/chat/acciones.py`), caché de frases,
 logs, pidfile, logs de lanzadores y el localStorage (`WebContext` aislado). Fuera, justificadas:
 `tmp_audio/` (temporales servidos por el HTTP; la limpieza de WAV viejos solo podría afectar a una
 instancia real, que el envoltorio ya excluye), `herramientas/catalogo_animaciones.py` (herramienta que regenera el
@@ -3165,7 +3195,7 @@ una excepción que corta `requestAnimationFrame`, no encaja: es la primera líne
   página del avatar no manda latido…`. La página manda `latido_pagina` por el WS con el suyo.
 - **Cómo leerlo**: no sale `[GTK] vivo` → proceso de la interfaz colgado (pilas en el log; `gdb`
   solo funciona lanzando la app como hijo). Sale `[GTK] vivo` pero `[Bucle] sin frames` → la superficie
-  no recibe frames: en escritorio la página se lo dice a Python (`sin_frames`) y `escritorio.py`
+  no recibe frames: en escritorio la página se lo dice a Python (`sin_frames`) y `yoru/escritorio/escritorio.py`
   fuerza un redibujado y un commit de márgenes. Probado pausando el Hyprland anidado 9 s con SIGSTOP:
   `sin frames` a los 3 s, GTK vivo, redibujado forzado, y `vuelven a llegar frames` al reanudarlo.
   Excepciones en el frame → `[Bucle] error en el frame` con pila.
@@ -3173,7 +3203,7 @@ una excepción que corta `requestAnimationFrame`, no encaja: es la primera líne
   `[Bucle] sin frames` durante más de 3 min con la página viva, y `[Vigilante] el bucle de GTK no
   late…` con el hilo principal **dentro de `Gtk.main` sin nada de Python encima**: bloqueado en código
   nativo (GTK, WebKit o Wayland). Como GTK no corre, el `sin_frames` de la página tampoco llega a
-  `escritorio.py`: la red de seguridad de los frames no sirve contra esto. No fue el trabajo de los
+  `yoru/escritorio/escritorio.py`: la red de seguridad de los frames no sirve contra esto. No fue el trabajo de los
   commits de ese día (nada de checkout/stash, índice sin tocar, ningún archivo de la app cambió
   mientras corría; el cuelgue empezó a las ~21:07:41, antes de cualquier acción de ese turno). Las
   pilas de Python no dicen más: desde entonces, al detectar el cuelgue el vigilante también vuelca
@@ -3236,7 +3266,7 @@ chat la pinta). Solo al cambiar de modo: un arranque normal empieza de cero. Log
 `lanzadores/logs/rem-cambio-modo.log`.
 
 **El overlay se fusionó con el escritorio: «Fijar en la esquina»**, en vivo (sin reiniciar), desde el
-menú o con `--modo overlay` (alias, que además lo deja guardado). `escritorio.py`: `fijar(si)` cambia el
+menú o con `--modo overlay` (alias, que además lo deja guardado). `yoru/escritorio/escritorio.py`: `fijar(si)` cambia el
 tamaño (`config.toml [overlay]` ancho/alto × el tamaño del panel), ancla abajo a la izquierda con los
 márgenes de `[overlay]`, quita el arrastre y guarda `fijado` en `escritorio_estado.json` junto a la
 posición SUELTA (se vuelve a ella al soltar). Capa y barras: las del escritorio. Teclado: NONE salvo

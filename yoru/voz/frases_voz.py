@@ -22,7 +22,7 @@ import time
 import numpy as np
 import soundfile as sf
 
-import config
+from yoru import config
 
 FRASES_PATH = os.path.join(config.BASE_DIR, "frases_escritorio.json")
 CACHE_DIR = config.ruta_datos("cache_frases")
@@ -56,14 +56,14 @@ def grupo(nombre: str) -> list[str]:
 
 
 def _texto_voz(texto: str) -> str:
-    import chat_sesion
+    from yoru.chat import chat_sesion
     return chat_sesion._para_voz(texto).strip()
 
 
 def _identidad_modelo() -> str:
     global _id_modelo
     if _id_modelo is None:
-        import config
+        from yoru import config
         ruta = config.leer_modelo_tts()
         h = hashlib.sha256(os.path.abspath(ruta).encode())
         try:
@@ -101,7 +101,7 @@ def obtener(texto: str):
                     return wav, json.load(f)["timeline"]
             except (OSError, ValueError, KeyError):
                 pass
-        import habla
+        from yoru.voz import habla
         t0 = time.perf_counter()
         audio, sr, timeline, _alin = habla.sintetizar(voz)
         if len(audio) == 0:

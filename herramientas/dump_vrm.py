@@ -6,10 +6,15 @@ Solo se necesita el primer chunk (JSON) para leer los metadatos VRM.
 """
 
 import json
+import os
 import struct
 import sys
 
-RUTA_VRM = "models/vrm/neru.vrm"
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from yoru.rutas import ruta  # noqa: E402
+
+# Relativa a la raíz del proyecto (no al directorio desde el que se lance).
+RUTA_VRM = ruta("models", "vrm", "neru.vrm")
 
 GLB_MAGIC = b"glTF"
 CHUNK_TYPE_JSON = b"JSON"

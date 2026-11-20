@@ -10,11 +10,11 @@ import json
 import os
 
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+from yoru.rutas import RAIZ as BASE_DIR
 # Nombre corto del personaje para la interfaz ("Escríbele a Yoru…"): la página lo
 # recibe por la URL (rem_avatar_server.url_avatar()). El system prompt lo nombra aparte.
 NOMBRE_PERSONAJE = "Yoru"
-import config
+from yoru import config
 MEMORIA_LARGA_ARCHIVO   = config.ruta_datos("memoria_larga.json")
 MEMORIA_SISTEMA_ARCHIVO = config.ruta_datos("memoria_sistema.json")
 

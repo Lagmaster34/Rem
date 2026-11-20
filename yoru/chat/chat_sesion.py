@@ -19,12 +19,12 @@ consumidor decide qué hacer con el texto (on_delta) y si quiere que se hable
 import functools
 import re
 
-import config
-import personalidad
-from ejemplos_tono import EJEMPLOS_TONO
-from llm import Done, Message, TextDelta, ToolCallChunk, dividir_en_oraciones, get_provider
-from llm.echo import EchoProvider
-from tokens_contexto import PresupuestoContexto
+from yoru import config
+from yoru.chat import personalidad
+from yoru.chat.ejemplos_tono import EJEMPLOS_TONO
+from yoru.llm import Done, Message, TextDelta, ToolCallChunk, dividir_en_oraciones, get_provider
+from yoru.llm.echo import EchoProvider
+from yoru.chat.tokens_contexto import PresupuestoContexto
 
 MODOS_VALIDOS = ("ia", "eco")
 
@@ -66,7 +66,7 @@ def precargar_prefijo(tools=None):
     en caché y alternar después cuesta lo mismo que no alternar (medido
     2026-11-05: solo la primera aparición de cada variante paga la evaluación
     completa, ~0,9 s sin tools y ~1,7 s con tools; luego ~130 ms por turno)."""
-    import llm
+    from yoru import llm
     prefijo = _prefijo_fijo(personalidad.cargar_memoria_larga())
     if tools:
         llm.precargar_provider(personalidad.construir_prompt_sistema(con_herramientas=True),
@@ -715,7 +715,7 @@ async def procesar_turno(sesion, texto, memoria_larga, memoria_sistema, *,
 
     turno_habla = None
     if cola_habla is not None:
-        from habla import TurnoHabla
+        from yoru.voz.habla import TurnoHabla
         turno_habla = TurnoHabla(t_ref)
 
     tools_usadas = tools  # las de la última llamada real (para calibrar el prefijo)
@@ -767,7 +767,7 @@ async def procesar_turno(sesion, texto, memoria_larga, memoria_sistema, *,
         # Se descarta cualquier texto que el modelo haya generado junto a la
         # tool call (no se habla ni se guarda) — la respuesta real la arma
         # acciones.ejecutar_tool_async(), nunca lo que dijo el LLM en crudo.
-        import acciones
+        from yoru.chat import acciones
         call = tool_calls_recibidas[0]
         texto_completo = await acciones.ejecutar_tool_async(
             call.name, call.arguments,
@@ -776,7 +776,7 @@ async def procesar_turno(sesion, texto, memoria_larga, memoria_sistema, *,
             on_delta(texto_completo)
         if cola_habla is not None:
             if turno_habla is None:
-                from habla import TurnoHabla
+                from yoru.voz.habla import TurnoHabla
                 turno_habla = TurnoHabla(t_ref)
             cola_habla.put_nowait((_para_voz(texto_completo), turno_habla))
 

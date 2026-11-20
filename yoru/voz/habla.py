@@ -23,9 +23,9 @@ import numpy as np
 import soundfile as sf
 import sounddevice as sd
 
-import config
-import lipsync
-from rem_avatar_server import TMP_AUDIO_DIR, enviar_audio
+from yoru import config
+from yoru.voz import lipsync
+from yoru.servidor.rem_avatar_server import TMP_AUDIO_DIR, enviar_audio
 
 ESPERA_CLIENTE_S = 8.0  # tiempo máximo para que un cliente WS conecte antes del fallback local
 

@@ -8,7 +8,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from stt.analisis import ConfigVoz, FinDeFrase, es_inventada, veredicto  # noqa: E402
+from yoru.stt.analisis import ConfigVoz, FinDeFrase, es_inventada, veredicto  # noqa: E402
 
 SR = 16000
 RNG = np.random.default_rng(7)

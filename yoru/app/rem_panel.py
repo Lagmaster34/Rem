@@ -24,11 +24,8 @@ import urllib.parse
 import os
 import sys
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-if BASE_DIR not in sys.path:
-    sys.path.insert(0, BASE_DIR)
 
-import config
+from yoru import config
 LOG_PATH = config.ruta_datos("rem_panel.log")
 INSPECTOR = "127.0.0.1:9223"
 
@@ -40,8 +37,8 @@ import gi
 gi.require_version('Gtk', '3.0')
 from gi.repository import Gtk, GLib
 
-from webview_comun import cargar_con_retry, crear_webview, redirigir_salida_a_log
-import rem_avatar_server as srv
+from yoru.escritorio.webview_comun import cargar_con_retry, crear_webview, redirigir_salida_a_log
+from yoru.servidor import rem_avatar_server as srv
 
 APP_ID = "dev.rem.panel"
 URL_PANEL = f"http://localhost:{srv.HTTP_PORT}/web/rem_panel.html"
@@ -65,7 +62,7 @@ class PanelApp(Gtk.Application):
         if self.win is not None:   # segunda invocación: Gtk la reenvía acá
             self.win.present()
             return
-        import personalidad
+        from yoru.chat import personalidad
         self.win = Gtk.ApplicationWindow(application=self, title=f"{personalidad.NOMBRE_PERSONAJE} — Panel de control")
         self.win.set_default_size(ANCHO, ALTO)
         webview = crear_webview(transparente=False, prefijo="[Panel]")

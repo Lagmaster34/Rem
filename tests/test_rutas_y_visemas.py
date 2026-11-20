@@ -54,12 +54,12 @@ def test_una_sola_three_vendorizada():
 
 
 def test_urls_de_python():
-    import rem_avatar_server as srv
+    from yoru.servidor import rem_avatar_server as srv
     for url in (srv.url_avatar("ventana"), srv.url_avatar("escritorio"), srv.url_chat_ventana()):
         assert "/web/" in url, url
         assert os.path.isfile(_local(url.split(f":{srv.HTTP_PORT}", 1)[1])), url
-    panel = open(os.path.join(RAIZ, "rem_panel.py"), encoding="utf-8").read()
-    bench = open(os.path.join(RAIZ, "bench_chat.py"), encoding="utf-8").read()
+    panel = open(os.path.join(RAIZ, "yoru/app/rem_panel.py"), encoding="utf-8").read()
+    bench = open(os.path.join(RAIZ, "yoru/app/bench_chat.py"), encoding="utf-8").read()
     for texto, pag in ((panel, "web/rem_panel.html"), (bench, "web/rem_avatar.html")):
         assert f"/{pag}" in texto, pag
 
@@ -70,7 +70,7 @@ def test_herramientas_resuelven_la_raiz():
         "catalogo_animaciones", os.path.join(RAIZ, "herramientas", "catalogo_animaciones.py"))
     texto = open(spec.origin, encoding="utf-8").read()
     # Sin ejecutarlo (al importarlo no hace nada, pero por si acaso): la raíz es el padre.
-    assert "os.path.dirname(os.path.dirname(os.path.abspath(__file__)))" in texto
+    assert "from yoru.rutas import RAIZ as BASE_DIR" in texto
     assert os.path.isfile(os.path.join(RAIZ, "Animaciones", "catalogo.json"))
 
 

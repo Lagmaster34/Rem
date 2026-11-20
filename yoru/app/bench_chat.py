@@ -61,9 +61,9 @@ import urllib.error
 import urllib.request
 import webbrowser
 
-import config
-import rem_avatar_server
-from rem_avatar_server import HTTP_PORT, WS_PORT, ESTADOS_VALIDOS
+from yoru import config
+from yoru.servidor import rem_avatar_server
+from yoru.servidor.rem_avatar_server import HTTP_PORT, WS_PORT, ESTADOS_VALIDOS
 
 URL_AVATAR_BASE = f"http://localhost:{HTTP_PORT}/web/rem_avatar.html"  # sin query — para el healthcheck HTTP
 URL_AVATAR = rem_avatar_server.url_avatar()  # con ?modelo=... (config.toml [avatar]) — para abrir en el navegador
@@ -109,7 +109,7 @@ async def _chat(sesion, texto, memoria_larga, memoria_sistema, cola_habla=None,
     ([done] + tiempo de respuesta si hubo voz) — el turno en sí (historial,
     contexto dinámico, sentence-splitting hacia voz) lo hace la función
     compartida con el panel de chat de rem_chat.py, no una copia propia acá."""
-    from chat_sesion import procesar_turno
+    from yoru.chat.chat_sesion import procesar_turno
     print("Yoru> ", end="", flush=True)
 
     def _imprimir(fragmento):
@@ -158,7 +158,7 @@ async def _leer_linea(prompt):
 
 # ─── Modo STANDALONE: bench_chat.py levantó el servidor él mismo ──────
 async def repl_standalone(args):
-    import habla  # solo hace falta acá — el modo cliente no toca el TTS
+    from yoru.voz import habla  # solo hace falta acá — el modo cliente no toca el TTS
     _imprimir_ayuda()
     # Sesión COMPARTIDA con el panel de chat de rem_chat.py (si algo más en
     # este proceso lo levanta) — no una SesionChat propia del REPL. Misma
@@ -437,7 +437,7 @@ def main():
     # No hay servidor: lo levanta este proceso y corre autocontenido.
     print("No hay servidor de avatar — bench_chat.py arranca en modo STANDALONE.")
     # Antes de levantar el servidor, para solaparse con ese arranque.
-    import habla
+    from yoru.voz import habla
     threading.Thread(target=habla.precargar_tts, daemon=True).start()
 
     print("Levantando servidor del avatar (HTTP :18765, WS :18766)...")

@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import numpy as np  # noqa: E402
 
-import rem_avatar_server as srv  # noqa: E402
+from yoru.servidor import rem_avatar_server as srv  # noqa: E402
 
 
 class GrabadorLento:

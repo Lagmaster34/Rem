@@ -164,7 +164,7 @@ if __name__ == "__main__":
 
     from piper import PiperVoice
 
-    import config
+    from yoru import config
 
     FRASE = sys.argv[1] if len(sys.argv) > 1 else "Hola, Esteban. ¿Cómo estás hoy?"
     voz = PiperVoice.load(config.leer_modelo_tts(), include_alignments=True)

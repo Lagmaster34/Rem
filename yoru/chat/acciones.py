@@ -28,13 +28,13 @@ import shlex
 import subprocess
 import urllib.parse
 
-from llm import ToolSpec
+from yoru.llm import ToolSpec
 
 # ── Rutas seguras (ver CLAUDE.md "Seguridad de acciones del sistema") ──────
 _ZONA_SEGURA = os.path.realpath(os.path.expanduser("~"))
 _DIRS_PROHIBIDOS = ("/etc", "/boot", "/sys", "/proc", "/root", "/bin", "/sbin",
                     "/usr/bin", "/usr/sbin", "/lib", "/lib64")
-_PROYECTO_DIR = os.path.dirname(os.path.abspath(__file__))
+from yoru.rutas import RAIZ as _PROYECTO_DIR
 _RUTAS_PROHIBIDAS_HOME = tuple(
     os.path.realpath(os.path.expanduser(p)) for p in (
         "~/.ssh", "~/.gnupg", "~/.config", "~/.local/share/keyrings", "~/.mozilla",
@@ -76,7 +76,7 @@ _MEM_SIS_MAX = 200
 
 def _guardar_memoria_sistema(memoria_sistema):
     import json
-    import personalidad
+    from yoru.chat import personalidad
     try:
         with open(personalidad.MEMORIA_SISTEMA_ARCHIVO, "w", encoding="utf-8") as f:
             json.dump(memoria_sistema, f, ensure_ascii=False, indent=2)

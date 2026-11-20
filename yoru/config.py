@@ -5,7 +5,11 @@ Lo usan rem_chat.py, bench_chat.py, llm/ y habla.py: un solo lugar que lee
 """
 import os
 
-BASE_DIR  = os.path.dirname(os.path.abspath(__file__))
+from yoru.rutas import RAIZ, ruta
+
+# La raíz del proyecto (yoru/rutas.py). BASE_DIR se queda como alias: lo usan
+# muchos módulos y los docs.
+BASE_DIR  = RAIZ
 ENV_PATH  = os.path.join(BASE_DIR, ".env")
 TOML_PATH = os.path.join(BASE_DIR, "config.toml")
 
@@ -62,7 +66,7 @@ def leer_modelo_avatar() -> str:
     rem_avatar_server.py (que sirve todo BASE_DIR) y la consume
     web/rem_avatar.html vía el query param ?modelo=... que arma
     rem_avatar_server.url_avatar()."""
-    import preferencias
+    from yoru import preferencias
     return preferencias.obtener("modelo")["vrm"]
 
 
@@ -97,7 +101,7 @@ def leer_modo_app() -> tuple[str, bool]:
     """Modo con el que arranca rem_chat.py sin --modo: el último usado
     (preferencias.json -> app.modo, lo guarda rem_chat.py al arrancar), o
     config.toml [app].modo, o escritorio. Devuelve (modo, fijado-por-alias)."""
-    import preferencias
+    from yoru import preferencias
     return resolver_modo(preferencias.obtener("app")["modo"])
 
 

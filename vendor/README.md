@@ -1,7 +1,7 @@
 # vendor/ — módulos JS servidos en local
 
 `web/rem_avatar.html` carga three.js y three-vrm desde aquí (vía el HTTP de
-`rem_avatar_server.py`, que sirve toda la raíz del proyecto) en vez de desde
+`yoru/servidor/rem_avatar_server.py`, que sirve toda la raíz del proyecto) en vez de desde
 esm.sh: el avatar arranca sin internet.
 
 `esm/` es un **espejo exacto** de los archivos que esm.sh servía (mismos bundles

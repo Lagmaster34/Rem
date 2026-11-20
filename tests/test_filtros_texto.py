@@ -16,11 +16,11 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import config  # noqa: E402
-from chat_sesion import (EJEMPLOS_MODO_SERIO, _extraer_emocion, _limitar_oraciones,  # noqa: E402
+from yoru import config  # noqa: E402
+from yoru.chat.chat_sesion import (EJEMPLOS_MODO_SERIO, _extraer_emocion, _limitar_oraciones,  # noqa: E402
                          _para_voz, _quitar_marcas, _un_parrafo, detectar_modo_serio,
                          instruccion_modo_serio)
-from llm import Done, TextDelta  # noqa: E402
+from yoru.llm import Done, TextDelta  # noqa: E402
 
 PARTICIONES = 300
 

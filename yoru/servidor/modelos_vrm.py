@@ -14,7 +14,7 @@ import json
 import os
 import struct
 
-import config
+from yoru import config
 
 CARPETA = os.path.join(config.BASE_DIR, "models", "vrm")
 

@@ -36,9 +36,9 @@ gi.require_version('Gdk', '3.0')
 gi.require_version('GtkLayerShell', '0.1')
 from gi.repository import GtkLayerShell, Gtk, Gdk, GLib  # noqa: E402
 
-from webview_comun import cargar_con_retry, crear_webview  # noqa: E402
+from yoru.escritorio.webview_comun import cargar_con_retry, crear_webview  # noqa: E402
 
-import config  # noqa: E402
+from yoru import config  # noqa: E402
 
 BASE_DIR = config.BASE_DIR
 ESTADO_PATH = config.ruta_datos("escritorio_estado.json")
@@ -139,7 +139,7 @@ class VentanaChat:
         self.win = None
 
     def _crear(self):
-        import personalidad
+        from yoru.chat import personalidad
         win = Gtk.Window(type=Gtk.WindowType.TOPLEVEL)
         win.set_title(f"{personalidad.NOMBRE_PERSONAJE} — chat")
         win.set_default_size(self.cfg["chat_ancho"], self.cfg["chat_alto"])
@@ -187,7 +187,7 @@ class AvatarEscritorio:
         self.fijado = bool(guardado.get("fijado")) or fijar
         # Capa, barras y tamaño: preferencias del panel (pestaña Escritorio)
         # sobre config.toml [escritorio]; se aplican también en vivo.
-        import preferencias
+        from yoru import preferencias
         self.prefs = preferencias.obtener("escritorio")
         self.ancho, self.alto = self._tamano(self.prefs["tamano"])
         self.rects = []                 # región del cuerpo + interfaz, px de superficie
@@ -245,7 +245,7 @@ class AvatarEscritorio:
         # Mensajes de la página: por el WebSocket del servidor (mismo proceso),
         # no por un script message handler — ver establecer_oyente_escritorio
         # en rem_avatar_server.py (cuelgue de JavaScriptCore).
-        import rem_avatar_server
+        from yoru.servidor import rem_avatar_server
         rem_avatar_server.establecer_oyente_escritorio(
             lambda datos: GLib.idle_add(self._on_mensaje, datos))
         win.connect("realize", self.aplicar_region)
@@ -523,7 +523,7 @@ class AvatarEscritorio:
         elif accion == "chat_abrir":
             self.chat.mostrar(mon, self.hypr)
         elif accion in ("panel", "ajustes"):
-            import rem_avatar_server
+            from yoru.servidor import rem_avatar_server
             rem_avatar_server.abrir_panel(str(d.get("pestana") or "") if accion == "ajustes" else "")
         elif accion == "fijar":
             self.fijar(bool(d.get("si")))

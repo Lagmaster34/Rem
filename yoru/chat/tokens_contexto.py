@@ -158,7 +158,7 @@ class PresupuestoContexto:
 # ── Contador exacto (CLI / mediciones a mano, nunca dentro de un turno) ──────
 
 def _modelo_y_url():
-    import config
+    from yoru import config
     cfg = config.leer_config_toml().get("llm", {}).get("ollama", {})
     return (cfg.get("model", "hf.co/HauhauCS/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive:Q4_K_M"),
             cfg.get("base_url", "http://127.0.0.1:11434").rstrip("/"),
@@ -209,9 +209,9 @@ def contar_chat(system: str, mensajes: list[dict], tools=None) -> int:
 
 def informe() -> None:
     """Desglose del prefijo fijo de la ventana: system, ejemplos, cada tool."""
-    import acciones
-    import personalidad
-    from ejemplos_tono import EJEMPLOS_TONO
+    from yoru.chat import acciones
+    from yoru.chat import personalidad
+    from yoru.chat.ejemplos_tono import EJEMPLOS_TONO
 
     system = personalidad.construir_prompt_sistema(con_herramientas=False)
     system_t = personalidad.construir_prompt_sistema(con_herramientas=True)

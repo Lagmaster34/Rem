@@ -33,8 +33,10 @@ import sys
 
 import numpy as np
 
-# La raíz del proyecto: este script vive en herramientas/.
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# La raíz del proyecto sale de yoru/rutas.py (este script vive en herramientas/:
+# solo se sube un nivel para poder importar el paquete).
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from yoru.rutas import RAIZ as BASE_DIR  # noqa: E402
 ANIM_DIR = os.path.join(BASE_DIR, "Animaciones")
 CATALOGO = os.path.join(ANIM_DIR, "catalogo.json")
 

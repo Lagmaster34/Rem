@@ -49,7 +49,7 @@ Diferencias con el módulo único que hay que tener presentes al editar:
 | `escritorio_ui.js` / `escritorio.css` | Modo escritorio: inclinación al arrastrar, región de clic, reacciones, botones, menú, burbuja y fijar en la esquina |
 | `menu_ventana.js` | Menú del clic derecho de la ventana (cambiar de modo, abrir panel, cerrar) |
 | `temas.css` | Los tres temas (Synthwave, Cristal, Yoru) como tokens `--t-*`; los usan el chat, el escritorio y `web/rem_panel.html` |
-| `ws.js` | WebSocket con `rem_avatar_server.py` |
+| `ws.js` | WebSocket con `yoru/servidor/rem_avatar_server.py` |
 
 El modo escritorio (`?modo=escritorio`, `&fijo=1` fijado en la esquina; `?modo=overlay` es un
 alias de fijado) usa esta misma página con `escritorio_ui.js` en vez del panel; ver "Modo

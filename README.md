@@ -159,31 +159,27 @@ con panel de chat a la derecha.
 ## 🗂️ Estructura
 
 ```
-rem_chat.py               # LA APLICACIÓN: levanta el servidor y abre la ventana o el avatar de escritorio
-rem_panel.py              # panel de control (cliente del servidor de rem_chat.py)
-rem_ptt.py                # push-to-talk desde una tecla (start|stop por WebSocket)
-rem_escritorio.py         # mostrar|ocultar|alternar el avatar de escritorio
-bench_chat.py             # REPL de depuración: cliente del servidor, o standalone si no hay ninguno
-rem_avatar_server.py      # HTTP (sirve páginas/VRM/clips/WAV) + WebSocket bidireccional (estado/audio/chat/PTT)
-escritorio.py             # modo escritorio en GTK (layer surface arrastrable + chat aparte)
-chat_sesion.py            # SesionChat + procesar_turno() (compartido rem_chat.py / bench_chat.py)
-habla.py  lipsync.py      # voz: Piper → WAV + timeline de visemes
-personalidad.py  ejemplos_tono.py   # system prompt de Yoru y turnos de ejemplo del tono
-acciones.py  preferencias.py  config.py  config.toml  ...
-llm/                      # proveedores de LLM (Ollama, Claude, eco) + SentenceSplitter
-stt/                      # voz de entrada (faster-whisper, micrófono, fin de frase)
+rem_chat.py  rem_panel.py  rem_ptt.py  rem_escritorio.py  bench_chat.py  lipsync.py
+                          # SOLO lanzadores delgados con los nombres de siempre: ejecutan yoru/app/...
+                          # (rem_chat.py tiene que llamarse así: es la clase de ventana de GTK)
+config.toml  requirements.txt  frases_escritorio.json
+yoru/                     # todo el código de Python
+  rutas.py                #   la raíz del proyecto (única fuente de rutas)
+  config.py  preferencias.py
+  app/                    #   las aplicaciones: rem_chat, rem_panel, rem_ptt, rem_escritorio, bench_chat
+  chat/                   #   el turno: chat_sesion, personalidad, ejemplos_tono, tokens_contexto, acciones
+  voz/                    #   voz de salida: habla (Piper), lipsync, frases_voz
+  stt/                    #   voz de entrada (faster-whisper, micrófono, fin de frase)
+  llm/                    #   proveedores de LLM (Ollama, Claude, eco) + SentenceSplitter
+  servidor/               #   HTTP + WebSocket del avatar (rem_avatar_server), modelos_vrm
+  escritorio/             #   ventanas GTK: escritorio (layer surface), webview_comun
 web/                      # lo que el HTTP sirve como página
-  rem_avatar.html         #   el avatar (ventana y escritorio)
-  rem_chat_ventana.html   #   la ventana de chat del modo escritorio
-  rem_panel.html          #   el panel de control
+  rem_avatar.html  rem_chat_ventana.html  rem_panel.html
   avatar/                 #   JS y CSS del frontend (ver web/avatar/README.md)
 herramientas/             # utilidades de desarrollo (catálogo de animaciones, volcado de un .vrm)
-bancos/                   # bancos de medida: latencia.py (turno hablado), banco_wer.py (STT); resultados/
+bancos/                   # bancos de medida: latencia.py, banco_wer.py; resultados/
 tests/                    # tests + entorno aislado de pruebas
-vendor/                   # three.js / three-vrm en local (el avatar carga sin internet)
-lanzadores/               # scripts y .desktop
-Animaciones/              # clips .vrma (no van al repo) + catalogo.json
-models/                   # VRM y voz Piper (no van al repo)
+vendor/  lanzadores/  Animaciones/  models/  hooks/
 ```
 
 ---
@@ -304,7 +300,7 @@ venv/bin/python rem_chat.py   # consola del frontend volcada a rem_chat.log; ins
 
 Kuroki Yoru: fría, seca y superior, sin cariño ni romance (amistad, en el fondo). Llama al usuario
 *go-shujin-sama* con sarcasmo, nunca con sumisión. **Contradice cuando hace falta** en vez de dar
-siempre la razón. El prompt está en `personalidad.py` y el tono sale de `ejemplos_tono.py`.
+siempre la razón. El prompt está en `yoru/chat/personalidad.py` y el tono sale de `yoru/chat/ejemplos_tono.py`.
 
 ---
 

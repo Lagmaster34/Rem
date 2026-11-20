@@ -10,7 +10,7 @@ conversacion_cambio_modo.json
 conversacion_cambio_modo.json.tmp
 # Pid y modo de la instancia abierta (lo leen los lanzadores)
 rem_chat.pid
-# Frases fijas del avatar ya sintetizadas (frases_voz.py)
+# Frases fijas del avatar ya sintetizadas (yoru/voz/frases_voz.py)
 cache_frases/
 
 # Python
@@ -62,7 +62,7 @@ venv/
 # Archivos de prueba/debug
 fix_pipeline.py
 
-# Preferencias del panel de control (las edita rem_panel, ver preferencias.py)
+# Preferencias del panel de control (las edita rem_panel, ver yoru/preferencias.py)
 preferencias.json
 preferencias.json.tmp
 

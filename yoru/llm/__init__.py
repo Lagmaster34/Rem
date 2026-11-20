@@ -3,7 +3,7 @@ backend (local.py = Ollama, claude.py, echo.py). get_provider() decide cuál ins
 según configuración, sin que el resto del código sepa cuál es."""
 import os
 
-import config as _config
+from yoru import config as _config
 
 from .base import Chunk, Done, LLMProvider, Message, TextDelta, ToolCall, ToolCallChunk, ToolSpec
 from .sentence_splitter import dividir_en_oraciones

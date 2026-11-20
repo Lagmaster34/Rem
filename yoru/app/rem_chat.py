@@ -41,11 +41,10 @@ import subprocess
 import sys
 import threading
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-if BASE_DIR not in sys.path:
-    sys.path.insert(0, BASE_DIR)
+# La raíz del proyecto (ahí están el lanzador rem_*.py, lanzadores/, etc.).
+from yoru.rutas import RAIZ as BASE_DIR
 
-import config
+from yoru import config
 
 LOG_PATH = config.ruta_datos("rem_chat.log")
 
@@ -95,7 +94,7 @@ if CAPA:
 from gi.repository import Gtk, GLib
 
 # Tras el entorno y GtkLayerShell: este módulo inicializa WebKit2/GDK al importarse.
-from webview_comun import cargar_con_retry, crear_webview, redirigir_salida_a_log
+from yoru.escritorio.webview_comun import cargar_con_retry, crear_webview, redirigir_salida_a_log
 
 ANCHO_DEFAULT = 1100
 ALTO_DEFAULT  = 620
@@ -127,7 +126,7 @@ def _comprobar_instancia_unica():
     """Aborta si ya hay una instancia (o un bench_chat.py standalone con su
     propio servidor) escuchando en los puertos del avatar. Va ANTES de abrir
     el log: abrirlo con 'w' truncaría el de la instancia que sí está viva."""
-    import rem_avatar_server as srv
+    from yoru.servidor import rem_avatar_server as srv
     ocupados = [p for p in (srv.HTTP_PORT, srv.WS_PORT) if srv._puerto_activo("127.0.0.1", p)]
     if ocupados:
         detalle = ", ".join(f":{p}{_quien_ocupa(p)}" for p in ocupados)
@@ -166,13 +165,13 @@ def _borrar_pidfile():
 
 
 def _precargar_stt():
-    import stt
+    from yoru import stt
     stt.precargar_stt()
 
 
 # ── Modo ventana ──────────────────────────────────────────────────────────
 def _crear_ventana():
-    import personalidad
+    from yoru.chat import personalidad
     win = Gtk.Window(type=Gtk.WindowType.TOPLEVEL)
     win.set_title(personalidad.NOMBRE_PERSONAJE)
     win.set_default_size(ANCHO_DEFAULT, ALTO_DEFAULT)
@@ -199,7 +198,7 @@ def _cambiar_modo_app(nuevo):
     """Reinicia en otro modo: guarda la conversación, deja lanzado un proceso
     que espera a que este termine (y suelte los puertos) y arranca el modo
     nuevo con --recuperar-conversacion, y cierra este."""
-    import rem_avatar_server
+    from yoru.servidor import rem_avatar_server
     nuevo, _ = config.resolver_modo(nuevo)
     if nuevo == MODO:
         print(f"[Chat] cambio de modo ignorado: ya está en {MODO}", flush=True)
@@ -232,7 +231,7 @@ def _accion_app(d):
     accion = d.get("accion")
     print(f"[Chat] acción del menú: {accion}{' -> ' + str(d.get('modo')) if accion == 'modo' else ''}", flush=True)
     if accion == "panel":
-        import rem_avatar_server
+        from yoru.servidor import rem_avatar_server
         rem_avatar_server.abrir_panel(str(d.get("pestana") or ""))
     elif accion == "cerrar":
         Gtk.main_quit()
@@ -301,7 +300,7 @@ def _iniciar_vigilante():
     2) de una página que deja de dibujar."""
     import faulthandler
     import time
-    import rem_avatar_server as srv
+    from yoru.servidor import rem_avatar_server as srv
     estado = {"gtk": time.monotonic(), "aviso_gtk": False, "aviso_pagina": False}
 
     def latido_gtk():
@@ -371,22 +370,22 @@ def main():
     # una sola vez (habla._voz). STT: el modelo de faster-whisper, igual. La
     # voz (salida y entrada) es una capacidad de primera clase en los dos
     # modos: no hay flag para omitirlas.
-    import habla
+    from yoru.voz import habla
     threading.Thread(target=habla.precargar_tts, daemon=True).start()
     threading.Thread(target=_precargar_stt, daemon=True).start()
     # El LLM local también: sin esto el primer turno paga la carga del modelo
     # (~6,7s medidos con Ollama) y la evaluación del prefijo fijo (system +
     # tools + ejemplos de tono). No hace nada con Claude.
-    import acciones
-    import chat_sesion
+    from yoru.chat import acciones
+    from yoru.chat import chat_sesion
     threading.Thread(target=chat_sesion.precargar_prefijo,
                      args=(acciones.tools_disponibles(MODO),), daemon=True).start()
     # Frases fijas con voz (frases_voz.py): las reacciones del escritorio y los
     # avisos (micrófono, errores, confirmar), que valen en cualquier modo.
-    import frases_voz
+    from yoru.voz import frases_voz
     threading.Thread(target=frases_voz.precargar, daemon=True).start()
 
-    import rem_avatar_server
+    from yoru.servidor import rem_avatar_server
     rem_avatar_server.establecer_modo(MODO)
     try:
         if not rem_avatar_server.iniciar_servidor_avatar(permitir_reuso=False):
@@ -398,7 +397,7 @@ def main():
     _escribir_pidfile()
 
     # El último modo: el lanzador «Yoru» (sin --modo) abre este la próxima vez.
-    import preferencias
+    from yoru import preferencias
     try:
         preferencias.aplicar("app", {"modo": MODO})
     except preferencias.PreferenciaInvalida as e:
@@ -410,7 +409,7 @@ def main():
     rem_avatar_server.establecer_oyente_app(lambda d: GLib.idle_add(_accion_app, d))
 
     if MODO == "escritorio":
-        import escritorio
+        from yoru.escritorio import escritorio
         try:
             avatar, _chat = escritorio.crear_escritorio(
                 lambda fijo, aire: rem_avatar_server.url_avatar(MODO, fijo, aire),

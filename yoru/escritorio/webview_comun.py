@@ -45,7 +45,7 @@ def _contexto_aislado(prefijo):
     de él, None: el contexto por defecto de siempre (~/.cache/<programa>,
     ~/.local/share/<programa>), sin cambios."""
     global _contexto
-    import config
+    from yoru import config
     if not config.ENTORNO_AISLADO:
         return None
     if _contexto is None:

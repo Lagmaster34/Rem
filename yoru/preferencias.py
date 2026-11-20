@@ -30,7 +30,7 @@ import threading
 from dataclasses import dataclass
 from typing import Any, Callable
 
-import config
+from yoru import config
 
 ARCHIVO = config.ruta_datos("preferencias.json")
 

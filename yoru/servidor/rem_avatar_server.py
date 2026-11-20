@@ -23,11 +23,11 @@ import glob
 import shutil
 import uuid
 
-import config
+from yoru import config
 from http import HTTPStatus
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
-BASE_DIR  = os.path.dirname(os.path.abspath(__file__))
+from yoru.rutas import RAIZ as BASE_DIR   # sirve la raíz entera; ver yoru/rutas.py
 HTTP_PORT = 18765
 WS_PORT   = 18766
 
@@ -172,7 +172,7 @@ def recuperar_conversacion() -> int:
             os.remove(CONVERSACION_PATH)
         except OSError:
             pass
-    from llm.base import Message
+    from yoru.llm.base import Message
     mensajes = [m for m in datos.get("mensajes") or []
                 if isinstance(m, dict) and m.get("rol") in ("user", "assistant") and isinstance(m.get("texto"), str)]
     if not mensajes:
@@ -330,7 +330,7 @@ ESTADOS_VALIDOS = {'idle', 'talking', 'thinking', 'happy', 'sad', 'angry', 'surp
 def url_chat_ventana() -> str:
     """URL de la ventana de chat aparte del modo escritorio."""
     import urllib.parse
-    import personalidad as _personalidad
+    from yoru.chat import personalidad as _personalidad
     qs = urllib.parse.urlencode({"personaje": _personalidad.NOMBRE_PERSONAJE})
     return f"http://localhost:{HTTP_PORT}/web/rem_chat_ventana.html?{qs}"
 
@@ -341,9 +341,9 @@ def url_avatar(modo: str = "ventana", fijo: bool = False, aire: int = 0) -> str:
     que rem_chat.py y bench_chat.py no dupliquen la lectura de config.toml.
     web/rem_avatar.html lee ?modelo=... para elegir el perfil correspondiente en
     CONFIG.modelos (ver "Selección de modelo" en ese archivo)."""
-    import config as _config
+    from yoru import config as _config
     import urllib.parse
-    import personalidad as _personalidad
+    from yoru.chat import personalidad as _personalidad
     modelo = _config.leer_modelo_avatar()
     params = {"modo": modo, "modelo": modelo, "personaje": _personalidad.NOMBRE_PERSONAJE}
     if fijo:
@@ -457,7 +457,7 @@ def _iniciar_voz_desde_prefs():
     """Al levantar el servidor: la voz arranca como quedó guardada, y cada cambio
     de la sección "voz" (WS `voz`, panel) la aplica."""
     global _chat_voz_activa
-    import preferencias
+    from yoru import preferencias
     try:
         _chat_voz_activa = bool(preferencias.obtener("voz")["activa"])
     except Exception as e:
@@ -468,7 +468,7 @@ def _iniciar_voz_desde_prefs():
 def _info_llm() -> dict:
     """Proveedor y modelo del LLM activo, para mostrarlo en el panel (solo
     lectura). Sin construir el provider: no hace falta API key para esto."""
-    import config as _config
+    from yoru import config as _config
     cfg = _config.leer_config_toml().get("llm", {})
     prov = (os.environ.get("REM_LLM_PROVIDER") or str(cfg.get("provider", "ollama"))).strip().lower()
     sub = cfg.get(prov, {}) if isinstance(cfg.get(prov), dict) else {}
@@ -482,7 +482,7 @@ def _obtener_cola_habla():
     la tarea a ESE loop."""
     global _chat_cola_habla, _chat_worker_habla_task
     if _chat_cola_habla is None:
-        from habla import worker_habla
+        from yoru.voz.habla import worker_habla
         _chat_cola_habla = asyncio.Queue()
         _chat_worker_habla_task = asyncio.create_task(worker_habla(_chat_cola_habla))
     return _chat_cola_habla
@@ -497,8 +497,8 @@ def obtener_sesion_chat():
     global _chat_sesion, _chat_memoria_larga, _chat_memoria_sistema
     with _chat_lock:
         if _chat_sesion is None:
-            import personalidad
-            from chat_sesion import SesionChat
+            from yoru.chat import personalidad
+            from yoru.chat.chat_sesion import SesionChat
             _chat_sesion = SesionChat(modo_inicial="ia")
             _chat_memoria_larga = personalidad.cargar_memoria_larga()
             _chat_memoria_sistema = personalidad.cargar_memoria_sistema()
@@ -555,7 +555,7 @@ async def _procesar_mensaje_chat(texto: str, t_ref: float | None = None, por_voz
             return None
         _chat_turno_activo = True
 
-    from chat_sesion import procesar_turno
+    from yoru.chat.chat_sesion import procesar_turno
     sesion, memoria_larga, memoria_sistema = obtener_sesion_chat()
 
     enviar_estado("thinking")
@@ -579,7 +579,7 @@ async def _procesar_mensaje_chat(texto: str, t_ref: float | None = None, por_voz
         incluir_contexto = sesion.modo != "eco"
         cola_habla = _obtener_cola_habla() if _chat_voz_activa else None
         # Sin tools en modo eco: no hay LLM del otro lado que las use.
-        import acciones
+        from yoru.chat import acciones
         tools = acciones.tools_disponibles(_modo_actual) if sesion.modo != "eco" else None
         respuesta, _done, _turno = await procesar_turno(sesion, texto, memoria_larga, memoria_sistema,
                               on_delta=_on_delta, cola_habla=cola_habla,
@@ -761,7 +761,7 @@ def _ptt_motivo_ocupada():
                 "grabando": "ya se está grabando",
                 "deteniendo": "todavía cerrando el micrófono",
                 "transcribiendo": "todavía transcribiendo lo anterior"}[_ptt_estado]
-    import personalidad as _personalidad
+    from yoru.chat import personalidad as _personalidad
     nombre = _personalidad.NOMBRE_PERSONAJE
     if _chat_turno_activo:
         return f"{nombre} está respondiendo"
@@ -772,7 +772,7 @@ def _ptt_motivo_ocupada():
         return f"{nombre} está preparando su voz"
     if _ws_reproduciendo or _audio_por_confirmar():
         return f"{nombre} está hablando"
-    import stt
+    from yoru import stt
     if time.monotonic() - _ultimo_fin_habla < stt.leer_config_stt()["espera_tras_habla_s"]:
         return f"{nombre} acaba de terminar de hablar"
     return None
@@ -803,7 +803,7 @@ async def _hablar_frase(texto: str, retraso_s: float = 0.0, en_turno: bool = Fal
     """Dice una frase fija desde la caché de frases_voz (sintetizada al
     arrancar), si se puede (_motivo_no_decir_frase). Si no, queda solo en
     texto (el que la pidió ya la enseña)."""
-    import frases_voz
+    from yoru.voz import frases_voz
     if retraso_s:
         await asyncio.sleep(retraso_s)
     motivo = _motivo_no_decir_frase(en_turno)
@@ -820,7 +820,7 @@ async def _hablar_frase(texto: str, retraso_s: float = 0.0, en_turno: bool = Fal
 
 async def _decir_frase(texto: str):
     """Mensaje decir_frase de la página del avatar: una reacción fija con voz."""
-    import frases_voz
+    from yoru.voz import frases_voz
     if texto not in frases_voz.textos():
         logger.warning("[Frases] decir_frase con un texto que no está en frases_escritorio.json: %r", texto)
         return
@@ -840,7 +840,7 @@ _ultimo_aviso: dict[str, str] = {}
 def _elegir_aviso(grupo: str) -> str:
     """Una frase del grupo al azar, sin repetir la última de ese grupo."""
     import random
-    import frases_voz
+    from yoru.voz import frases_voz
     lista = frases_voz.grupo(grupo)
     if not lista:
         logger.warning("[Frases] grupo de avisos vacío o inexistente: %r", grupo)
@@ -964,7 +964,7 @@ async def _reabrir_conversacion():
     """Espera a que Yoru termine de hablar (turno, cola de voz y audio sonando,
     más el margen de eco) y reabre el micrófono en automático
     reabrir_tras_s después."""
-    import stt
+    from yoru import stt
     cfg = stt.leer_config_stt()
     try:
         limite = time.monotonic() + 120
@@ -1002,10 +1002,10 @@ async def _ptt_iniciar(auto: bool = False, espera_voz_s: float | None = None, or
     if origen != "conversacion" and _conv_tarea is not None and not _conv_tarea.done():
         _conv_tarea.cancel()   # se adelantó a mano: la reapertura pendiente sobra
 
-    import stt
-    from stt import SAMPLE_RATE
-    from stt.analisis import ConfigVoz, FinDeFrase
-    from stt.microfono import Grabador
+    from yoru import stt
+    from yoru.stt import SAMPLE_RATE
+    from yoru.stt.analisis import ConfigVoz, FinDeFrase
+    from yoru.stt.microfono import Grabador
     cfg = stt.leer_config_stt()
     _ptt_estado, _ptt_stop_pedido = "iniciando", False
     _ptt_origen = origen
@@ -1088,7 +1088,7 @@ def _quizas_adelantar(det, estado, cfg_voz, loop):
     grabador = estado.get("grabador")
     if grabador is None:
         return
-    import stt
+    from yoru import stt
     audio = grabador.instantanea()
     ad = {"fin_voz": det.fin_voz_s, "t0": time.perf_counter(), "cancelar": threading.Event()}
     ad["futuro"] = asyncio.run_coroutine_threadsafe(
@@ -1164,9 +1164,9 @@ async def _ptt_detener(por_tope: bool = False, motivo_auto: str | None = None):
     if origen == "conversacion" and _sonido("mic_cierra")[1]:
         retraso_aviso = _RETRASO_TRAS_SONIDO_S
 
-    import stt
-    from stt import SAMPLE_RATE
-    from stt.analisis import ConfigVoz, es_inventada, veredicto
+    from yoru import stt
+    from yoru.stt import SAMPLE_RATE
+    from yoru.stt.analisis import ConfigVoz, es_inventada, veredicto
     cfg = stt.leer_config_stt()
     cfg_voz = ConfigVoz.desde_config()
     dur = len(audio) / SAMPLE_RATE
@@ -1216,7 +1216,7 @@ async def _ptt_detener(por_tope: bool = False, motivo_auto: str | None = None):
         _conversacion(False, "falló la transcripción")
         _decir_aviso(frase, retraso_aviso)
         return
-    from llm._energia import estado_alimentacion, perfil_cpu
+    from yoru.llm._energia import estado_alimentacion, perfil_cpu
     energia = f"{estado_alimentacion()}; {perfil_cpu()}"
     voz_s = v.voz_ms / 1000
     print(f"  [PTT] STT ({via}): {dur:.2f}s de audio ({voz_s:.2f}s de voz) -> {t_stt:.2f}s tras cortar "
@@ -1251,7 +1251,7 @@ async def _ptt_detener(por_tope: bool = False, motivo_auto: str | None = None):
     respuesta = await _procesar_mensaje_chat(texto, t_ref=t_fin_voz, por_voz=True)
 
     # Modo conversación: la respuesta pregunta algo -> se reabre el micrófono.
-    import preferencias
+    from yoru import preferencias
     if respuesta is not None and preferencias.obtener("microfono")["conversacion"] \
             and _respuesta_pregunta(respuesta):
         global _conv_tarea
@@ -1300,7 +1300,7 @@ async def _mic_toque():
             _ptt_auto["t"] = time.perf_counter()
         await _ptt_detener(motivo_auto="manual" if _ptt_auto else None)
     elif _ptt_estado == "idle":
-        import stt
+        from yoru import stt
         await _ptt_iniciar(auto=True, origen="boton", espera_voz_s=stt.leer_config_stt()["espera_voz_toque_s"])
 
 
@@ -1314,7 +1314,7 @@ async def _mic_toque():
 # es config.toml). No es `error` a secas: ese lo muestra el panel de chat como
 # burbuja, y un parche rechazado es asunto del panel de control que lo mandó.
 async def _enviar_prefs_estado(websocket):
-    import preferencias
+    from yoru import preferencias
     # modo (ventana|escritorio): el panel avisa de lo que solo se nota en escritorio.
     await websocket.send(json.dumps({"tipo": "prefs_estado", "prefs": preferencias.todas(),
                                      "propias": preferencias.propias(), "modo": _modo_actual,
@@ -1322,7 +1322,7 @@ async def _enviar_prefs_estado(websocket):
 
 
 async def _aplicar_prefs(websocket, seccion, cambios, peticion_id=None):
-    import preferencias
+    from yoru import preferencias
     try:
         # to_thread: escribe a disco y corre los oyentes de la sección, que no
         # tienen por qué ser instantáneos — el loop del WS sigue atendiendo.
@@ -1451,7 +1451,7 @@ async def _ws_handler(websocket):
             elif tipo == "modelos_get":
                 # Los VRM locales de models/vrm/ (selector de modelo de la
                 # ventana y del panel). Solo a quien pregunta.
-                import modelos_vrm
+                from yoru.servidor import modelos_vrm
                 await websocket.send(json.dumps({
                     "tipo": "modelos_lista", "modelos": await asyncio.to_thread(modelos_vrm.listar)}))
 

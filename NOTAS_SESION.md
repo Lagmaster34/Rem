@@ -429,3 +429,141 @@ son historia. `.gitignore` no necesitó cambios. Verificado con la app en ventan
   estuvo apagada (y, en escritorio, por eso mismo el aviso de "la página no mandó la región"). El
   envoltorio confirmó "archivos reales intactos" en las 5 arrancadas.
 - **Banco final**: ver la tabla del resumen.
+
+---
+
+# Sesión 2026-11-19 (2) — paquete `yoru/` (rama `refactor/paquete`)
+
+**De dónde sale la rama**: el pedido dice "desde main", pero `main` (`2c07ada`) todavía no tiene la
+rama `mejoras/2026-11-19` (la reorganización a medias que esta tarea termina: `web/`, `herramientas/`,
+`bancos/`, este mismo archivo). Sacarla de `main` habría obligado a rehacer todo eso o a pelear con
+conflictos al fusionar. Decisión conservadora: `refactor/paquete` sale de `mejoras/2026-11-19`
+(`f84a46f`), que a su vez sale de `main`; al fusionar esta rama entra todo en orden.
+
+## Plan del paquete (escrito antes de mover nada)
+
+Criterios: **los módulos conservan su nombre de archivo** (solo cambia dónde viven), así cada import se
+reescribe de forma mecánica (`import habla` → `from yoru.voz import habla`, con el mismo nombre local)
+y `grep` sigue encontrando todo. Una sola función de rutas, `yoru/rutas.py` (`RAIZ`, `ruta(*partes)`),
+calculada desde la ubicación del paquete; `config.BASE_DIR` pasa a ser un alias de `rutas.RAIZ`.
+
+```
+yoru/
+├── __init__.py
+├── rutas.py               NUEVO: RAIZ y ruta(*partes); la única fuente de la raíz del proyecto
+├── config.py              ← config.py
+├── preferencias.py        ← preferencias.py
+├── app/                   las aplicaciones (lo que antes eran los scripts de la raíz)
+│   ├── rem_chat.py        ← rem_chat.py
+│   ├── rem_panel.py       ← rem_panel.py
+│   ├── rem_ptt.py         ← rem_ptt.py
+│   ├── rem_escritorio.py  ← rem_escritorio.py
+│   └── bench_chat.py      ← bench_chat.py
+├── chat/                  el turno de conversación
+│   ├── chat_sesion.py  personalidad.py  ejemplos_tono.py  tokens_contexto.py  acciones.py
+├── voz/                   voz de salida
+│   ├── habla.py  lipsync.py  frases_voz.py
+├── stt/                   ← stt/  (voz de entrada)
+├── llm/                   ← llm/
+├── servidor/              HTTP + WebSocket del avatar
+│   ├── rem_avatar_server.py  modelos_vrm.py
+└── escritorio/            ventanas GTK
+    ├── escritorio.py  webview_comun.py
+```
+
+En la raíz quedan solo **lanzadores delgados con los mismos nombres**: `rem_chat.py`, `rem_panel.py`,
+`rem_ptt.py`, `rem_escritorio.py`, `bench_chat.py` (binds de Hyprland, lanzadores, `.desktop`,
+`launch.json`, los tests del entorno aislado) y `lipsync.py` (lo llama `.vscode/launch.json`). Cada uno
+ejecuta su módulo con `runpy.run_module(..., run_name="__main__")`, sin tocar `sys.argv`: el
+`argv[0]` sigue siendo `rem_chat.py`, que es de donde GTK saca el nombre del programa y por tanto la
+clase de ventana (`class: rem_chat.py`, la de la `windowrule`) y las carpetas `~/.cache/rem_chat.py`.
+`tokens_contexto.py` tenía una CLI solo citada en la documentación: pasa a
+`venv/bin/python -m yoru.chat.tokens_contexto`.
+
+## Hecho
+
+- `git mv` de los 17 módulos de la raíz y de `llm/` y `stt/` a `yoru/` (historial conservado).
+  `yoru/rutas.py` nuevo; `__init__.py` en cada subpaquete.
+- **Imports**: 111 reescritos de forma mecánica (`import X` → `from yoru.<sub> import X`, `from X
+  import …` → `from yoru.<sub>.X import …`), más uno doble a mano (`import habla, stt` en
+  `bancos/banco_wer.py`). Revisión exhaustiva con `tests/test_paquete.py`: recorre con `ast` todo el
+  Python del proyecto y resuelve **122 imports de `yoru`, 81 de ellos dentro de funciones** (los "59"
+  de la sesión anterior contaban solo los módulos de la raíz; ahora entran también tests, bancos y
+  herramientas), sin ejecutar nada: módulo que existe y nombre importado que existe en su destino.
+  Comprobado que detecta un import roto dentro de una función, un nombre que no existe y un import
+  plano viejo (con un archivo temporal, ya borrado).
+- **Rutas**: la raíz sale solo de `yoru/rutas.py`. Se cambiaron los seis sitios que la calculaban con
+  su `__file__` (`config`, `acciones`, `personalidad`, `rem_avatar_server`, `rem_chat`, `rem_panel`;
+  estos dos además metían su carpeta en `sys.path`, que ya no hace falta). El resto ya pasaba por
+  `config.BASE_DIR`, ahora alias de `rutas.RAIZ`. Las herramientas también: `dump_vrm.py` abría
+  `models/vrm/neru.vrm` relativo al directorio de trabajo y ahora usa `ruta(...)`. Probado lanzando
+  `lipsync.py`, `rem_ptt.py`, `rem_escritorio.py` y las dos herramientas desde `/tmp`.
+- **Lanzadores de la raíz** (`rem_chat.py`, `rem_panel.py`, `rem_ptt.py`, `rem_escritorio.py`,
+  `bench_chat.py`, `lipsync.py`): `runpy.run_module(..., run_name="__main__")`. **Sin `alter_sys`**:
+  con `alter_sys=True` runpy reescribe `sys.argv[0]` a la ruta del módulo; sin él `argv` queda
+  intacto. Nada del código lee `argv[0]` ni `sys.modules["__main__"]`, y los dataclasses están en
+  módulos normales, así que no hay efectos laterales.
+- CLAUDE.md (sección nueva "Paquete `yoru/` y lanzadores de la raíz", la tabla de archivos y 81
+  referencias a archivo), README (Estructura), INSTALL.md (arquitectura), `web/avatar/README.md`,
+  `vendor/README.md` y dos comentarios de `.gitignore` (no hacía falta ninguna regla nueva:
+  `__pycache__/` ya cubre los del paquete y los datos de ejecución siguen en la raíz).
+
+## Verificación
+
+- Suite completa (`tests/test_*.py`, 5 archivos, incluido `test_paquete.py` nuevo), `py_compile` de
+  todo el Python y `node --check` del JS: todo bien.
+- **Prueba de humo** (entorno aislado, Hyprland anidado):
+  - Ventana: turno en Eco y en IA (47,4 tok/s, con corriente), con voz. `hyprctl clients`:
+    **`class: rem_chat.py`** (título «Yoru»). El panel abierto desde el menú de la app (que lo lanza
+    por `rem_panel.py` de la raíz): `class: rem_panel.py`, WS conectado.
+  - Escritorio: capa `namespace: rem_escritorio`, turno en Eco y en IA, ventana de chat aparte con
+    **`class: rem_chat.py`** y título «Yoru — chat» (las dos `windowrule` siguen valiendo).
+  - **Push-to-talk con un WAV**: frase de Piper («Oye Yoru, ¿qué opinas de los roguelikes?») por un
+    sumidero nulo de PipeWire como micrófono (`REM_MIC_DEVICE=pulse`, descargado al terminar),
+    `rem_ptt.py start|stop` lanzado desde `/tmp`: veredicto `enviar`, transcrito («Oye, Yoru, ¿qué
+    opinas de los rock'n'roll?», el error conocido de Whisper con «roguelike»), turno de IA con voz,
+    sonando 3,89 s después de dejar de hablar. Además dos `stop` a la vez en vivo: los dos contestan
+    "ya se está cerrando el micrófono" y hay una sola transcripción, sin traceback.
+  - Logs de las dos arrancadas: ningún error, traceback ni 404; solo `[Bucle] visibilidad: hidden`
+    al cerrar. El envoltorio: "archivos reales intactos" las dos veces.
+
+## Árbol del proyecto
+
+```
+Rem/
+├── rem_chat.py  rem_panel.py  rem_ptt.py  rem_escritorio.py  bench_chat.py  lipsync.py   (lanzadores)
+├── config.toml  requirements.txt  frases_escritorio.json
+├── README.md  INSTALL.md  CLAUDE.md  NOTAS_SESION.md
+├── yoru/
+│   ├── __init__.py  rutas.py  config.py  preferencias.py
+│   ├── app/         rem_chat.py  rem_panel.py  rem_ptt.py  rem_escritorio.py  bench_chat.py
+│   ├── chat/        chat_sesion.py  personalidad.py  ejemplos_tono.py  tokens_contexto.py  acciones.py
+│   ├── voz/         habla.py  lipsync.py  frases_voz.py
+│   ├── stt/         __init__.py  base.py  local.py  microfono.py  analisis.py
+│   ├── llm/         __init__.py  base.py  local.py  claude.py  echo.py  sentence_splitter.py  _retry.py  _energia.py
+│   ├── servidor/    rem_avatar_server.py  modelos_vrm.py
+│   └── escritorio/  escritorio.py  webview_comun.py
+├── web/
+│   ├── rem_avatar.html  rem_chat_ventana.html  rem_panel.html
+│   └── avatar/      (JS y CSS del frontend)
+├── herramientas/    catalogo_animaciones.py  dump_vrm.py
+├── bancos/          latencia.py  banco_wer.py  resultados/
+├── tests/           test_*.py  entorno_aislado.sh  anidado.lua
+├── lanzadores/      rem.sh  rem-*.sh  _comun.sh  instalar.sh  *.desktop
+├── hooks/  vendor/  models/  Animaciones/  .vscode/
+└── (no versionado: venv/  tmp_audio/  cache_frases/  preferencias.json  *.log ...)
+```
+
+## Fuera del repo: nada que cambiar
+
+Los nombres y la ubicación de todos los puntos de entrada son los mismos, y la clase de ventana sigue
+siendo `rem_chat.py` (comprobado con `hyprctl clients`), así que siguen valiendo sin tocar:
+los binds de `rem_ptt.py` (SUPER+H y el `bindrt` de Super), el de `rem_escritorio.py alternar`, las
+`windowrule` de `class rem_chat\.py` (ventana y chat), los `.desktop` instalados y los logs/cachés de
+`~/.cache/rem_chat.py`. Si en una terminal usabas `venv/bin/python tokens_contexto.py`, ahora es
+`venv/bin/python -m yoru.chat.tokens_contexto`.
+
+Decisiones dudosas, por si quieres cambiarlas: la rama sale de `mejoras/2026-11-19` y no de `main`
+(ver arriba); los módulos conservan su nombre de archivo en vez de renombrarse (p. ej.
+`yoru/chat/sesion.py`) para que la reescritura fuera mecánica y verificable; y `lipsync.py` se
+quedó como lanzador porque lo llama `.vscode/launch.json`.

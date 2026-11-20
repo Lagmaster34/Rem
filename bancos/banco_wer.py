@@ -17,7 +17,8 @@ OUT = os.path.abspath(sys.argv[1])
 if OUT == RAIZ or OUT.startswith(RAIZ + os.sep):
     raise SystemExit(f"{OUT} está dentro del repo: los audios tienen que quedar fuera")
 os.makedirs(OUT, exist_ok=True)
-import habla, stt
+from yoru.voz import habla
+from yoru import stt
 from faster_whisper import decode_audio
 FRASES = [
     "Oye Yoru, ¿cómo estás?",

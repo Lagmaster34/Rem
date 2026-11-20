@@ -49,7 +49,7 @@ sys.path.insert(0, RAIZ)
 import httpx  # noqa: E402
 import numpy as np  # noqa: E402
 
-import config  # noqa: E402
+from yoru import config  # noqa: E402
 
 PROMPTS = [
     "hola yoru",
@@ -149,7 +149,7 @@ class _ColaMedida:
 
 
 async def _worker_voz(cola, t0, salida):
-    import habla
+    from yoru.voz import habla
     while True:
         item = await cola.q.get()
         if item is None:
@@ -166,8 +166,8 @@ async def _worker_voz(cola, t0, salida):
 
 
 async def turno(texto, provider):
-    import chat_sesion
-    from tokens_contexto import PresupuestoContexto
+    from yoru.chat import chat_sesion
+    from yoru.chat.tokens_contexto import PresupuestoContexto
     sesion = chat_sesion.SesionChat(modo_inicial="eco")  # sin crear otro provider
     sesion.modo, sesion.provider, sesion.historial = "ia", provider, []
     sesion.presupuesto = PresupuestoContexto(provider.num_ctx)
@@ -220,9 +220,9 @@ async def turno(texto, provider):
 
 # ── STT ──────────────────────────────────────────────────────────────────
 def banco_stt(corridas):
-    import habla
+    from yoru.voz import habla
     import soundfile as sf
-    import stt
+    from yoru import stt
     from faster_whisper import decode_audio
     audio, sr, _, _ = habla.sintetizar(FRASE_STT)
     z = np.zeros(int(0.3 * sr), np.int16)
@@ -308,8 +308,8 @@ def markdown(res):
 
 
 async def principal(args):
-    import llm
-    from llm._energia import estado_alimentacion
+    from yoru import llm
+    from yoru.llm._energia import estado_alimentacion
     config.cargar_dotenv()
     cfg_ollama = config.leer_config_toml().get("llm", {}).get("ollama", {})
     os.environ.setdefault("REM_LLM_PROVIDER", "ollama")
@@ -321,7 +321,7 @@ async def principal(args):
     vram = MuestreoVRAM().iniciar()
     time.sleep(1)
     vram.tramo("precarga voz")
-    import habla
+    from yoru.voz import habla
     habla.precargar_tts()
 
     turnos = {}

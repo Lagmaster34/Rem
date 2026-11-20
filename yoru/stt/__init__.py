@@ -4,7 +4,7 @@ decide cuál instanciar según configuración — mismo esquema que llm/."""
 import os
 import threading
 
-import config as _config
+from yoru import config as _config
 
 from .base import SAMPLE_RATE, STTProvider
 

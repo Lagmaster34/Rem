@@ -50,7 +50,7 @@ class ConfigVoz:
 
     @classmethod
     def desde_config(cls) -> "ConfigVoz":
-        import config as _config
+        from yoru import config as _config
         cfg = _config.leer_config_toml().get("stt", {}).get("voz", {})
         base = cls()
         valores = {}
