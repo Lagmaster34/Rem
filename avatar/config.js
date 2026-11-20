@@ -38,6 +38,21 @@ console.log(`[Modo] ${MODO}${FIJADO ? ' (fijado en la esquina)' : ''}`);
 // ═══════════════════════════════════════════════════
 // CONFIGURACIÓN CENTRALIZADA
 // ═══════════════════════════════════════════════════
+// Visemas de un modelo de VRoid por el NOMBRE real de sus morphs de boca
+// (Fcl_MTH_A/I/U/E/O; idx = su posición en los VRoid actuales, solo respaldo).
+// Las mismas proporciones que la autodetección por vocales (_VISEMAS_POR_VOCAL
+// en cara.js, afinada a ojo): las 5 vocales 1:1, las consonantes como un poco
+// de "i" o "a", y sil/pp con la boca cerrada (sin morph).
+const _MTH = (letra, idx, peso) => ({ morph: `Fcl_MTH_${letra}`, idx, peso });
+const VISEMAS_VROID = {
+  'vrc.v_sil': [], 'vrc.v_pp': [],
+  'vrc.v_aa': [_MTH('A', 39, 1)], 'vrc.v_e': [_MTH('E', 42, 1)], 'vrc.v_ih': [_MTH('I', 40, 1)],
+  'vrc.v_oh': [_MTH('O', 43, 1)], 'vrc.v_ou': [_MTH('U', 41, 1)],
+  'vrc.v_ff': [_MTH('I', 40, 0.3)], 'vrc.v_dd': [_MTH('I', 40, 0.2)], 'vrc.v_nn': [_MTH('I', 40, 0.2)],
+  'vrc.v_ss': [_MTH('I', 40, 0.3)], 'vrc.v_th': [_MTH('I', 40, 0.2)], 'vrc.v_kk': [_MTH('A', 39, 0.3)],
+  'vrc.v_rr': [_MTH('I', 40, 0.25)], 'vrc.v_ch': [_MTH('I', 40, 0.4)],
+};
+
 const CONFIG = {
   // z/position.y del modelo ya no son constantes fijas: recalcularEncuadre() las
   // deriva de la altura real medida del modelo (Box3) + estas anclas normalizadas.
@@ -357,13 +372,27 @@ const CONFIG = {
   //   - Qué emociones apagar al hablar: las que tocan morphs de boca o de cara
   //     completa (ver _detectarSupresionHabla).
   //   - Encuadre: por huesos, como siempre.
-  // Solo si un modelo necesita algo distinto se le pone una entrada acá, con
-  // la MISMA ruta que usa config.toml/preferencias:
+  // Un modelo puede declarar sus visemas a mano, con la MISMA ruta que usa
+  // config.toml/preferencias:
   //   'models/vrm/x.vrm': {
-  //     lipsync: { visemas: { 'vrc.v_aa': [{ morph: '<clave real de morphTargetDictionary>', peso: 1 }], ... } },
+  //     lipsync: { visemas: { 'vrc.v_aa': [{ morph: 'Fcl_MTH_A', idx: 39, peso: 1 }], ... } },
   //     expresionesSuprimirHabla: ['happy', ...],
   //   }
-  modelos: {},
+  // `morph` es el NOMBRE REAL del morph (extras.targetNames del glTF, que
+  // _resolverLipsyncPorPerfil lee del JSON crudo al cargar: el
+  // morphTargetDictionary de three degenera a "0".."N" con este loader).
+  // `idx` es solo el respaldo: la posición del morph, por si el nombre no
+  // aparece. Si el perfil no resuelve nada, se cae a la autodetección por los
+  // binds de las vocales.
+  //
+  // Los cuatro modelos actuales son de VRoid y comparten nombres (Fcl_MTH_*,
+  // índices 25-43, comprobado en el JSON de cada .vrm): usan VISEMAS_VROID.
+  modelos: {
+    'models/vrm/neru.vrm': { lipsync: { visemas: VISEMAS_VROID } },
+    'models/vrm/ls15.vrm': { lipsync: { visemas: VISEMAS_VROID } },
+    'models/vrm/lili.vrm': { lipsync: { visemas: VISEMAS_VROID } },
+    'models/vrm/noir.vrm': { lipsync: { visemas: VISEMAS_VROID } },
+  },
   modeloPorDefecto: 'models/vrm/neru.vrm',
 };
 

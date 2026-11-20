@@ -269,9 +269,9 @@ function actualizarHablaEnergia(dt) {
 }
 
 // Tres vías de lipsync, en orden de preferencia:
-//   'directo' (perfil)  — CONFIG.modelos[ruta].lipsync.visemas, resuelto por
-//                         NOMBRE contra morphTargetDictionary. Solo si el
-//                         modelo tiene perfil a mano.
+//   'directo' (perfil)  — CONFIG.modelos[ruta].lipsync.visemas, resuelto por el
+//                         NOMBRE REAL del morph (extras.targetNames del glTF),
+//                         con un índice de respaldo. Ver _resolverLipsyncPorPerfil.
 //   'directo' (vocales) — AUTODETECTADO: los binds de las expresiones
 //                         aa/ih/ou/ee/oh dicen qué (malla, índice de morph) es
 //                         cada vocal; las consonantes se aproximan con
@@ -330,25 +330,68 @@ function _resolverLipsyncPorVocales() {
   return VISEME_NAMES.filter(n => _visemeSlots[n].length).length;
 }
 
-function _resolverLipsyncPorPerfil(tabla) {
-  const todosLosMorphsPorNombre = {};
+// Resuelve CONFIG.modelos[...].lipsync.visemas. Cada entrada {morph, idx?, peso}:
+//   1. por NOMBRE REAL: extras.targetNames del glTF (leído del JSON crudo con
+//      _nombresMorph; el morphTargetDictionary de three degenera a "0".."N");
+//   2. si no aparece, `morph` como clave de morphTargetDictionary (perfiles viejos);
+//   3. si tampoco, el índice `idx` de respaldo, en las mallas con morphs que
+//      tengan esa posición.
+// Devuelve cuántos visemas quedaron con algún morph.
+function _resolverLipsyncPorPerfil(tabla, gltf) {
+  const porNombreReal = {}, porClave = {}, mallas = [];
+  let conNombres = 0;
   vrm.scene.traverse(obj => {
-    if (!obj.isMesh || !obj.morphTargetDictionary) return;
-    for (const [clave, idx] of Object.entries(obj.morphTargetDictionary)) {
-      (todosLosMorphsPorNombre[clave] ??= []).push({ mesh: obj, idx });
+    if (!obj.isMesh || !obj.morphTargetInfluences?.length) return;
+    mallas.push(obj);
+    const nombres = _nombresMorph(gltf, obj);
+    if (nombres?.length === obj.morphTargetInfluences.length) {
+      conNombres++;
+      nombres.forEach((n, idx) => (porNombreReal[n] ??= []).push({ mesh: obj, idx }));
+    }
+    for (const [clave, idx] of Object.entries(obj.morphTargetDictionary ?? {})) {
+      (porClave[clave] ??= []).push({ mesh: obj, idx });
     }
   });
   const vistos = new Set();
+  const vias = { nombre: 0, clave: 0, indice: 0 };
   const noEncontrados = [];
   for (const nombre of VISEME_NAMES) {
-    for (const { morph, peso } of tabla[nombre] ?? []) {
-      const hits = todosLosMorphsPorNombre[morph];
+    for (const { morph, idx, peso } of tabla[nombre] ?? []) {
+      let hits = porNombreReal[morph], via = 'nombre';
+      if (!hits?.length) { hits = porClave[morph]; via = 'clave'; }
+      if (!hits?.length && idx != null) {
+        hits = mallas.filter(m => idx < m.morphTargetInfluences.length).map(mesh => ({ mesh, idx }));
+        via = 'indice';
+      }
       if (!hits?.length) { noEncontrados.push(`${nombre} -> "${morph}"`); continue; }
-      for (const { mesh, idx } of hits) _agregarSlot(nombre, mesh, idx, peso, vistos);
+      vias[via]++;
+      for (const h of hits) _agregarSlot(nombre, h.mesh, h.idx, peso, vistos);
     }
   }
+  console.log(`[Lipsync] perfil: ${conNombres} malla(s) con extras.targetNames; morphs resueltos `
+            + `por nombre real ${vias.nombre}, por clave del diccionario ${vias.clave}, `
+            + `por índice de respaldo ${vias.indice}`);
+  if (vias.indice) console.warn('[Lipsync] el perfil cayó al índice numérico: el nombre no está en el glTF');
   if (noEncontrados.length) console.warn(`[Lipsync] morphs del perfil que NO existen en este VRM: ${noEncontrados.join(', ')}`);
   return VISEME_NAMES.filter(n => _visemeSlots[n].length).length;
+}
+
+// ¿El perfil escribe en los mismos (malla, índice, peso) que la autodetección
+// por binds de vocales? Solo para el log: los binds son la fuente fiable de
+// qué morph es cada vocal, así que si coinciden el perfil por nombre es correcto.
+function _compararConVocales() {
+  const firma = () => VISEME_NAMES.map(n => _visemeSlots[n]
+    .map(s => `${s.mesh.uuid}:${s.idx}:${s.peso.toFixed(3)}`).sort().join(',')).join('|');
+  const delPerfil = firma();
+  const slots = _visemeSlots, unicos = _visemeSlotsUnicos;
+  _visemeSlots = {}; _visemeSlotsUnicos = [];
+  for (const n of VISEME_NAMES) _visemeSlots[n] = [];
+  const hay = _resolverLipsyncPorVocales() > 0;
+  const deVocales = firma();
+  _visemeSlots = slots; _visemeSlotsUnicos = unicos;
+  if (!hay) console.log('[Lipsync] comparación: el modelo no tiene binds de vocales con que comparar');
+  else if (delPerfil === deVocales) console.log('[Lipsync] comparación: el perfil por nombre coincide con los binds de las vocales');
+  else console.warn('[Lipsync] comparación: el perfil por nombre NO coincide con los binds de las vocales');
 }
 
 // Nombres crudos de los morphs (extras.targetNames del glTF) de un Mesh de
@@ -386,8 +429,9 @@ function localizarMallaFacial(gltf) {
 
   let resueltos = 0, via = '';
   if (PERFIL_MODELO.lipsync?.visemas) {
-    resueltos = _resolverLipsyncPorPerfil(PERFIL_MODELO.lipsync.visemas);
+    resueltos = _resolverLipsyncPorPerfil(PERFIL_MODELO.lipsync.visemas, gltf);
     via = 'perfil';
+    if (resueltos) _compararConVocales();
   }
   if (!resueltos) { resueltos = _resolverLipsyncPorVocales(); via = 'vocales'; }
   _viaLipsync = resueltos > 0 ? 'directo' : 'expressionManager';
