@@ -455,6 +455,9 @@ async def _limitar_oraciones(chunks, max_oraciones, on_corte):
 # una i larga. La jerga en inglés va escrita como suena.
 _SUSTITUCIONES_VOZ = (
     (re.compile(r"まあ[、,\s]*どうでもいい"), "maa, dou demo íi"),
+    # Cómo llama al usuario: en romaji (o en kanji, si se le escapa) Piper lo
+    # leería letra a letra o nada; "goshuyín" sale /gosuʝín/ (la h no suena).
+    (re.compile(r"ご主人(様|さま)|\bgo[- ]?shujin[- ]?sama\b", re.IGNORECASE), "goshuyín sama"),
     (re.compile(r"\bskill issue\b", re.IGNORECASE), "skil íshiu"),
     (re.compile(r"\bnpcs\b", re.IGNORECASE), "enpisís"),
     (re.compile(r"\bnpc\b", re.IGNORECASE), "enpisí"),
@@ -518,7 +521,7 @@ def pide_herramientas(texto_usuario: str, disparadores: list[str]) -> str | None
 # caso; sin ejemplo no copió pero juzgó o reinterpretó 8 de 12, 2026-11-05).
 _INSTRUCCION_MODO_SERIO = (
     "[Modo serio: esto le duele de verdad. Contesta en una o dos frases sencillas, "
-    "sin burla ni jerga y sin llamarlo sirviente. Nombra lo que pasó tal como él lo "
+    "sin burla ni jerga y sin llamarlo go-shujin-sama. Nombra lo que pasó tal como él lo "
     "cuenta, quédate a su lado y, como mucho, hazle una pregunta.{ejemplo}{glosa}]")
 EJEMPLOS_MODO_SERIO = {
     "muerte":  "…Lo siento mucho. Perder a alguien duele de verdad. ¿Quieres contarme de esa persona?",

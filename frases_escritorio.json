@@ -1,7 +1,7 @@
 {
   "_nota": "Frases fijas con voz (sin LLM), sintetizadas al arrancar por frases_voz.py (cache_frases/). Las reacciones del avatar de escritorio las lee avatar/escritorio_ui.js; los avisos (aviso*) y confirmar los dice rem_avatar_server.py en cualquier modo. Las que no tienen letras no se dicen en voz alta.",
   "leve": [
-    "¿Qué quieres, sirviente?",
+    "¿Qué quieres, go-shujin-sama?",
     "No soy un botón.",
     "¿Necesitas algo o solo te aburres?",
     "Estoy ocupada. Más o menos.",
@@ -9,13 +9,13 @@
   ],
   "molesta": [
     "Para.",
-    "Eso ya es spam, sirviente.",
+    "Eso ya es spam, go-shujin-sama.",
     "…En serio.",
     "Mi paciencia tiene tiempo de recarga."
   ],
   "enojada": [
     "Ya basta. Me estás bajando los FPS.",
-    "Una más y te bloqueo, sirviente.",
+    "Una más y te bloqueo, go-shujin-sama.",
     "Skill issue de modales."
   ],
   "enojo": [
@@ -34,32 +34,32 @@
     "Me callo. Por ahora."
   ],
   "confirmar": [
-    "¿Apago la PC, sirviente? Dime sí o no en el chat.",
+    "¿Apago la PC, go-shujin-sama? Dime sí o no en el chat.",
     "¿Seguro que apago la PC? Confírmalo en el chat."
   ],
   "avisoMicMuerto": [
-    "No me llega nada del micro, sirviente. ¿Lo tienes silenciado?",
+    "No me llega nada del micro, go-shujin-sama. ¿Lo tienes silenciado?",
     "…Silencio total. Revisa el micro.",
     "Tu micro está muerto. O mudo. Revísalo."
   ],
   "avisoSinVoz": [
     "No oí nada. Repite.",
-    "…¿Dijiste algo? Más alto, sirviente.",
+    "…¿Dijiste algo? Más alto, go-shujin-sama.",
     "Solo oí ruido. Otra vez."
   ],
   "avisoInventada": [
     "Eso no lo dijiste tú, ¿verdad? Repite.",
     "…Creo que oí fantasmas. Dilo de nuevo.",
-    "Mi oído se inventó algo. Otra vez, sirviente."
+    "Mi oído se inventó algo. Otra vez, go-shujin-sama."
   ],
   "avisoErrorTurno": [
     "Se me trabó la cabeza. Dímelo otra vez.",
-    "…Lag mental. Repite, sirviente.",
+    "…Lag mental. Repite, go-shujin-sama.",
     "Algo falló de mi lado. Por esta vez no es skill issue tuyo."
   ],
   "avisoMicNoAbre": [
     "No puedo abrir el micro. Revisa que esté conectado.",
-    "El micro no me deja entrar, sirviente. Revísalo."
+    "El micro no me deja entrar, go-shujin-sama. Revísalo."
   ],
   "avisoSttFalla": [
     "No te entendí. Repite.",

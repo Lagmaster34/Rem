@@ -1,10 +1,17 @@
-# 🌸 Rem — Asistente virtual con avatar VRM
+# 🌙 Yoru — Asistente virtual con avatar VRM (proyecto «Rem»)
 
-Asistente de escritorio con la personalidad de **Rem (Re:Zero)**: avatar 3D VRM flotando sobre el escritorio, voz de Yoru con Piper TTS local, lipsync sincronizado y capacidad de ejecutar tareas en la PC.
+Asistente de escritorio con la personalidad de **Kuroki Yoru**: una otaku hikikomori de 19 años,
+fría, seca y con aires de superioridad, que te llama *go-shujin-sama* con sarcasmo (como burla, nunca
+como una maid) y en el fondo te tiene aprecio. Avatar 3D VRM arrastrable sobre el escritorio, voz
+local con Piper TTS, lipsync sincronizado y algunas acciones en la PC.
+
+El repositorio y los archivos se siguen llamando «Rem» (`rem_chat.py`…): es el nombre histórico del
+proyecto, que empezó con la personalidad de Rem (Re:Zero). Desde noviembre de 2026 el personaje es
+Yoru.
 
 Corre **100% local, sin coste y sin internet** con un modelo Qwen3.5-4B en Ollama (LLM), faster-whisper (oído) y Piper (voz), o contra la API de Claude si se prefiere.
 
-> **Estado:** funcional de punta a punta desde el 25 ago 2026 (LLM → personalidad → TTS → lipsync → avatar; desde nov 2026 la voz es Piper en vez de edge-tts + RVC). La aplicación es `rem_chat.py` (ventana con panel de chat, u overlay con push-to-talk); el viejo asistente Tkinter (`Rem.py`) se eliminó.
+> **Estado:** funcional de punta a punta desde el 25 ago 2026 (LLM → personalidad → TTS → lipsync → avatar; desde nov 2026 la voz es Piper en vez de edge-tts + RVC). La aplicación es `rem_chat.py` (avatar de escritorio arrastrable con chat aparte, o ventana con panel de chat; push-to-talk en los dos); el viejo asistente Tkinter (`Rem.py`) se eliminó.
 
 ---
 
@@ -89,8 +96,8 @@ ollama pull hf.co/HauhauCS/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive:Q4_K_M
 ```
 
 ```toml
-[llm.local]
-num_gpu    = 28      # ver "Presupuesto de VRAM" abajo
+[llm.ollama]
+num_gpu    = 99      # todas las capas en GPU; ver "Presupuesto de VRAM" abajo
 keep_alive = "10m"   # imprescindible: con 0 recarga el modelo en cada turno
 num_ctx    = 4096
 ```
@@ -114,7 +121,6 @@ Modelo `claude-sonnet-5`, con el system prompt cacheado (`cache_control` efímer
 ## 🎙️ Voz
 
 Cadena: **Piper** (voz de Yoru, local, CPU) → WAV + timeline de visemes → reproducción en el avatar.
-El avatar sigue siendo el de Rem.
 
 - Pon tu propio modelo Piper (`.onnx` + `.onnx.json`) en la ruta de `[tts].modelo` de
   `config.toml`. Los modelos de voz no se versionan. Se usan los parámetros de síntesis del
@@ -134,49 +140,19 @@ dependencias, incluido torch); el historial está en git hasta el commit del 202
 
 ## 👤 Avatar
 
-**El modelo VRM no viene en el repo**: hay que colocarlo a mano. El que se usa por defecto es el
-**modelo VRM de Rem por NaeNae (VRoid Hub)**:
+**Los modelos VRM no vienen en el repo**: van a mano en `models/vrm/` (hoy `neru`, `ls15`, `lili` y
+`noir`; créditos y licencias en [`models/README.md`](models/README.md)). Se cambia en caliente desde
+el menú del clic derecho, el panel de control o `/modelo`. El de arranque sale de `config.toml` →
+`[avatar].modelo`. Para añadir uno basta con dejar el `.vrm` en `models/vrm/`: se autodetectan VRM
+0.x/1.0, los visemas de la boca (por el nombre real de cada morph, leído del glTF) y las expresiones.
 
-- Va en `models/rem_naenae.vrm` (ruta en `config.toml` → `[avatar].modelo`). Se descarga de VRoid
-  Hub como `.glb` y se renombra a `.vrm`, sin modificarlo.
-- Licencia (del meta del archivo): sin modificaciones, sin uso comercial, redistribución permitida
-  con crédito. Detalle en [`models/README.md`](models/README.md).
+Se renderiza con Three.js dentro de un WebView WebKit2GTK: en modo escritorio, una superficie
+transparente arrastrable (o fijada en la esquina, a medio cuerpo); en modo ventana, una ventana normal
+con panel de chat a la derecha.
 
-Alternativa: `rem.vrm` (VRM 0.x, autor "Skadi" en VRoid Hub) en la raíz; tampoco va en el repo,
-porque su licencia prohíbe redistribuirlo.
+**Animación de cuerpo:** clips `.vrma` reales (`Animaciones/`, se descargan a mano — ver `Animaciones/README.md`) reproducidos con `THREE.AnimationMixer`, con un director que sortea gestos de reposo, bailes y saludos; qué clips hay y cuándo salen lo dice `Animaciones/catalogo.json`. Los clips solo mueven huesos de cuerpo — respiración, parpadeo, saccades, mirada a cámara y lipsync se aplican siempre encima.
 
-Se renderiza con Three.js dentro de un WebView WebKit2GTK — una ventana de escritorio normal (`rem_chat.py`), decorada y opaca, con panel de chat a la derecha.
-
-**Animación de cuerpo:** clips `.vrma` reales (`Animaciones/`, se descargan a mano — ver `Animaciones/README.md`) reproducidos con `THREE.AnimationMixer`; mapeo estado→clip y gestos de reposo en `CONFIG.animaciones`. Los clips solo mueven huesos de cuerpo — respiración, parpadeo, saccades, mirada a cámara y lipsync se aplican siempre encima.
-
-**Lipsync:** los 15 visemes de VRChat/Oculus se aplican **por índice directo** sobre los morph targets, no por nombre.
-
-<details>
-<summary>Por qué (detalle técnico importante)</summary>
-
-Los morph targets del modelo cargado no se llaman `vrc.v_aa` sino `Bodybaked_NN`, así que resolverlos por nombre daba 0/14. Pero el `.vrm` crudo tiene **un solo mesh `Body.baked` con 72 primitives**, todas con el mismo orden de 59 `targetNames`, así que un índice vale igual en las 72:
-
-| viseme | idx | | viseme | idx |
-|---|---|---|---|---|
-| aa | 4 | | oh | 12 |
-| ch | 5 | | ou | 13 |
-| dd | 6 | | pp | 14 |
-| e  | 7 | | rr | 15 |
-| ff | 8 | | sil | 16 |
-| ih | 9 | | ss | 17 |
-| kk | 10 | | th | 18 |
-| nn | 11 | | | |
-
-(`blink_left=0`, `blink_right=1`, `lowerlid_left=2`, `lowerlid_right=3`.)
-
-Además hay que suprimir el peso de `Surprised` mientras suena el lipsync, porque bindea un morph de boca. El `expressionManager` sí expone 18 expresiones y sirve como fallback de 5 visemes, pero los binds del modelo original están mal: `I` apunta a `vrc.v_ff` y `U` no tiene bind.
-</details>
-
-**Encuadre:** medido sobre huesos (head → leftFoot + 18%), no con `Box3` — `Box3` medía 0.801u frente a los 1.623u reales y cortaba a Rem por la mitad.
-
-**Físicas:** el modelo trae 7 grupos de spring bones (Robe, Skirt, FrontHair, Hair, Sidehair, Breasts), pero sin colisionadores y con `gravityPower = 0`.
-
-**Rig:** 52 huesos humanoides, incluidos `leftEye`, `rightEye` y `jaw`. No tiene `upperChest` ni `toes`.
+**Encuadre:** medido sobre huesos (cabeza → pies + 18 %), no con `Box3`, que en un `SkinnedMesh` mide sin el skinning (más o menos la mitad de la altura real).
 
 ---
 
@@ -268,20 +244,11 @@ lanzadores/instalar.sh    # escribe los .desktop en ~/.local/share/applications/
 ## ⚡ Rendimiento y presupuesto de VRAM
 
 Los 4 GB de la RTX 3050 son solo para Ollama: Piper, faster-whisper y el WebGL del avatar (que
-WebKit rasteriza por software) no usan la NVIDIA.
+WebKit dibuja en la iGPU Intel) no usan la NVIDIA.
 
-Medido sin red (nov 2026, con corriente), `num_gpu = 24`: **2322 MiB** de VRAM en uso (2312 de
-Ollama) y **15-18 tok/s** con prompts de ~2600-3000 tokens. Calibración de `num_gpu` (32 capas):
-
-| `num_gpu` | VRAM modelo | Generación |
-|---|---|---|
-| 32 | ~2994 MiB | ~40,7 tok/s |
-| 28 | ~2714 MiB | ~25,8 tok/s |
-| **24** (actual) | ~2430 MiB | ~20,7 tok/s |
-| 0 | ~153 MiB | ~4,7 tok/s |
-
-24 se eligió para dejarle sitio a RVC, que ya no existe: hay margen para subirlo, pero no se tocó
-todavía (medir antes con `nvidia-smi`).
+`num_gpu = 99` (las 32 capas, la de salida y el proyector de visión). La tabla de calibración,
+medida con la ventana abierta y con corriente, está en `config.toml` → `[llm.ollama]` (99 → ~3572 MiB
+de pico y ~50 tok/s; 24 → ~2326 MiB y ~26 tok/s). Banco reproducible: `bancos/latencia.py`.
 
 - **Bajar `num_ctx` a 4096** no libera casi nada: la caché KV de Qwen3.5 ya es pequeña por su
   atención híbrida.
@@ -331,7 +298,9 @@ venv/bin/python rem_chat.py   # consola del frontend volcada a rem_chat.log; ins
 
 ### Dirección de la personalidad
 
-Sin cariño ni romance. Natural, con la tecnología como su fuerte, y que **contradiga cuando haga falta** en vez de dar siempre la razón.
+Kuroki Yoru: fría, seca y superior, sin cariño ni romance (amistad, en el fondo). Llama al usuario
+*go-shujin-sama* con sarcasmo, nunca con sumisión. **Contradice cuando hace falta** en vez de dar
+siempre la razón. El prompt está en `personalidad.py` y el tono sale de `ejemplos_tono.py`.
 
 ---
 
@@ -339,5 +308,5 @@ Sin cariño ni romance. Natural, con la tecnología como su fuerte, y que **cont
 
 - TTS: [Piper](https://github.com/OHF-voice/piper1-gpl) (GPL-3.0)
 - Avatar: [three.js](https://threejs.org) y [three-vrm](https://github.com/pixiv/three-vrm) (MIT), vendorizados en `vendor/`
-- Modelo VRM de Rem por NaeNae (VRoid Hub)
+- Modelos VRM: ver [`models/README.md`](models/README.md) (Lili y Noir piden crédito: **Noel**)
 - LLM local: [Ollama](https://ollama.com) + Qwen3.5-4B

@@ -146,6 +146,15 @@ def test_para_voz():
     assert _para_voz("まあ、どうでもいい.") == "maa, dou demo íi."
 
 
+def test_go_shujin_sama_para_voz():
+    # Cómo llama Yoru al usuario: en romaji, con o sin guiones, o en kanji.
+    for t in ["Claro, go-shujin-sama.", "Claro, Go-Shujin-Sama.", "Claro, goshujinsama.",
+              "Claro, go shujin sama.", "Claro, ご主人様.", "Claro, ご主人さま."]:
+        assert _para_voz(t) == "Claro, goshuyín sama.", (t, _para_voz(t))
+    # No toca palabras que solo se le parecen.
+    assert _para_voz("El shujin no vino.") == "El shujin no vino."
+
+
 def test_modo_serio():
     cfg = config.leer_config_modo_serio()
     serias = {"lo dejamos con mi pareja": "ruptura", "me siento muy aislado": "soledad",
