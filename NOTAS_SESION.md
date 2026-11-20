@@ -567,3 +567,8 @@ Decisiones dudosas, por si quieres cambiarlas: la rama sale de `mejoras/2026-11-
 (ver arriba); los módulos conservan su nombre de archivo en vez de renombrarse (p. ej.
 `yoru/chat/sesion.py`) para que la reescritura fuera mecánica y verificable; y `lipsync.py` se
 quedó como lanzador porque lo llama `.vscode/launch.json`.
+
+**Commits de esta tarea** (rama `refactor/paquete`): `c571e71` mueve el código a `yoru/` (en ese commit
+la raíz no tiene lanzadores, a propósito, para que git vea cada módulo como renombrado y `git log
+--follow`/`blame` funcionen); el siguiente (el último de la rama) añade los lanzadores, los tests, la
+documentación y estas notas. La app solo arranca desde el segundo. Sin push.
