@@ -271,7 +271,9 @@ def markdown(res):
          f"- Modelo: `{res['modelo']}`, `num_gpu = {res['num_gpu']}`, `num_ctx = {res['num_ctx']}`",
          f"- Energía: {res['energia']}",
          f"- Corridas por configuración: {res['corridas']}; prompts: {len(PROMPTS)}",
-         f"- `ollama ps` tras el banco: {res['ollama_ps']}", ""]
+         f"- `ollama ps` tras el banco: {res['ollama_ps']}",
+         f"- Turnos con error (500/OOM...): {len(res.get('errores', []))}"
+         + "".join(f"\n  - {e['prompt'][:30]}: {e['error']}" for e in res.get('errores', [])), ""]
     l += ["| Métrica | Config | Mediana | Peor |", "|---|---|---|---|"]
     nombres = {"carga_modelo_s": "Carga del modelo (s)", "prompt_eval_s": "Evaluar prompt (s)",
                "primer_token_s": "Primer token (s)", "tok_s": "Generación (tok/s)",
@@ -333,12 +335,22 @@ async def principal(args):
                   f"{_f(r['primer_token_s'])} s, 1er audio {_f(r['primer_audio_s'])} s", flush=True)
             turnos["frio"].append(r)
 
-    vram.tramo("caliente")
+    # El tramo "caliente" empieza DESPUÉS del turno de calentamiento: con otro
+    # num_gpu Ollama recarga el modelo ahí, y el pico de la carga anterior (la
+    # de la app, p. ej.) no debe contar para esta configuración.
+    vram.tramo("calentamiento")
     turnos["caliente"] = []
     await turno("hola", provider)  # calienta modelo + prefijo
+    vram.tramo("caliente")
+    errores = []
     for i in range(args.corridas):
         for p in PROMPTS:
-            r = await turno(p, provider)
+            try:
+                r = await turno(p, provider)
+            except Exception as e:   # un 500 / OOM de Ollama no tumba el banco: se apunta
+                errores.append({"corrida": i + 1, "prompt": p, "error": f"{type(e).__name__}: {e}"})
+                print(f"[caliente {i+1}] {p[:30]!r}: ERROR {type(e).__name__}: {e}", flush=True)
+                continue
             print(f"[caliente {i+1}] {p[:30]!r}: 1er token {_f(r['primer_token_s'])} s, "
                   f"{_f(r['tok_s'], 1)} tok/s, 1ª oración {_f(r['primera_oracion_s'])} s, "
                   f"1er audio {_f(r['primer_audio_s'])} s", flush=True)
@@ -361,7 +373,7 @@ async def principal(args):
         "energia": estado_alimentacion(), "corridas": args.corridas,
         "ollama_ps": ps, "vram": vram.resumen(),
         "resumen": {cfg: resumir(t) for cfg, t in turnos.items()},
-        "turnos": turnos, "stt": stt_res,
+        "turnos": turnos, "stt": stt_res, "errores": errores,
     }
     out = os.path.join(RAIZ, "bancos", "resultados")
     os.makedirs(out, exist_ok=True)

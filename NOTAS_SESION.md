@@ -114,3 +114,81 @@ porque la GPU arranca en P3 y tarda unos segundos en bajar. Toda la latencia de 
 dominada por eso; para comparar de verdad hay que repetir el banco con el cargador puesto
 (`venv/bin/python bancos/latencia.py --etiqueta con_corriente`). La VRAM sí es comparable.
 STT: «Oye Yoru, ¿me recomiendas un roguelike…» → «Oye, Yoru, me recomiendas un roguelique…».
+
+## Fase 7 — Reorganización: plan (escrito antes de mover nada)
+
+Criterio conservador: **los módulos de Python se quedan en la raíz**. Se importan con nombres planos
+(`import config`, `import habla`…) en 88 sitios, 59 de ellos dentro de funciones (imports perezosos);
+pasarlos a un paquete obligaría a reescribir todos esos imports y un error en uno perezoso solo
+saltaría en tiempo de ejecución, en un camino poco usado. Eso choca con "nada de reescrituras
+grandes". Tampoco se mueven los puntos de entrada: los nombran los binds de Hyprland, los lanzadores
+y los `.desktop` ya instalados. Lo que se agrupa es lo que no se importa:
+
+```
+Rem/
+├── rem_chat.py  rem_panel.py  rem_ptt.py  rem_escritorio.py  bench_chat.py   (entradas: igual)
+├── config.py  config.toml  requirements.txt  frases_escritorio.json         (igual)
+├── acciones.py  chat_sesion.py  escritorio.py  frases_voz.py  habla.py  lipsync.py
+│   modelos_vrm.py  personalidad.py  ejemplos_tono.py  preferencias.py
+│   rem_avatar_server.py  tokens_contexto.py  webview_comun.py                (módulos: igual)
+├── llm/  stt/                                                               (igual)
+├── web/                         NUEVO: lo que el HTTP sirve como página
+│   ├── rem_avatar.html          ← rem_avatar.html
+│   ├── rem_chat_ventana.html    ← rem_chat_ventana.html
+│   ├── rem_panel.html           ← rem_panel.html
+│   └── avatar/                  ← avatar/   (todo el JS y CSS del frontend)
+├── herramientas/                NUEVO: utilidades de desarrollo, nada de la app las importa
+│   ├── catalogo_animaciones.py  ← catalogo_animaciones.py
+│   └── dump_vrm.py              ← dump_vrm.py
+├── bancos/
+│   ├── latencia.py
+│   ├── banco_wer.py             ← tests/banco_wer.py   (es un banco, no un test)
+│   └── resultados/
+├── tests/                       solo tests + entorno_aislado.sh + anidado.lua
+├── lanzadores/  hooks/  vendor/  models/  Animaciones/  notas_fase2/          (igual)
+```
+
+| Archivo viejo | Archivo nuevo |
+|---|---|
+| `rem_avatar.html` | `web/rem_avatar.html` (URL `/web/rem_avatar.html`) |
+| `rem_chat_ventana.html` | `web/rem_chat_ventana.html` |
+| `rem_panel.html` | `web/rem_panel.html` |
+| `avatar/*` | `web/avatar/*` (URLs `/web/avatar/…`) |
+| `catalogo_animaciones.py` | `herramientas/catalogo_animaciones.py` |
+| `dump_vrm.py` | `herramientas/dump_vrm.py` |
+| `tests/banco_wer.py` | `bancos/banco_wer.py` |
+
+Referencias a actualizar: URLs en `rem_avatar_server.py` (`url_avatar`, `url_chat`), `rem_panel.py`,
+`bench_chat.py`; `<script>`/`<link>` de las tres páginas; `BASE_DIR` de las dos herramientas (sube un
+nivel); CLAUDE.md, README.md, `avatar/README.md`, `Animaciones/README.md`, `vendor/README.md`,
+`.vscode/launch.json`. Lo de `/vendor/…`, `/Animaciones/…`, `/models/…`, `/frases_escritorio.json` y
+`/tmp_audio/…` no cambia (siguen en la raíz).
+
+## Fase 3 — Recalibrar num_gpu (con la ventana abierta)
+
+`rem_chat.py --modo ventana` abierto en el Hyprland anidado (entorno aislado) y, a la vez,
+`bancos/latencia.py --num-gpu N --corridas 2 --sin-frio --sin-stt`: 1 turno de calentamiento + **10
+turnos seguidos** por valor (5 prompts × 2). Criterio: 0 errores 500/OOM y ≥ ~300 MiB libres.
+
+| num_gpu | Errores en 10 turnos | VRAM pico (MiB) | Libre mínimo (MiB) | `size_vram` de Ollama | tok/s (batería) |
+|---|---|---|---|---|---|
+| 24 | 0 | (*) | (*) | 2322 MB | 3,0 |
+| 28 | 0 | 2709 | 1387 | 2612 MB | 3,0 |
+| 32 | 0 | 2985 | 1111 | 2900 MB | 2,9 |
+| **99** (actual) | 0 | **3695** | **401** | 2965 MB | 2,8 |
+
+(*) La corrida de 24 fue la primera: su tramo de VRAM empezaba antes de que Ollama recargara el
+modelo y midió el pico de la carga anterior (99, la de la app). Se arregló en el banco (tramo
+"calentamiento" aparte) para las demás; 24 no se repitió por la batería (ver abajo), pero con 28 ya
+sobra margen y 24 solo puede usar menos.
+
+**Decisión: se queda `num_gpu = 99`** (`config.toml` sin cambios): es el valor más alto y cumple
+(10/10 turnos sin error, 401 MiB libres ≥ 300). Coincide con la tabla ya documentada en
+`config.toml` (3572 MiB pico; hoy 3695 con la ventana y la app de la prueba). Los tok/s de esta tabla
+no sirven para elegir: todo fue en batería (46 % → 23 % durante el banco), con la GPU limitada en P5,
+y las cuatro configuraciones dan ~3 tok/s. La ventaja de 99 sobre 24 con corriente (~51 frente a ~26
+tok/s) es la de la tabla de `config.toml`. El banco "después" de esta fase es la corrida de 99
+(`bancos/resultados/2026-11-19_2031_ngpu99_ventana.md`).
+
+**Batería**: el portátil bajó del 68 % al 23 % en ~25 min de bancos con la GPU. Desde aquí se evitó
+todo lo que carga la GPU salvo lo imprescindible.

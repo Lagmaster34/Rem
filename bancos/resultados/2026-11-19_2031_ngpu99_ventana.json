@@ -1,0 +1,363 @@
+{
+ "etiqueta": "ngpu99_ventana",
+ "fecha": "2026-11-19T20:31:37",
+ "modelo": "hf.co/HauhauCS/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive:Q4_K_M",
+ "num_gpu": 99,
+ "num_ctx": 4096,
+ "num_gpu_config_toml": 99,
+ "energia": "batería 23% descargando",
+ "corridas": 2,
+ "ollama_ps": [
+  {
+   "modelo": "hf.co/HauhauCS/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive:Q4_K_M",
+   "size_vram": 2965268069,
+   "size": 2965268069
+  }
+ ],
+ "vram": {
+  "inicio": {
+   "pico_mib": 2985,
+   "min_libre_mib": 1111,
+   "total_mib": 4096,
+   "muestras": 4
+  },
+  "precarga voz": {
+   "pico_mib": 2985,
+   "min_libre_mib": 1111,
+   "total_mib": 4096,
+   "muestras": 3
+  },
+  "calentamiento": {
+   "pico_mib": 3695,
+   "min_libre_mib": 401,
+   "total_mib": 4096,
+   "muestras": 84
+  },
+  "caliente": {
+   "pico_mib": 3695,
+   "min_libre_mib": 401,
+   "total_mib": 4096,
+   "muestras": 496
+  }
+ },
+ "resumen": {
+  "caliente": {
+   "carga_modelo_s": [
+    0.0022851085,
+    0.00553151
+   ],
+   "prompt_eval_s": [
+    0.9103680000000001,
+    1.042749
+   ],
+   "primer_token_s": [
+    1.610110572499707,
+    2.450023509998573
+   ],
+   "primera_oracion_s": [
+    6.258270663499388,
+    12.472283265000442
+   ],
+   "primer_audio_s": [
+    6.692987831998835,
+    13.74241734899988
+   ],
+   "primer_boca_estimado_s": [
+    6.733622752633755,
+    13.823687190269721
+   ],
+   "texto_completo_s": [
+    14.151153682000313,
+    24.84155141299925
+   ],
+   "tok_s": [
+    2.7762611423220127,
+    1.7941294614943717
+   ],
+   "piper_por_oracion_s": [
+    0.5416776229994866,
+    1.590831868999885
+   ],
+   "piper_rtf": [
+    0.1484310547180019,
+    0.5638799304180727
+   ]
+  }
+ },
+ "turnos": {
+  "caliente": [
+   {
+    "prompt": "hola yoru",
+    "respuesta": "…¿de nuevo? Go-shujin-sama no parece saber cuando dejar de preguntar.",
+    "fin": "stop",
+    "carga_modelo_s": 0.003226623,
+    "prompt_tok": 1479,
+    "prompt_eval_s": 0.879423,
+    "primer_token_s": 1.382436048999807,
+    "tok_s": 2.9139589214609853,
+    "tok_s_origen": "ollama",
+    "primera_oracion_s": 3.51084733100015,
+    "texto_completo_s": 8.027221102000112,
+    "oraciones": 2,
+    "piper_por_oracion_s": [
+     0.2165194720000727,
+     1.0840870130004987
+    ],
+    "piper_rtf": [
+     0.3007972755545365,
+     0.32309848935798274
+    ],
+    "primer_audio_s": 3.7277159420000316,
+    "primer_boca_estimado_s": 3.79737580594561,
+    "energia": "batería 28% descargando",
+    "gpu_pstate": "P8→P8"
+   },
+   {
+    "prompt": "¿qué opinas de los roguelikes?",
+    "respuesta": "Son los únicos que no te mueren a los 20 minutos. …Me gusta el riesgo, go-shujin-sama.",
+    "fin": "stop",
+    "carga_modelo_s": 0.002314208,
+    "prompt_tok": 1485,
+    "prompt_eval_s": 0.9104800000000001,
+    "primer_token_s": 1.5813765570001124,
+    "tok_s": 2.7774526774739585,
+    "tok_s_origen": "ollama",
+    "primera_oracion_s": 7.174825351999971,
+    "texto_completo_s": 11.689339714000198,
+    "oraciones": 2,
+    "piper_por_oracion_s": [
+     1.590831868999885,
+     0.33383461899938993
+    ],
+    "piper_rtf": [
+     0.5638799304180727,
+     0.1325074407570663
+    ],
+    "primer_audio_s": 8.766756895000071,
+    "primer_boca_estimado_s": 8.859636713594176,
+    "energia": "batería 28% descargando",
+    "gpu_pstate": "P8→P8"
+   },
+   {
+    "prompt": "explícame en pocas palabras qué es la caché de una CPU",
+    "respuesta": "Es un pequeño almacén de datos justo en el chip, para que la CPU no tenga que ir corriendo a la memoria RAM toda vez. Ahorra nanosegundos.",
+    "fin": "stop",
+    "carga_modelo_s": 0.0021436980000000003,
+    "prompt_tok": 1489,
+    "prompt_eval_s": 0.9195209999999999,
+    "primer_token_s": 1.6033616909999182,
+    "tok_s": 2.8474088963827904,
+    "tok_s_origen": "ollama",
+    "primera_oracion_s": 12.472283265000442,
+    "texto_completo_s": 14.284174822999375,
+    "oraciones": 2,
+    "piper_por_oracion_s": [
+     1.2699442249995627,
+     0.17330749000029755
+    ],
+    "piper_rtf": [
+     0.19056422964694278,
+     0.1122365529401598
+    ],
+    "primer_audio_s": 13.74241734899988,
+    "primer_boca_estimado_s": 13.823687190269721,
+    "energia": "batería 27% descargando",
+    "gpu_pstate": "P8→P8"
+   },
+   {
+    "prompt": "cuéntame con detalle por qué Hollow Knight es tan difícil y qué consejos le darías a alguien que empieza a jugarlo hoy",
+    "respuesta": "No es que sea difícil, es que te obliga a pensar en cada movimiento. Si vas a saltar, mira la velocidad, no la distancia. No uses el sable si no es necesario, el ataque por impacto es tu mejor opción.",
+    "fin": "limite_oraciones",
+    "carga_modelo_s": null,
+    "prompt_tok": null,
+    "prompt_eval_s": null,
+    "primer_token_s": 1.7652443229999335,
+    "tok_s": 2.319562642890333,
+    "tok_s_origen": "deltas",
+    "primera_oracion_s": 7.691091269000026,
+    "texto_completo_s": 19.640761806000228,
+    "oraciones": 3,
+    "piper_por_oracion_s": [
+     0.8574363389998325,
+     0.7358186749988818,
+     0.8404859049987863
+    ],
+    "piper_rtf": [
+     0.20921644027693773,
+     0.20313503835793947,
+     0.17114282473795098
+    ],
+    "primer_audio_s": 8.548832050999408,
+    "primer_boca_estimado_s": 8.618491914944986,
+    "energia": null,
+    "gpu_pstate": null
+   },
+   {
+    "prompt": "estoy aprendiendo Python y quiero saber qué diferencia hay entre una lista y una tupla, cuándo conviene usar cada una y si cambia algo en el rendimiento",
+    "respuesta": "Bueno, no es una pregunta de principiante. Una lista es mutable, una tupla no. Usa tuplas cuando la estructura es fija para evitar errores de \"skill issue\", y no, el rendimiento es irrelevante a menos que proceses millones de elementos.",
+    "fin": "stop",
+    "carga_modelo_s": 0.002496556,
+    "prompt_tok": 1506,
+    "prompt_eval_s": 1.042749,
+    "primer_token_s": 2.450023509998573,
+    "tok_s": 2.7614060847243955,
+    "tok_s_origen": "ollama",
+    "primera_oracion_s": 6.25666105199889,
+    "texto_completo_s": 22.066272023999773,
+    "oraciones": 3,
+    "piper_por_oracion_s": [
+     0.5416776229994866,
+     0.3865694460000668,
+     0.6365958630012756
+    ],
+    "piper_rtf": [
+     0.18296555740102147,
+     0.15203796169202113,
+     0.07350106180451013
+    ],
+    "primer_audio_s": 6.798568704998615,
+    "primer_boca_estimado_s": 6.845008614295668,
+    "energia": "batería 26% descargando",
+    "gpu_pstate": "P8→P8"
+   },
+   {
+    "prompt": "hola yoru",
+    "respuesta": "…ya lo dijiste. Qué cansado eres, go-shujin-sama. ¿Necesitas que te diga qué hacer o me aburrirás otra vez?",
+    "fin": "stop",
+    "carga_modelo_s": 0.0015905679999999999,
+    "prompt_tok": 1479,
+    "prompt_eval_s": 0.855894,
+    "primer_token_s": 1.3554423189998488,
+    "tok_s": 2.8500067568910192,
+    "tok_s_origen": "ollama",
+    "primera_oracion_s": 3.8365348799998173,
+    "texto_completo_s": 14.01813254100125,
+    "oraciones": 3,
+    "piper_por_oracion_s": [
+     0.23687944199991762,
+     0.33603983000102744,
+     0.2879652380015614
+    ],
+    "piper_rtf": [
+     0.2081948220702401,
+     0.1484310547180019,
+     0.09395172670949378
+    ],
+    "primer_audio_s": 4.073650667000038,
+    "primer_boca_estimado_s": 4.1665304855941425,
+    "energia": "batería 25% descargando",
+    "gpu_pstate": "P8→P8"
+   },
+   {
+    "prompt": "¿qué opinas de los roguelikes?",
+    "respuesta": "Son los únicos que no me aburren. La muerte tiene sentido, el progreso es real y… bueno, son divertidos.",
+    "fin": "stop",
+    "carga_modelo_s": 0.0022560090000000002,
+    "prompt_tok": 1485,
+    "prompt_eval_s": 0.902524,
+    "primer_token_s": 1.6168594539994956,
+    "tok_s": 2.7750696071700665,
+    "tok_s_origen": "ollama",
+    "primera_oracion_s": 5.429294202000165,
+    "texto_completo_s": 11.402937922999627,
+    "oraciones": 2,
+    "piper_por_oracion_s": [
+     0.2663971179990767,
+     0.5460841330004769
+    ],
+    "piper_rtf": [
+     0.14340958134471782,
+     0.11613768453569169
+    ],
+    "primer_audio_s": 5.695988007999404,
+    "primer_boca_estimado_s": 5.788867826593508,
+    "energia": "batería 25% descargando",
+    "gpu_pstate": "P8→P8"
+   },
+   {
+    "prompt": "explícame en pocas palabras qué es la caché de una CPU",
+    "respuesta": "Es memoria ultra rápida pegada al núcleo para evitar ir al RAM, que es lento. Ahorra ciclos, no es magia.",
+    "fin": "stop",
+    "carga_modelo_s": 0.001725047,
+    "prompt_tok": 1489,
+    "prompt_eval_s": 0.910256,
+    "primer_token_s": 1.5593381290000252,
+    "tok_s": 2.854340770441546,
+    "tok_s_origen": "ollama",
+    "primera_oracion_s": 8.537184336000792,
+    "texto_completo_s": 10.701128454000354,
+    "oraciones": 2,
+    "piper_por_oracion_s": [
+     0.6527740439996705,
+     0.3330038490003062
+    ],
+    "piper_rtf": [
+     0.13355169676173487,
+     0.16023775468000942
+    ],
+    "primer_audio_s": 9.1901996710003,
+    "primer_boca_estimado_s": 9.248249557621616,
+    "energia": "batería 24% descargando",
+    "gpu_pstate": "P8→P8"
+   },
+   {
+    "prompt": "cuéntame con detalle por qué Hollow Knight es tan difícil y qué consejos le darías a alguien que empieza a jugarlo hoy",
+    "respuesta": "Es técnicamente imposible, go-shujin-sama. La dificultad no es un \"skill issue\" tuyo, sino que la IA del juego te engaña. En cuanto a consejos: no intentes vencer al Panteón sin entender sus patrones.",
+    "fin": "limite_oraciones",
+    "carga_modelo_s": null,
+    "prompt_tok": null,
+    "prompt_eval_s": null,
+    "primer_token_s": 1.741108030999385,
+    "tok_s": 1.7941294614943717,
+    "tok_s_origen": "deltas",
+    "primera_oracion_s": 6.259880274999887,
+    "texto_completo_s": 21.401494319999983,
+    "oraciones": 3,
+    "piper_por_oracion_s": [
+     0.32728067899915914,
+     0.5381082259991672,
+     0.6031767980002769
+    ],
+    "piper_rtf": [
+     0.11321126650243879,
+     0.1185390663291404,
+     0.1257949492651531
+    ],
+    "primer_audio_s": 6.587406958999054,
+    "primer_boca_estimado_s": 6.622236890971843,
+    "energia": null,
+    "gpu_pstate": null
+   },
+   {
+    "prompt": "estoy aprendiendo Python y quiero saber qué diferencia hay entre una lista y una tupla, cuándo conviene usar cada una y si cambia algo en el rendimiento",
+    "respuesta": "Skill issue, go-shujin-sama. Una lista es mutable, una tupla no; usa la segunda si no vas a modificar los datos para no perder tiempo. El rendimiento es insignificante a menos que manejes millones de elementos, en cuyo caso una tupla es ligeramente más rápida por ser inmutable.",
+    "fin": "stop",
+    "carga_modelo_s": 0.00553151,
+    "prompt_tok": 1506,
+    "prompt_eval_s": 1.0265360000000001,
+    "primer_token_s": 1.7545987029989192,
+    "tok_s": 2.747284352344026,
+    "tok_s_origen": "ollama",
+    "primera_oracion_s": 4.93019255299987,
+    "texto_completo_s": 24.84155141299925,
+    "oraciones": 3,
+    "piper_por_oracion_s": [
+     0.3755840789999638,
+     0.8398707390006166,
+     1.210069630000362
+    ],
+    "piper_rtf": [
+     0.17872990637839267,
+     0.12559102237252873,
+     0.1474210757464859
+    ],
+    "primer_audio_s": 5.30599964799876,
+    "primer_boca_estimado_s": 5.3872694892686015,
+    "energia": "batería 23% descargando",
+    "gpu_pstate": "P8→P8"
+   }
+  ]
+ },
+ "stt": null,
+ "errores": []
+}
