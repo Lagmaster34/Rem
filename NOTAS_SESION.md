@@ -72,3 +72,45 @@ Lo usa en 6 de 10, **siempre con burla o superioridad; ninguna vez sumiso**. El 
 servicial es "Claro, go-shujin-sama… Déjame ver el código", que se lee como condescendiente. Defectos
 que no son de esta fase: "Tú eres el que me paga" invierte la relación (1/10) y las recomendaciones de
 anime son inventadas o mal clasificadas.
+
+## Fase 2 — Banco de latencia (línea base)
+
+`bancos/latencia.py` (reutilizable; `--etiqueta`, `--num-gpu`, `--corridas`, `--sin-frio`,
+`--sin-stt`). No abre la app ni toca puertos ni datos de ejecución: usa el mismo turno que la app
+(`chat_sesion.procesar_turno()` con el provider de `config.toml`, sesión nueva por turno, sin memoria
+larga) y la misma síntesis (`habla.sintetizar`). Mide por turno: carga del modelo (frío = modelo
+descargado con `keep_alive: 0` antes del turno), evaluación del prompt, primer token, tok/s, primera
+oración completa, Piper por oración y su factor de tiempo real, primer audio listo, primera boca
+**estimada** (primer audio + el primer visema no-silencio de su timeline; no incluye los 0,07-0,08 s
+que tarda la página en empezar a sonar, medidos antes en la app) y respuesta completa; STT con un WAV
+de Piper; VRAM con `nvidia-smi` cada 0,25 s por tramo. 5 prompts fijos (dos cortos, uno medio, dos
+largos), 3 corridas, mediana y peor caso. Salida: `bancos/resultados/<fecha>_<etiqueta>.md|.json`.
+
+Decisiones:
+- **"Primer movimiento de boca" se estima** en vez de medirlo en el frontend: la página no le manda
+  al servidor cuándo empieza a moverse la boca (solo `voz_sonando` al `playing`, que ya mide
+  `[PTT] medición` en la app). Medirlo de verdad exige la app abierta y no aporta: la boca arranca en
+  el primer visema del timeline, que el banco sí conoce.
+- **tok/s**: el tope de 3 oraciones corta el stream y esos turnos no traen `usage` de Ollama; ahí se
+  estima con los deltas (≈1 token cada uno) y la tabla por turno dice el origen (`ollama`/`deltas`).
+
+**Línea base** (`bancos/resultados/2026-11-19_2016_linea_base.md`, `num_gpu = 99`, **en batería
+55-68 %**, sin la ventana abierta):
+
+| | Mediana | Peor |
+|---|---|---|
+| Carga del modelo (frío) | 3,73 s | 3,99 s |
+| Primer token (frío / caliente) | 5,40 / 1,49 s | 6,21 / 3,87 s |
+| tok/s (caliente) | 2,99 | 1,93 |
+| Primera oración (caliente) | 6,35 s | 10,76 s |
+| Piper por oración (caliente) | 0,33 s (0,11× tiempo real) | 1,15 s |
+| Primer audio listo (frío / caliente) | 5,83 / 6,64 s | 7,28 / 11,28 s |
+| STT, 4,47 s de audio | 2,57 s (0,58×) | 2,75 s |
+| VRAM con el modelo cargado | 3695 MiB pico | 401 MiB libres |
+
+**Ojo con estas cifras**: en batería la GPU cae a P5 (memoria a 810 MHz) y la generación baja a 2-7
+tok/s, frente a 50,6-52,4 con corriente (tabla de `config.toml`). El primer turno en frío da 38 tok/s
+porque la GPU arranca en P3 y tarda unos segundos en bajar. Toda la latencia de esta sesión está
+dominada por eso; para comparar de verdad hay que repetir el banco con el cargador puesto
+(`venv/bin/python bancos/latencia.py --etiqueta con_corriente`). La VRAM sí es comparable.
+STT: «Oye Yoru, ¿me recomiendas un roguelike…» → «Oye, Yoru, me recomiendas un roguelique…».
