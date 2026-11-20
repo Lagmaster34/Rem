@@ -1,7 +1,7 @@
-// avatar/escritorio_ui.js — interfaz del modo escritorio (?modo=escritorio,
+// web/avatar/escritorio_ui.js — interfaz del modo escritorio (?modo=escritorio,
 // rem_chat.py --modo escritorio; la parte GTK está en escritorio.py).
-// Script clásico: comparte el ámbito global con el resto de avatar/ (ver
-// avatar/README.md). Solo hace algo si ES_ESCRITORIO.
+// Script clásico: comparte el ámbito global con el resto de web/avatar/ (ver
+// web/avatar/README.md). Solo hace algo si ES_ESCRITORIO.
 //
 // Reparto con Python (escritorio.py):
 //   - El ARRASTRE lo lleva Python (posición desde el cursor global de
@@ -667,7 +667,7 @@ function _actualizarInterfaz() {
 // ═══════════════════════════════════════════════════
 // ENLACES: Python, WebSocket y la ventana de chat
 // ═══════════════════════════════════════════════════
-let _caja = null;   // caja de texto del escritorio fijado (avatar/overlay_ui.js)
+let _caja = null;   // caja de texto del escritorio fijado (web/avatar/overlay_ui.js)
 
 function crearEscritorioUI() {
   _crearInterfazEscritorio();

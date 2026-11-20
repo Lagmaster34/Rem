@@ -1,10 +1,10 @@
-// avatar/clips.js — clips VRMA: carga, catálogo, mixer, mezcla con lo procedural y puente de pose.
-// Parte del script del avatar que antes vivía entero dentro de rem_avatar.html
+// web/avatar/clips.js — clips VRMA: carga, catálogo, mixer, mezcla con lo procedural y puente de pose.
+// Parte del script del avatar que antes vivía entero dentro de web/rem_avatar.html
 // (un solo <script type="module">). Es un script CLÁSICO, no un módulo: todas
 // las partes comparten el ámbito global (los let/const/function de nivel
 // superior de una se ven desde las demás), igual que cuando eran secciones del
-// mismo módulo. Se cargan en orden desde rem_avatar.html; three/three-vrm los
-// publica antes avatar/dependencias.mjs. Ver avatar/README.md.
+// mismo módulo. Se cargan en orden desde web/rem_avatar.html; three/three-vrm los
+// publica antes web/avatar/dependencias.mjs. Ver web/avatar/README.md.
 "use strict";
 
 // ═══════════════════════════════════════════════════
@@ -290,7 +290,7 @@ function clipActivo(id) {
   return _prefsAnim.clips?.[id] ?? (categoriaActiva(c.categoria) && c.activoPorDefecto === true);
 }
 // Escritorio FIJADO en la esquina (medio cuerpo): ¿cabe este clip? Medidas del
-// catálogo (catalogo_animaciones.py) contra CONFIG.fijo.clips; la caída de la
+// catálogo (herramientas/catalogo_animaciones.py) contra CONFIG.fijo.clips; la caída de la
 // cadera, pasada a unidades del modelo (caidaCaderaFrac × su altura de cadera),
 // contra caidaMaxFracAltura × la altura del modelo. Suelto, todos caben.
 // Los automáticos (gestos, baile, saludo, emociones y estados) lo respetan; un

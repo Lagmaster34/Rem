@@ -3,7 +3,7 @@
 Panel de control de Rem — GTK3 + WebKit2, ventana APARTE de rem_chat.py.
 
 Es solo un cliente: no levanta servidor ni abre puertos. Carga
-http://localhost:18765/rem_panel.html del servidor de rem_chat.py y habla con
+http://localhost:18765/web/rem_panel.html del servidor de rem_chat.py y habla con
 el backend por el mismo WebSocket (:18766), con los mensajes prefs_* (ver
 preferencias.py y "Preferencias del panel de control" en CLAUDE.md). Por eso
 necesita a Yoru corriendo (ventana o escritorio): si no, avisa y sale.
@@ -44,7 +44,7 @@ from webview_comun import cargar_con_retry, crear_webview, redirigir_salida_a_lo
 import rem_avatar_server as srv
 
 APP_ID = "dev.rem.panel"
-URL_PANEL = f"http://localhost:{srv.HTTP_PORT}/rem_panel.html"
+URL_PANEL = f"http://localhost:{srv.HTTP_PORT}/web/rem_panel.html"
 ANCHO, ALTO = 900, 640
 
 

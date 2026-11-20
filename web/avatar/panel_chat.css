@@ -1,6 +1,6 @@
-/* avatar/panel_chat.css — panel de chat (crearPanelChat(), avatar/panel_chat.js).
-   Lo usan rem_avatar.html (ventana vieja; también el overlay, por @keyframes
-   chat-pulse) y rem_chat_ventana.html (chat aparte del modo escritorio). */
+/* web/avatar/panel_chat.css — panel de chat (crearPanelChat(), web/avatar/panel_chat.js).
+   Lo usan web/rem_avatar.html (ventana vieja; también el overlay, por @keyframes
+   chat-pulse) y web/rem_chat_ventana.html (chat aparte del modo escritorio). */
 /* ── Panel de chat (ver crearPanelChat() en el script) ── mitad derecha
    de la ventana, opaca, con foco de teclado. Paleta a tono con el suelo
    synthwave (CONFIG.suelo): mismo cian, mismo fondo casi negro. */

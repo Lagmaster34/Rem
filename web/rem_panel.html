@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Panel de Yoru</title>
-<link rel="stylesheet" href="/avatar/temas.css">
+<link rel="stylesheet" href="/web/avatar/temas.css">
 <style>
-  /* Misma paleta que el panel de chat de rem_avatar.html (fondo violeta muy
+  /* Misma paleta que el panel de chat de web/rem_avatar.html (fondo violeta muy
      oscuro, acento cian del suelo synthwave), sin fuentes externas. */
   :root {
     color-scheme: dark;   /* controles nativos (spin de number, listas de select) en oscuro */
@@ -521,7 +521,7 @@ function aplicarCambio(seccion, cambios, clave) {
 // El catálogo (Animaciones/catalogo.json) dice qué clips hay y sus valores por
 // defecto; la sección 'animaciones' de las preferencias guarda solo las
 // EXCEPCIONES. Lo efectivo se calcula acá con las mismas reglas que el avatar
-// (clipActivo()/categoriaActiva() en rem_avatar.html). Cada clave se manda
+// (clipActivo()/categoriaActiva() en web/rem_avatar.html). Cada clave se manda
 // ENTERA: el backend reemplaza la clave, no la fusiona.
 const NOMBRES_ESTADO = { thinking: 'Pensando', happy: 'Contenta', sad: 'Triste', angry: 'Enfadada', surprised: 'Sorprendida' };
 const AVISOS = {
@@ -534,7 +534,7 @@ const AVISOS = {
   'largo': 'muy largo',
 };
 // En ámbar: los que lo dejan fuera del reposo por defecto (ver
-// AVISOS_DESCALIFICAN en catalogo_animaciones.py). El resto es informativo.
+// AVISOS_DESCALIFICAN en herramientas/catalogo_animaciones.py). El resto es informativo.
 const AVISOS_PROBLEMA = new Set(['acrobacia', 'se-sale', 'largo']);
 const anim = { expandidas: new Set(), filtro: '' };
 
@@ -890,7 +890,7 @@ function avisoSoloEscritorio(cuerpo) {
 }
 
 // ═══ Apariencia ══════════════════════════════════════════════════════
-// Muestras fijas para las tarjetas (las mismas de avatar/temas.css): se ven
+// Muestras fijas para las tarjetas (las mismas de web/avatar/temas.css): se ven
 // los tres temas a la vez, no solo el activo.
 const TEMAS = [
   ['synthwave', 'Synthwave', 'Cian y violeta, como el suelo de la ventana.', ['#070212', '#0c1c22', '#2be8ff', '#eaf6ff']],

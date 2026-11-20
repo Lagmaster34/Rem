@@ -165,7 +165,7 @@ rem_chat.py             ← LA APLICACIÓN: levanta el servidor y abre la ventan
   ├── faster-whisper    ← push-to-talk (stt/), local en CPU
   ├── llm/ (Ollama/Claude) ← lenguaje
   └── rem_avatar_server.py
-        ├── HTTP :18765 → sirve rem_avatar.html + vendor/ + VRM + Animaciones/*.vrma + WAV
+        ├── HTTP :18765 → sirve web/rem_avatar.html + vendor/ + VRM + Animaciones/*.vrma + WAV
         ├── WS   :18766 → bidireccional: estado/audio/chat  <->  chat_message/estado/modo/voz
         └── GTK3 + WebKit2 4.1 (ventana decorada opaca, inspector en :9222)
               └── Three.js + @pixiv/three-vrm + @pixiv/three-vrm-animation (VRM + clips VRMA)

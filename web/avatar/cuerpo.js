@@ -1,10 +1,10 @@
-// avatar/cuerpo.js — mirada, springs, pose procedural, ruido Perlin, peso, saccades, dedos y pose de cuerpo.
-// Parte del script del avatar que antes vivía entero dentro de rem_avatar.html
+// web/avatar/cuerpo.js — mirada, springs, pose procedural, ruido Perlin, peso, saccades, dedos y pose de cuerpo.
+// Parte del script del avatar que antes vivía entero dentro de web/rem_avatar.html
 // (un solo <script type="module">). Es un script CLÁSICO, no un módulo: todas
 // las partes comparten el ámbito global (los let/const/function de nivel
 // superior de una se ven desde las demás), igual que cuando eran secciones del
-// mismo módulo. Se cargan en orden desde rem_avatar.html; three/three-vrm los
-// publica antes avatar/dependencias.mjs. Ver avatar/README.md.
+// mismo módulo. Se cargan en orden desde web/rem_avatar.html; three/three-vrm los
+// publica antes web/avatar/dependencias.mjs. Ver web/avatar/README.md.
 "use strict";
 
 // ═══════════════════════════════════════════════════
@@ -385,7 +385,7 @@ function _miradaBase(dt) {
     yaw   = vrm.lookAt.yaw   * M.intensidadSeguimiento;
     pitch = vrm.lookAt.pitch * M.intensidadSeguimiento;
   }
-  // Modo escritorio: además hacia el cursor (avatar/escritorio_ui.js).
+  // Modo escritorio: además hacia el cursor (web/avatar/escritorio_ui.js).
   if (ES_ESCRITORIO) {
     const c = miradaCursorEscritorio(dt);
     yaw += c.yaw;

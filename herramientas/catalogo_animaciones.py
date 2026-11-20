@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""catalogo_animaciones.py — genera/actualiza Animaciones/catalogo.json.
+"""herramientas/catalogo_animaciones.py — genera/actualiza Animaciones/catalogo.json.
 
 El catálogo es la ÚNICA fuente de verdad de los clips .vrma del avatar: lo leen
-rem_avatar.html (repertorio, estado -> clip, paleta /animaciones) y el panel de
+web/rem_avatar.html (repertorio, estado -> clip, paleta /animaciones) y el panel de
 control (pestaña Animaciones). Ver "Catálogo de animaciones" en CLAUDE.md.
 
 Qué hace este script, y qué NO:
@@ -19,8 +19,8 @@ Qué hace este script, y qué NO:
     `categorias`/`porEstado`/`poseBase`/`ajustes`. Un clip que ya no está en disco no se
     borra: queda con "falta": true (el avatar lo ignora).
 
-    venv/bin/python catalogo_animaciones.py          # actualiza el catálogo
-    venv/bin/python catalogo_animaciones.py --check  # solo informa, no escribe
+    venv/bin/python herramientas/catalogo_animaciones.py          # actualiza el catálogo
+    venv/bin/python herramientas/catalogo_animaciones.py --check  # solo informa, no escribe
 """
 import argparse
 import hashlib
@@ -33,7 +33,8 @@ import sys
 
 import numpy as np
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+# La raíz del proyecto: este script vive en herramientas/.
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ANIM_DIR = os.path.join(BASE_DIR, "Animaciones")
 CATALOGO = os.path.join(ANIM_DIR, "catalogo.json")
 

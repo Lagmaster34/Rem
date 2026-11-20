@@ -1,11 +1,11 @@
 """Regenera vendor/esm/: espejo exacto de los módulos que esm.sh servía a
-rem_avatar.html, con los imports absolutos ("/three@...") reescritos a
+web/rem_avatar.html, con los imports absolutos ("/three@...") reescritos a
 "/vendor/esm/...". Solo hace falta internet para correr ESTE script; la página
 ya no lo necesita. Uso (desde la raíz del proyecto):
 
     venv/bin/python vendor/espejo_esm.py vendor/esm
 
-Para cambiar de versión: editar THREE/ENTRADAS y los imports de avatar/dependencias.mjs.
+Para cambiar de versión: editar THREE/ENTRADAS y los imports de web/avatar/dependencias.mjs.
 
 UNA sola copia de three: esm.sh le resuelve a three-vrm su peer (^0.164.1) a
 otra versión; cualquier import de un three "pelado" (/three@X, con o sin

@@ -1,8 +1,8 @@
-// avatar/chat_local.js — anfitrión del panel de chat cuando el panel vive en la
+// web/avatar/chat_local.js — anfitrión del panel de chat cuando el panel vive en la
 // MISMA página que el avatar (modo ventana), y el disparo manual de clips, que
 // usan también la ventana de chat aparte del modo escritorio (vía cmd_avatar,
 // ver escritorio_ui.js). Script clásico: comparte el ámbito global con el resto
-// de avatar/ (ver avatar/README.md).
+// de web/avatar/ (ver web/avatar/README.md).
 "use strict";
 
 // Dispara un clip a mano. Regla: los que giran el cuerpo (giraCuerpo, ver

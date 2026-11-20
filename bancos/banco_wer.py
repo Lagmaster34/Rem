@@ -4,7 +4,7 @@ LocalSTTProvider.transcribir (VAD, beam 1, reintentos). Ver CLAUDE.md, pendiente
 2 de la nota de traspaso (2026-11-07: técnico 7,4 %, conversación sin
 «sirviente» 9,1 %; no decide).
 
-Uso: venv/bin/python tests/banco_wer.py SALIDA [OYEYORU.wav PAUSA.wav]
+Uso: venv/bin/python bancos/banco_wer.py SALIDA [OYEYORU.wav PAUSA.wav]
   SALIDA   carpeta FUERA del repo (WAV de Piper + resultado.json).
   OYEYORU.wav, PAUSA.wav  opcionales: «Oye Yoru, ¿cómo estás?» y «Ayer estuve
            jugando videojuegos, [pausa] ¿y tú?» tal como los oyó la app

@@ -75,7 +75,7 @@ modelo = "models/piper/model.onnx"
 # proyecto. Los VRM viven en models/vrm/ y son SOLO locales (no van a git:
 # .gitignore + hooks/). Se cambia en caliente desde la ventana (botón "Modelo" del
 # chat o /modelo) y desde el panel de control; esa elección se guarda en
-# preferencias.json y pisa este valor. rem_avatar.html autodetecta lo que
+# preferencias.json y pisa este valor. web/rem_avatar.html autodetecta lo que
 # necesita de cada modelo (VRM 0.x/1.0, lipsync, expresiones): para agregar
 # uno nuevo basta con dejar el .vrm en models/vrm/. Créditos y licencias en
 # models/README.md.

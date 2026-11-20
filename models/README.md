@@ -7,7 +7,7 @@ Nada de esta carpeta se versiona salvo los README (`.gitignore` + `hooks/`): los
 
 Se elige en caliente desde la ventana (botón 👤 del chat o `/modelo`); la elección queda en
 `preferencias.json`. Por defecto: `config.toml` → `[avatar].modelo`. Para agregar uno (p. ej.
-Yoru), dejar el `.vrm` en `models/vrm/`: `rem_avatar.html` autodetecta VRM 0.x/1.0, lipsync y
+Yoru), dejar el `.vrm` en `models/vrm/`: `web/rem_avatar.html` autodetecta VRM 0.x/1.0, lipsync y
 expresiones. Si su licencia pide crédito, anotarlo abajo.
 
 | Archivo | Título | Autor | VRM | Licencia (del meta del archivo) | Crédito |

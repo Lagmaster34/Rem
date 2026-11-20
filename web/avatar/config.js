@@ -1,10 +1,10 @@
-// avatar/config.js — modo (ventana/escritorio, y fijado), CONFIG centralizada y selección de modelo.
-// Parte del script del avatar que antes vivía entero dentro de rem_avatar.html
+// web/avatar/config.js — modo (ventana/escritorio, y fijado), CONFIG centralizada y selección de modelo.
+// Parte del script del avatar que antes vivía entero dentro de web/rem_avatar.html
 // (un solo <script type="module">). Es un script CLÁSICO, no un módulo: todas
 // las partes comparten el ámbito global (los let/const/function de nivel
 // superior de una se ven desde las demás), igual que cuando eran secciones del
-// mismo módulo. Se cargan en orden desde rem_avatar.html; three/three-vrm los
-// publica antes avatar/dependencias.mjs. Ver avatar/README.md.
+// mismo módulo. Se cargan en orden desde web/rem_avatar.html; three/three-vrm los
+// publica antes web/avatar/dependencias.mjs. Ver web/avatar/README.md.
 "use strict";
 
 
@@ -15,10 +15,10 @@
 //   escritorio: layer surface transparente con el avatar, que se arrastra por
 //     el escritorio (rem_chat.py --modo escritorio). Mismo núcleo que la
 //     ventana (clips, director) sin suelo ni panel: el chat va en una ventana
-//     aparte. Ver CONFIG.escritorio y avatar/escritorio_ui.js.
+//     aparte. Ver CONFIG.escritorio y web/avatar/escritorio_ui.js.
 //     FIJADO en la esquina (?fijo=1, o «Fijar en la esquina» del menú, en vivo;
 //     es el antiguo modo overlay, fusionado el 2026-11-10): sin arrastre, a
-//     medio cuerpo (CONFIG.fijo), con una caja de texto (avatar/overlay_ui.js)
+//     medio cuerpo (CONFIG.fijo), con una caja de texto (web/avatar/overlay_ui.js)
 //     y solo los clips que caben en ese encuadre (clipAptoFijo). ?modo=overlay
 //     es un alias de escritorio fijado.
 const _PARAMS_URL = new URLSearchParams(location.search);

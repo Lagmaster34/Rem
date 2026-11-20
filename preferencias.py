@@ -216,7 +216,7 @@ ESQUEMA: dict[str, dict[str, Campo]] = {
                                  lambda: _ajuste_anim("intervaloReposo", {"minS": 4, "maxS": 9})),
     },
     # Pestaña Apariencia: el tema de la ventana de chat, el menú, los botones
-    # flotantes, la burbuja y el propio panel (avatar/temas.css).
+    # flotantes, la burbuja y el propio panel (web/avatar/temas.css).
     "apariencia": {
         "tema": Campo(_opcion("Tema", TEMAS), lambda: _toml_opcion("apariencia", "tema", TEMAS, "synthwave")),
     },

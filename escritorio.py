@@ -5,7 +5,7 @@ Dos ventanas en el mismo proceso que el servidor:
   * El AVATAR: layer surface (gtk-layer-shell) transparente, anclada
     IZQUIERDA+ABAJO, con el modelo de cuerpo entero. Click-through salvo el
     cuerpo dibujado: la página manda la región (cajas alrededor de los huesos
-    proyectados, ver avatar/escritorio_ui.js) y se aplica con
+    proyectados, ver web/avatar/escritorio_ui.js) y se aplica con
     input_shape_combine_region. Se arrastra con el botón izquierdo: la posición
     sale del cursor GLOBAL (`j/cursorpos` del socket de Hyprland), no de deltas
     locales — con deltas el arrastre se pasaba de largo (+7 % lento, ~+80 %
@@ -17,7 +17,7 @@ Dos ventanas en el mismo proceso que el servidor:
     tamaño y los márgenes de config.toml [overlay], a medio cuerpo y con una caja
     de texto. Se activa y se quita en vivo; la posición libre se conserva. El
     teclado solo se toma con el puntero sobre la caja o escribiendo en ella.
-  * El CHAT: ventana GTK normal con rem_chat_ventana.html (el panel de chat de
+  * El CHAT: ventana GTK normal con web/rem_chat_ventana.html (el panel de chat de
     siempre, con su propio WebSocket). Se crea la primera vez que se pide y al
     cerrarla solo se oculta.
 
@@ -505,7 +505,7 @@ class AvatarEscritorio:
             self.caja = {"encima": bool(d.get("encima")), "foco": bool(d.get("foco"))}
             self._actualizar_teclado()
         elif tipo == "sin_frames":
-            # La página está viva pero no le llegan frames (avatar/bucle.js).
+            # La página está viva pero no le llegan frames (web/avatar/bucle.js).
             # Puede ser que la superficie dejara de recibir frame callbacks del
             # compositor: se fuerza un commit (redibujado + márgenes otra vez).
             _log(f"la página lleva {d.get('s')} s sin frames: se fuerza un redibujado de la superficie")

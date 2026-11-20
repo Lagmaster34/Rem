@@ -1,11 +1,11 @@
-// avatar/overlay_ui.js — la caja de texto del escritorio FIJADO en la esquina
+// web/avatar/overlay_ui.js — la caja de texto del escritorio FIJADO en la esquina
 // (el antiguo modo overlay, fusionado con el de escritorio el 2026-11-10).
-// Parte del script del avatar que antes vivía entero dentro de rem_avatar.html
+// Parte del script del avatar que antes vivía entero dentro de web/rem_avatar.html
 // (un solo <script type="module">). Es un script CLÁSICO, no un módulo: todas
 // las partes comparten el ámbito global (los let/const/function de nivel
 // superior de una se ven desde las demás), igual que cuando eran secciones del
-// mismo módulo. Se cargan en orden desde rem_avatar.html; three/three-vrm los
-// publica antes avatar/dependencias.mjs. Ver avatar/README.md.
+// mismo módulo. Se cargan en orden desde web/rem_avatar.html; three/three-vrm los
+// publica antes web/avatar/dependencias.mjs. Ver web/avatar/README.md.
 "use strict";
 
 // ═══════════════════════════════════════════════════
@@ -120,5 +120,5 @@ function crearCajaTexto(aPython) {
   };
 }
 // Ventana: el panel de chat de siempre. Escritorio: su interfaz (con esta caja)
-// la monta avatar/escritorio_ui.js; el chat completo va en una ventana aparte.
+// la monta web/avatar/escritorio_ui.js; el chat completo va en una ventana aparte.
 if (!ES_ESCRITORIO) crearPanelChat();

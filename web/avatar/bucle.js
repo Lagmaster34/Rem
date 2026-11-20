@@ -1,10 +1,10 @@
-// avatar/bucle.js — bucle principal animate() y resize.
-// Parte del script del avatar que antes vivía entero dentro de rem_avatar.html
+// web/avatar/bucle.js — bucle principal animate() y resize.
+// Parte del script del avatar que antes vivía entero dentro de web/rem_avatar.html
 // (un solo <script type="module">). Es un script CLÁSICO, no un módulo: todas
 // las partes comparten el ámbito global (los let/const/function de nivel
 // superior de una se ven desde las demás), igual que cuando eran secciones del
-// mismo módulo. Se cargan en orden desde rem_avatar.html; three/three-vrm los
-// publica antes avatar/dependencias.mjs. Ver avatar/README.md.
+// mismo módulo. Se cargan en orden desde web/rem_avatar.html; three/three-vrm los
+// publica antes web/avatar/dependencias.mjs. Ver web/avatar/README.md.
 "use strict";
 
 // ═══════════════════════════════════════════════════

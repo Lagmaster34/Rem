@@ -1,6 +1,6 @@
 """
 Servidor para el avatar 3D de Rem.
-  - HTTP  en :18765 → sirve rem_avatar.html, los VRM de models/vrm/ y los clips de Animaciones/
+  - HTTP  en :18765 → sirve web/rem_avatar.html, los VRM de models/vrm/ y los clips de Animaciones/
   - WS    en :18766 → bidireccional: Python -> browser (estado/audio/chat_*),
                        y browser -> Python (chat_message/cambiar_modo/reset/voz/
                        estado, ver _ws_handler/chat_sesion.py)
@@ -58,7 +58,7 @@ _ws_clients = set()
 # a nadie": un panel de control abierto no reproduce audio ni mueve el avatar,
 # así que con el avatar cerrado el aviso tiene que saltar igual. Un cliente sin
 # identificar (rem_ptt.py, que solo manda un ptt_* y se va) no cuenta.
-# "chat" = la ventana de chat aparte del modo escritorio (rem_chat_ventana.html).
+# "chat" = la ventana de chat aparte del modo escritorio (web/rem_chat_ventana.html).
 ROLES_WS = {"avatar", "panel", "debug", "chat"}
 _ws_roles = {}   # websocket -> rol (bajo _ws_lock, igual que _ws_clients)
 DESTINO_AVATAR = ("avatar",)            # estado, audio, debug_clip
@@ -99,7 +99,7 @@ def establecer_modo(modo: str) -> None:
 _oyente_escritorio = None
 
 # Último latido de la página del avatar (latido_pagina, cada 10 s desde el
-# bucle de render: avatar/bucle.js). Lo mira el vigilante de rem_chat.py.
+# bucle de render: web/avatar/bucle.js). Lo mira el vigilante de rem_chat.py.
 ultimo_latido_pagina = None
 
 
@@ -332,14 +332,14 @@ def url_chat_ventana() -> str:
     import urllib.parse
     import personalidad as _personalidad
     qs = urllib.parse.urlencode({"personaje": _personalidad.NOMBRE_PERSONAJE})
-    return f"http://localhost:{HTTP_PORT}/rem_chat_ventana.html?{qs}"
+    return f"http://localhost:{HTTP_PORT}/web/rem_chat_ventana.html?{qs}"
 
 
 def url_avatar(modo: str = "ventana", fijo: bool = False, aire: int = 0) -> str:
-    """URL de rem_avatar.html con el modelo VRM activo (config.toml ->
+    """URL de web/rem_avatar.html con el modelo VRM activo (config.toml ->
     [avatar].modelo) como query param — único punto que arma esta URL, para
     que rem_chat.py y bench_chat.py no dupliquen la lectura de config.toml.
-    rem_avatar.html lee ?modelo=... para elegir el perfil correspondiente en
+    web/rem_avatar.html lee ?modelo=... para elegir el perfil correspondiente en
     CONFIG.modelos (ver "Selección de modelo" en ese archivo)."""
     import config as _config
     import urllib.parse
@@ -350,7 +350,7 @@ def url_avatar(modo: str = "ventana", fijo: bool = False, aire: int = 0) -> str:
         params["fijo"] = "1"   # escritorio fijado en la esquina (ver escritorio.py)
         params["aire"] = str(int(aire))   # px transparentes a cada lado del cuadro de Yoru
     qs = urllib.parse.urlencode(params)
-    return f"http://localhost:{HTTP_PORT}/rem_avatar.html?{qs}"
+    return f"http://localhost:{HTTP_PORT}/web/rem_avatar.html?{qs}"
 
 
 # ── Servidor HTTP — solo acepta conexiones de localhost ───────────────
@@ -377,7 +377,7 @@ class _LocalHandler(SimpleHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Origin", f"http://localhost:{HTTP_PORT}")
         # Sin esto WebKit cachea por heurística (solo hay Last-Modified) y su
         # caché en disco, que sobrevive entre arranques, servía un
-        # rem_avatar.html viejo tras editarlo. no-cache = revalidar siempre: un
+        # web/rem_avatar.html viejo tras editarlo. no-cache = revalidar siempre: un
         # archivo sin cambios vuelve como 304 (If-Modified-Since), sin bajarse.
         self.send_header("Cache-Control", "no-cache")
         super().end_headers()

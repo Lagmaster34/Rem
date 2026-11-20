@@ -1,5 +1,5 @@
 {
-  "_nota": "Frases fijas con voz (sin LLM), sintetizadas al arrancar por frases_voz.py (cache_frases/). Las reacciones del avatar de escritorio las lee avatar/escritorio_ui.js; los avisos (aviso*) y confirmar los dice rem_avatar_server.py en cualquier modo. Las que no tienen letras no se dicen en voz alta.",
+  "_nota": "Frases fijas con voz (sin LLM), sintetizadas al arrancar por frases_voz.py (cache_frases/). Las reacciones del avatar de escritorio las lee web/avatar/escritorio_ui.js; los avisos (aviso*) y confirmar los dice rem_avatar_server.py en cualquier modo. Las que no tienen letras no se dicen en voz alta.",
   "leve": [
     "¿Qué quieres, go-shujin-sama?",
     "No soy un botón.",

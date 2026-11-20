@@ -7,6 +7,10 @@ Pendientes 1 y 3 de la nota hechos (2026-11-07 y 2026-11-10); el 2 queda sin dec
 hay un solo lanzador, «Yoru», que abre el último modo; menú del clic derecho en todos los modos. Ver "Lanzador Yoru y
 escritorio fijado" al final. Las secciones "Modo overlay: …" de abajo son historia salvo donde se dice.
 **Regla: enseñar siempre el diff antes de cada commit y esperar el ok de Esteban.**
+**2026-11-19 (sesión sin supervisión, rama `mejoras/2026-11-19`)**: ver `NOTAS_SESION.md`. Yoru llama
+al usuario «go-shujin-sama» (con burla); banco `bancos/latencia.py`; una sola three (0.169.0); carrera
+de los dos `stop` del PTT arreglada; visemas por nombre real del morph; las páginas y `avatar/` pasaron
+a `web/`, las herramientas a `herramientas/` (los módulos de Python siguen en la raíz).
 
 ## ⚠ Cambio 2026-11-04: avatar multimodelo y director de animación (leer antes que lo de abajo)
 - **Rem (rem.vrm, rem_naenae.vrm) y los 17 clips de `VRMA_MotionPack/` ("Rem anterior") salieron del
@@ -56,12 +60,12 @@ no basta con copiar la carpeta.
 |---------|----------|
 | `rem_chat.py` | **La aplicación**: levanta el servidor HTTP/WS y abre UNA presentación, `--modo ventana` o `--modo escritorio` (sin `--modo`, el último usado; `--modo overlay` = escritorio fijado). Cambiar de modo desde el menú la reinicia. Ver "Lanzador Yoru y escritorio fijado" |
 | `escritorio.py` | El modo escritorio en GTK: la layer surface del avatar (arrastre, región de clic, cambio de monitor, posición guardada, fijar en la esquina en vivo) y la ventana de chat aparte. Ver "Modo escritorio" |
-| `rem_chat_ventana.html` | La ventana de chat del modo escritorio: el panel de chat de siempre con su propio WebSocket (`avatar/chat_remoto.js`) |
+| `web/rem_chat_ventana.html` | La ventana de chat del modo escritorio: el panel de chat de siempre con su propio WebSocket (`web/avatar/chat_remoto.js`) |
 | `rem_escritorio.py` | CLI: `mostrar\|ocultar\|alternar` el avatar del modo escritorio (atajo de Hyprland, lanzador) |
 | `frases_voz.py` / `frases_escritorio.json` | Frases fijas del avatar de escritorio y su caché con voz (`cache_frases/`) |
 | `rem_avatar_server.py` | Servidor HTTP `:18765` + WebSocket `:18766` para el avatar, más la orquestación de push-to-talk (`ptt_start`/`ptt_stop`). Ver "Modo overlay: push-to-talk" más abajo |
-| `rem_avatar.html` | HTML y CSS del avatar (ventana y overlay). El script vive en `avatar/` |
-| `avatar/` | Script del avatar partido en scripts clásicos que comparten ámbito global (núcleo 3D, clips, director, panel, overlay, WS). Ver `avatar/README.md` |
+| `web/rem_avatar.html` | HTML y CSS del avatar (ventana y overlay). El script vive en `web/avatar/` |
+| `web/avatar/` | Script del avatar partido en scripts clásicos que comparten ámbito global (núcleo 3D, clips, director, panel, overlay, WS). Ver `web/avatar/README.md` |
 | `bench_chat.py` | REPL de depuración: si hay servidor lo usa como cliente WS, si no lo levanta él (standalone). Ver "Puntos de entrada" más abajo |
 | `acciones.py` | Herramientas del modelo (tool calling nativo) + validación de rutas portada del viejo `Rem.py`. Ver "Acciones del sistema en rem_chat" más abajo |
 | `personalidad.py` / `ejemplos_tono.py` | System prompt + contexto dinámico / turnos few-shot del tono. Ver "Ejemplos de tono (few-shot)" |
@@ -74,10 +78,13 @@ no basta con copiar la carpeta.
 | `rem_ptt.py` | CLI del push-to-talk: `rem_ptt.py start\|stop` manda `ptt_start`/`ptt_stop` al servidor por WS — pensado para atarlo a una tecla mantenida en Hyprland |
 | `llm/` | Capa de abstracción de LLM (contrato + providers). Ver "Capa de abstracción de LLM" más abajo |
 | `config.py` | Módulo compartido: carga `.env` y lee `config.toml`. Lo usan `rem_chat.py`/`bench_chat.py`/`llm/`/`habla.py` |
-| `rem_panel.py` / `rem_panel.html` | Panel de control: ventana GTK+WebKit aparte, cliente del servidor de `rem_chat.py`. Ver "Panel de control (`rem_panel.py`)" más abajo |
+| `rem_panel.py` / `web/rem_panel.html` | Panel de control: ventana GTK+WebKit aparte, cliente del servidor de `rem_chat.py`. Ver "Panel de control (`rem_panel.py`)" más abajo |
 | `webview_comun.py` | Piezas GTK+WebKit compartidas por `rem_chat.py` y `rem_panel.py`: `crear_webview()`, `cargar_con_retry()`, `redirigir_salida_a_log()` |
 | `preferencias.py` | Preferencias editables en vivo desde el panel de control, en `preferencias.json` por encima de `config.toml`. Ver "Preferencias del panel de control" más abajo |
-| `catalogo_animaciones.py` | Genera/actualiza `Animaciones/catalogo.json`: mide cada `.vrma` y conserva lo curado. Ver "Catálogo de animaciones" |
+| `herramientas/catalogo_animaciones.py` | Genera/actualiza `Animaciones/catalogo.json`: mide cada `.vrma` y conserva lo curado. Ver "Catálogo de animaciones" |
+| `herramientas/` | Utilidades de desarrollo que la app no importa: `catalogo_animaciones.py`, `dump_vrm.py` (se corren desde la raíz) |
+| `bancos/` | Bancos de medida: `latencia.py` (turno hablado de punta a punta, VRAM; ver NOTAS_SESION.md), `banco_wer.py` (STT); salidas en `bancos/resultados/` |
+| `web/` | Lo que el HTTP sirve como página: `rem_avatar.html`, `rem_chat_ventana.html`, `rem_panel.html` y `avatar/` (URLs `/web/...`) |
 | `config.toml` | Config no sensible versionada en git (a diferencia de `.env`, que tiene los secretos) — `[llm]`/`[llm.claude]`/`[tts]`/`[app]`/`[overlay]`/`[stt]` |
 | `vendor/` | three.js / three-vrm servidos en local (espejo de esm.sh) para que el avatar cargue sin internet. Ver `vendor/README.md` |
 
@@ -303,7 +310,7 @@ usuario escribe o habla.
 ```
 rem_chat.py — hilo principal (Gtk.main())
 ├── habla.precargar_tts (daemon thread, inicio) — carga + calienta la voz Piper en background
-├── WebView (WebKit2)                    — rem_avatar.html?modo=ventana
+├── WebView (WebKit2)                    — web/rem_avatar.html?modo=ventana
 └── rem_avatar_server.iniciar_servidor_avatar():
       ├── AvatarHTTP (daemon thread)     — sirve archivos en :18765
       └── AvatarWS   (daemon thread)     — asyncio loop, WebSocket bidireccional en :18766
@@ -456,7 +463,7 @@ de siempre (`{t, viseme, apertura, viseme_vrm, peso_vrm}`, el frontend no cambi�
 
 ### Sin internet: módulos JS vendorizados y llamadas de red
 
-- **`rem_avatar.html` ya no importa de esm.sh**: `vendor/esm/` es un espejo exacto de los bundles
+- **`web/rem_avatar.html` ya no importa de esm.sh**: `vendor/esm/` es un espejo exacto de los bundles
   que esm.sh servía (regenerable con `vendor/espejo_esm.py`, ver `vendor/README.md`), servido por el
   HTTP de `rem_avatar_server.py` (sirve todo `BASE_DIR`; `.mjs`/`.js` salen como `text/javascript`).
 - **Hallazgo al vendorizar: la página carga DOS copias de three.** `three@0.169.0` (página +
@@ -523,7 +530,7 @@ fix de `generate_from_cache()`, el lock de RVC y su precarga— está en git has
 apenas está completa y un worker por consumidor la sintetiza mientras la anterior suena.
 
 ## Datos del modelo rem.vrm
-Extraído con `dump_vrm.py`. `rem.vrm` es **VRM 0.x** (usa `extensions.VRM`, no `VRMC_vrm`).
+Extraído con `herramientas/dump_vrm.py`. `rem.vrm` es **VRM 0.x** (usa `extensions.VRM`, no `VRMC_vrm`).
 
 - **Blend shapes** (`blendShapeMaster.blendShapeGroups`): 18 en total — vocales A/I/U/E/O, `Blink`
   (+ `Blink_L`/`Blink_R` por separado), expresiones `Joy`/`Angry`/`Sorrow`/`Fun`, direcciones de
@@ -567,11 +574,11 @@ inicial de "0 mallas con visemes" tenía una hipótesis que resultó **incorrect
   crea en absoluto** para ese primitive — sin importar los nombres — y GLTFLoader tira
   `console.warn("THREE.GLTFLoader: Invalid extras.targetNames length. Ignoring names.")`, que hasta
   ahora nadie estaba mirando.
-- `VRMUtils.removeUnnecessaryJoints` (el único util de VRMUtils que se llama en `rem_avatar.html`)
+- `VRMUtils.removeUnnecessaryJoints` (el único util de VRMUtils que se llama en `web/rem_avatar.html`)
   solo rebindea el `Skeleton` de los `SkinnedMesh` — no toca geometría ni `morphTargetDictionary`.
   Se descartó como causa.
 
-`localizarMallaFacial()` en `rem_avatar.html` ahora hace dos cosas para que esto no se vuelva a
+`localizarMallaFacial()` en `web/rem_avatar.html` ahora hace dos cosas para que esto no se vuelva a
 redescubrir a ciegas: (1) loguea el nombre de cada malla y todas sus claves de
 `morphTargetDictionary` tal como llegan, sin asumir formato; (2) para mallas SIN diccionario pero
 con `geometry.morphAttributes.position` no vacío, loguea explícitamente el mismatch de longitud
@@ -608,7 +615,7 @@ pero para el lipsync no importa, porque hay un camino mejor que no depende del n
   `_viaLipsync` cae hasta ese último fallback (`FONEMA_A_VISEME_VRM` en `lipsync.py`, vía
   `expressionManager`), reproduce mal los fonemas "i" y "u" en este modelo específico. Con la vía por
   índice implementada más abajo, ese fallback ya no se usa para `rem.vrm`.
-- **Implementado**: `rem_avatar.html` aplica `mesh.morphTargetInfluences[índice]` directo con la
+- **Implementado**: `web/rem_avatar.html` aplica `mesh.morphTargetInfluences[índice]` directo con la
   tabla de arriba (`VISEME_INDEX`), en vez de `morphTargetDictionary[nombre]` — evita tanto el
   problema del nombre como el de los binds A/I/U/E/O incompletos del modelo. `localizarMallaFacial()`
   registra en `_visemeMeshesPorIndice` **todas** las mallas con `morphTargetInfluences.length > 18`
@@ -641,7 +648,7 @@ la ventana), así que el `AudioContext` quedaba `'suspended'`.
 `WebKitSettings.set_media_playback_requires_user_gesture(False)` **no resolvía esto**: esa política
 de WebKit2 solo aplica a elementos de medios (`<audio>`/`<video>`), no a la Web Audio API.
 
-La solución fue eliminar el problema de raíz: `rem_avatar.html` reproduce con un `HTMLAudioElement`
+La solución fue eliminar el problema de raíz: `web/rem_avatar.html` reproduce con un `HTMLAudioElement`
 (`new Audio()`) en vez de `AudioContext`/`AudioBufferSourceNode`. Se creó **una sola vez** y se
 reutiliza para toda la cola (no una instancia por frase): a cada turno de la cola se le asigna
 `.src` y se llama `.play()` de nuevo. **Corrección sobre la afirmación original de este bloque**:
@@ -777,13 +784,13 @@ un bug interno de WebKit; si vuelve a pasar, lo primero a probar es reiniciar la
 ### Arreglo: reintento con espera exponencial en la carga del VRM
 La causa raíz sigue siendo un bug de WebKit, pero que el avatar quede invisible el resto de la
 sesión por un crash transitorio sí era evitable — igual que el WebSocket ya se reconecta solo.
-`_cargarVRM(intento)` en `rem_avatar.html` envuelve el `loader.load()` original: si el callback de
+`_cargarVRM(intento)` en `web/rem_avatar.html` envuelve el `loader.load()` original: si el callback de
 error dispara, loguea `[VRM] error (intento N/5): ...` y reintenta con `setTimeout` tras
 `min(500 * 2**intento, 5000)` ms (mismo patrón que el retry de `load-failed` del WebView en
 `rem_chat.py`); al agotar los 5 intentos se rinde en vez de reintentar para siempre.
 
 **Verificado en vivo, tres escenarios** (cache de WebKit limpiada entre corridas en
-`~/.cache/rem_chat.py/WebKitCache` para no servir una copia vieja de `rem_avatar.html` — la cache en
+`~/.cache/rem_chat.py/WebKitCache` para no servir una copia vieja de `web/rem_avatar.html` — la cache en
 disco de WebKit2GTK persiste entre lanzamientos y puede enmascarar cambios recién hechos):
 1. Carga normal (sin fallas): sin regresión, el avatar carga igual que antes.
 2. Falla transitoria real (se renombró `rem.vrm` para forzar un 404, y se restauró a los ~5s,
@@ -800,7 +807,7 @@ disco de WebKit2GTK persiste entre lanzamientos y puede enmascarar cambios reci�
 a la vez — ver "Modo overlay" más abajo para el segundo). En modo ventana: ventana normal decorada,
 opaca, con foco de teclado, título "Rem", 1100×620 redimensionable. Levanta el servidor del avatar
 (`rem_avatar_server.iniciar_servidor_avatar(permitir_reuso=False)`) y carga
-`rem_avatar.html?modo=ventana` en el WebView. **Es la aplicación** en los dos modos — un solo
+`web/rem_avatar.html?modo=ventana` en el WebView. **Es la aplicación** en los dos modos — un solo
 proceso, un solo servidor, mismo pipeline de voz y LLM.
 
 **Historia: el overlay se eliminó y después volvió.** `rem_overlay.py` (layer surface
@@ -828,7 +835,7 @@ inspector) salen ANTES del `os.dup2`, a la terminal real.
 
 **Caché HTTP**: el servidor manda `Cache-Control: no-cache` en todo (`_LocalHandler.end_headers`).
 Antes solo mandaba `Last-Modified` y WebKit cacheaba por heurística en su caché en disco
-(`~/.cache/rem_chat.py/WebKitCache`, sobrevive entre arranques): tras editar `rem_avatar.html` la
+(`~/.cache/rem_chat.py/WebKitCache`, sobrevive entre arranques): tras editar `web/rem_avatar.html` la
 ventana seguía sirviendo la versión vieja (pasó al conectar el catálogo de animaciones). Con
 `no-cache` revalida siempre y un archivo sin cambios vuelve como 304, sin bajarse. Una entrada ya
 cacheada SIN esa cabecera no se revalida hasta caducar: si vuelve a pasar con una caché vieja, vaciar
@@ -918,7 +925,7 @@ del Network Process de WebKit (ver "Crash interno del Network Process de WebKit"
 Los brazos estaban en gran parte estáticos (antebrazo con valores fijos que nunca cambiaban, brazos
 pegados al cuerpo, dedos sin usar — "señal de muñeco"). Se les dio acople al cuerpo, curvatura de
 dedos, gesticulación al hablar, y se agregó una animación de reposo puntual (giro de 360°). Todo en
-`rem_avatar.html`, sin tocar Python.
+`web/rem_avatar.html`, sin tocar Python.
 
 - **Antebrazos**: pasaron de `rla.rotation.x = -0.15` fijo a una flexión base
   (`CONFIG.brazos.codoFlexionBase`) más deriva de ruido Perlin, con `spr.rlX`/`spr.llX` (nuevos
@@ -1000,7 +1007,7 @@ con clips VRMA" más abajo.)
 
 ## Panel de chat en la ventana de escritorio
 `rem_chat.py` ya tenía la ventana y la escena 3D; faltaba el chat en sí. Se agregó como
-HTML/CSS/JS vanilla dentro de `rem_avatar.html` (nada de frameworks ni dependencias externas,
+HTML/CSS/JS vanilla dentro de `web/rem_avatar.html` (nada de frameworks ni dependencias externas,
 como pide el proyecto) — ocupa la mitad derecha de la ventana, opaca, encima del canvas.
 
 **Por qué el canvas se deja a tamaño completo en vez de reducirlo a la mitad izquierda**: se
@@ -1039,7 +1046,7 @@ en absoluto (el pipeline de voz no se tocó).
 
 Comandos escritos en el input del panel que se resuelven **enteros en el frontend**: nunca salen por
 el WebSocket, no generan `chat_message` ni turno del LLM. Motivo de diseño: el registro de clips solo
-lo resuelve `rem_avatar.html` (con `Animaciones/catalogo.json`), así que el backend no tiene nada que
+lo resuelve `web/rem_avatar.html` (con `Animaciones/catalogo.json`), así que el backend no tiene nada que
 aportar. Todo vive en `crearPanelChat()`.
 
 **`COMANDOS`**: `{ animaciones: {descripcion, listar(), ejecutar(arg)} }`. `listar()` es opcional y es
@@ -1116,7 +1123,7 @@ volvieron solos (prueba de que `_gestoActivo` no quedó colgado), y `bench_chat.
 
 ## WebSocket bidireccional y `chat_sesion.py`
 El WS de `:18766` es bidireccional. `_ws_handler()` en `rem_avatar_server.py` procesa lo que manda
-el cliente (el panel de `rem_avatar.html`, o `bench_chat.py` en modo cliente), con mensajes tipados
+el cliente (el panel de `web/rem_avatar.html`, o `bench_chat.py` en modo cliente), con mensajes tipados
 por un campo `tipo`:
 
 | Dirección | tipo | Payload | Qué hace |
@@ -1371,7 +1378,7 @@ pies, más coherente que antes.
 **Límites reales de `lookAt` en este modelo — investigado, no solo sospechado.** Se bajó
 `@pixiv/three-vrm@2.1.3` de esm.sh y se leyó el parser VRM 0.x (`_v0ImportDegreeMap`) para confirmar
 qué hace exactamente con `firstPerson.lookAt{Horizontal,Vertical}{Inner,Outer,Down,Up}` de
-`rem.vrm` (inspeccionado también con `dump_vrm.py` sobre el glTF crudo): las cuatro curvas son
+`rem.vrm` (inspeccionado también con `herramientas/dump_vrm.py` sobre el glTF crudo): las cuatro curvas son
 `[0,0,0,1,1,1,1,0]` — la única curva que three-vrm soporta para VRM 0.x, que resulta ser
 **exactamente lineal** (ambas tangentes de Hermite en los extremos igualan la pendiente de la
 secante, así que la curva de Bezier se reduce a una recta) — con `xRange=90, yRange=10` en las
@@ -1380,7 +1387,7 @@ pide**, hasta un tope de 10° en cualquier dirección. Confirma la sospecha del 
 (±14°/±8° de pedido) y el apartar-la-mirada (±26°/±14°) ya venían recortados a apenas 1-3° reales
 de giro de ojo, independientemente del problema de la cámara — los dos problemas se sumaban.
 `[VRM] rangos de lookAt` (nuevo log al cargar el modelo, lee `vrm.lookAt.applier.rangeMap*` en vivo
-— no hace falta volver a correr `dump_vrm.py` para redescubrir esto si el modelo cambia) y
+— no hace falta volver a correr `herramientas/dump_vrm.py` para redescubrir esto si el modelo cambia) y
 `[Mirada] pedido yaw/pitch` (nuevo log cada 2s desde `updateSaccades()`) dejan esto verificable sin
 salir del navegador. No se retocaron las amplitudes de saccades/apartar — quedó reportado para que
 se ajusten a mano si hace falta, mismo criterio que "mostrame los rangos para afinarlos yo después".
@@ -1417,7 +1424,7 @@ Las poses de cuerpo por estado (ruido Perlin) y el "giro de bailarina" a mano se
 clips `.vrma` reales (formato [VRM Animation](https://vrm.dev/en/vrma/)) reproducidos con
 `THREE.AnimationMixer`. Motivo: las poses codificadas a mano no daban la calidad necesaria (el giro
 levantaba la rodilla hacia atrás en vez de elevar el pie; `thinking` se veía mal). Todo el cambio
-está en `rem_avatar.html` — no se tocó Python.
+está en `web/rem_avatar.html` — no se tocó Python.
 
 ### Estructura de `Animaciones/`
 
@@ -1606,7 +1613,7 @@ verificado en vivo), así el corte cae en frontera de ciclo. Igual para el dispa
 pesos (de categoría en el catálogo/panel, de clip en el catálogo).
 
 **`debug_clip` — disparar un clip por nombre bajo demanda** (para grabar video sin esperar al
-sorteo). `window.dispararClipDebug(nombre)` en `rem_avatar.html` lo corre como si fuera un gesto de
+sorteo). `window.dispararClipDebug(nombre)` en `web/rem_avatar.html` lo corre como si fuera un gesto de
 reposo (vuelta al reposo con crossfade; un baile corto se repite hasta `baileMinS`); acepta el id
 del catálogo o el nombre de archivo con o sin `.vrma` (`resolverClip()`: `VRMA_05`, `Dance11-spooky`),
 cualquier clip del catálogo aunque no esté activo. Se llega por
@@ -1627,7 +1634,7 @@ clip que toque — siempre con crossfade, nunca corte.
 ### Cómo añadir un clip nuevo
 
 1. Dejar el `.vrma` en `Animaciones/` (en la subcarpeta de su categoría).
-2. `venv/bin/python catalogo_animaciones.py`: lo mide y lo agrega al catálogo con etiqueta del nombre
+2. `venv/bin/python herramientas/catalogo_animaciones.py`: lo mide y lo agrega al catálogo con etiqueta del nombre
    de archivo, origen `desconocido` y `activoPorDefecto` según la política (categoría activa y sin
    avisos que lo descalifiquen). **Completar a mano** en `catalogo.json` la `etiqueta` y el `origen`.
    `giraCuerpo` y el fundido salen medidos, no hay que adivinarlos.
@@ -1652,7 +1659,7 @@ huesos se excluyen. No hay que hacer nada especial para eso.
 
 ## Soporte multimodelo del avatar
 
-El código de `rem_avatar.html` ya no asume un modelo VRM concreto — soporta `rem.vrm` (raíz del
+El código de `web/rem_avatar.html` ya no asume un modelo VRM concreto — soporta `rem.vrm` (raíz del
 proyecto) y `models/rem_naenae.vrm` (ver `models/README.md` para su origen/licencia), y agregar
 uno nuevo no toca lógica, solo `CONFIG.modelos`.
 
@@ -1661,7 +1668,7 @@ uno nuevo no toca lógica, solo `CONFIG.modelos`.
 borra). `config.leer_modelo_avatar()` lo lee; `rem_avatar_server.url_avatar(modo)` es el ÚNICO
 punto que arma la URL de la página con `?modelo=...` — lo usan tanto `rem_chat.py` como
 `bench_chat.py` (`_abrir_navegador()`/`URL_AVATAR`), así que no hay dos lugares leyendo
-`config.toml` por separado. En `rem_avatar.html`, `MODELO_ACTIVO` sale de
+`config.toml` por separado. En `web/rem_avatar.html`, `MODELO_ACTIVO` sale de
 `new URLSearchParams(location.search).get('modelo')` (default `"rem.vrm"` si falta el param —
 abrir la página a mano sin query sigue funcionando) y `PERFIL_MODELO = CONFIG.modelos[MODELO_ACTIVO]`
 cae a `CONFIG.modelos['rem.vrm']` con un warning si el valor no tiene perfil (typo en config.toml).
@@ -1693,7 +1700,7 @@ bindean morfos de boca (mismo log `[Diag] expresión ...`) para `expresionesSupr
 Ver "Cómo three.js construye morphTargetDictionary" más arriba: se creía un problema específico de
 cómo se exportó `rem.vrm` (targets sin nombre real). Se confirmó agregando `models/rem_naenae.vrm`
 —un archivo cuyo glTF crudo SÍ nombra sus targets (`extras.targetNames` trae literalmente
-`"Face.M_F00_000_00_Fcl_MTH_A"`, etc., confirmado con `dump_vrm.py`)— que en runtime
+`"Face.M_F00_000_00_Fcl_MTH_A"`, etc., confirmado con `herramientas/dump_vrm.py`)— que en runtime
 `morphTargetDictionary` **igual** degenera a claves `"0".."40"` en STRING. Es decir: no es un
 problema de cómo se exportó cada archivo, es un efecto del pipeline de carga (`GLTFLoader` +
 `VRMLoaderPlugin@2` + `VRMUtils.removeUnnecessaryJoints`) en esta versión de three-vrm. La
@@ -1806,7 +1813,7 @@ en silencio y el llamador creía que había levantado. Ahora usa el mismo mecani
 El overlay es click-through en TODA la superficie salvo el rectángulo de la caja de texto — pero,
 a diferencia de un overlay estático, ese rectángulo se mueve (la caja puede reposicionarse/cambiar
 de tamaño con un resize de la ventana o un cambio de CSS) y solo la PÁGINA sabe dónde está de
-verdad. `rem_chat.py` no adivina la geometría: `crearOverlayUI()` en `rem_avatar.html` mide la caja
+verdad. `rem_chat.py` no adivina la geometría: `crearOverlayUI()` en `web/rem_avatar.html` mide la caja
 con `getBoundingClientRect()` (vía un `ResizeObserver` + al arrancar) y se lo manda a Python por un
 `WebKitUserContentManager` script message handler llamado `"rem"`
 (`window.webkit.messageHandlers.rem.postMessage(JSON.stringify({tipo:'region', x,y,w,h}))`) — el
@@ -1872,7 +1879,7 @@ la sesión real) con dos ventanas `foot` de prueba a los lados:
 > `CONFIG.overlay` y medido una vez al cargar junto al de cuerpo entero (`aplicarMedidaEncuadre`). Lo
 > de "sin clips VRMA" es historia: fijado anima, con los clips que caben (ver "Lanzador Yoru…").
 
-`CONFIG.overlay.encuadre` (en `rem_avatar.html`) controla el recorte — medido por huesos, mismo
+`CONFIG.overlay.encuadre` (en `web/rem_avatar.html`) controla el recorte — medido por huesos, mismo
 criterio que el encuadre de cuerpo entero del modo ventana (`medirAlturaHuesos()`, ver "Encuadre
 del avatar" más arriba), no por `Box3` (que da la mitad de la altura real en un `SkinnedMesh`, ver
 esa misma sección). `medirMedioCuerpo()` mide dos cosas, con `vrm.scene.position.y` puesto en 0
@@ -1986,7 +1993,7 @@ El pedido ignorado nunca es silencioso: se difunde `ptt_estado: ignorado` con el
 muestra como aviso.
 
 **`voz_estado` — el frontend le dice al backend cuándo suena de verdad, no cuándo lo despachó.**
-`rem_avatar.html` manda `{tipo:'voz_estado', reproduciendo: bool}` por WS al recibir un audio nuevo
+`web/rem_avatar.html` manda `{tipo:'voz_estado', reproduciendo: bool}` por WS al recibir un audio nuevo
 (`true`, en `encolarAudio()` — cierra el hueco entre que el servidor lo despacha y que el
 `<audio>` realmente empieza a sonar) y al vaciarse la cola (`false`, en `_avanzarCola()`).
 `_registrar_voz_estado()` en el servidor mantiene `_ws_reproduciendo` (el set de websockets con
@@ -2530,7 +2537,7 @@ Se abre desde el menú del clic derecho (Abrir panel, o Ajustes ▸ en escritori
   de `rem_chat.py` tal cual (mismo orden Settings → WebsitePolicies → WebView). Se importa después de
   fijar el entorno y, en overlay, después de `GtkLayerShell`. Verificado: la ventana sigue con
   `WebsitePolicies.autoplay = ALLOW`, `[WS] conectado` y el VRM cargado.
-- **Página** (`rem_panel.html`, vanilla, paleta del panel de chat): barra lateral con las pestañas
+- **Página** (`web/rem_panel.html`, vanilla, paleta del panel de chat): barra lateral con las pestañas
   (Personalidad, Animaciones, Voz, Modelo; flechas para navegar, la última abierta se recuerda en
   `localStorage`) y estado de conexión. Cada pestaña declara su `seccion` de `preferencias.ESQUEMA`
   (`null` = todavía sin opciones; Voz es `null` desde Piper). Hoy Modelo muestra cada valor efectivo con su origen
@@ -2558,8 +2565,8 @@ Se abre desde el menú del clic derecho (Abrir panel, o Ajustes ▸ en escritori
 
 ## Roles de cliente WS
 
-Cada cliente manda `{"tipo": "hola", "rol": ...}` al conectar: `rem_avatar.html` → `avatar`,
-`rem_panel.html` → `panel`, `bench_chat.py` modo cliente → `debug`. `rem_ptt.py` no se identifica
+Cada cliente manda `{"tipo": "hola", "rol": ...}` al conectar: `web/rem_avatar.html` → `avatar`,
+`web/rem_panel.html` → `panel`, `bench_chat.py` modo cliente → `debug`. `rem_ptt.py` no se identifica
 (manda un `ptt_*` y se va). El servidor guarda el rol en `_ws_roles` y lo borra al desconectar; un
 rol fuera de `ROLES_WS` se ignora con un aviso.
 
@@ -2589,7 +2596,7 @@ los defaults que el panel pisa) y `clips` (clave = ruta relativa a
 `licencia`, `fuente`, `sha256Verificado` si sale de un `provenance.json`), `peso`, `horas`, `nota`,
 `activoPorDefecto`, y lo medido: `giraCuerpo`, `fundidoEntradaS`, `avisos`, `medido`, `sha256`.
 
-**`catalogo_animaciones.py`** mide con cinemática directa propia (numpy, sin three.js): duración, giro
+**`herramientas/catalogo_animaciones.py`** mide con cinemática directa propia (numpy, sin three.js): duración, giro
 de la cadera (yaw desenrollado), desplazamiento horizontal, inclinación del torso y, **para cada
 brazo, el ángulo con el "abajo" del torso a lo largo de todo el clip** (0° colgando, 90° en cruz)
 — la lección de `Relax.vrma`. Calibrado contra las cifras ya medidas de los clips viejos: `Relax`
@@ -2660,9 +2667,9 @@ herramientas de prueba.
   márgenes son relativos al monitor de la capa; se probó con uno) ni la región de clic dinámica (la
   prueba usaba un rectángulo fijo; la página real tendrá que mandar el del modelo dibujado, como hoy
   manda el de la caja del overlay). Contrapartida: el arrastre solo funciona en Hyprland.
-- **Etapa 1 — hecha** (commit «Avatar: el script de rem_avatar.html pasa a avatar/»): el script del
-  avatar está en `avatar/`, en scripts clásicos que comparten el ámbito global (ver
-  `avatar/README.md`), sin cambiar comportamiento. Verificado con la app real en ventana y overlay.
+- **Etapa 1 — hecha** (commit «Avatar: el script de web/rem_avatar.html pasa a web/avatar/»): el script del
+  avatar está en `web/avatar/`, en scripts clásicos que comparten el ámbito global (ver
+  `web/avatar/README.md`), sin cambiar comportamiento. Verificado con la app real en ventana y overlay.
   VRAM: 3146 MiB con Ollama cargado, igual con ventana u overlay (WebKit dibuja WebGL en la iGPU
   Intel, ver "Renderer WebGL"; en la NVIDIA solo está `llama-server`).
 - **Etapas 2 y 3 — hechas y commiteadas** (2026-11-05/06, `02e16b4` + `10d3cdf`): `--modo escritorio`
@@ -2679,7 +2686,7 @@ herramientas de prueba.
   pasar: pedirle a Esteban las últimas 40 líneas de `rem_chat.log`** (dicen si se colgó la interfaz
   o la superficie dejó de recibir frames).
 - **Nombre del personaje en la interfaz**: `personalidad.NOMBRE_PERSONAJE` llega a la página por la URL
-  (`url_avatar()` → `?personaje=`, `NOMBRE_PERSONAJE` en `avatar/config.js`) y lo usan la caja de texto
+  (`url_avatar()` → `?personaje=`, `NOMBRE_PERSONAJE` en `web/avatar/config.js`) y lo usan la caja de texto
   ("Escríbele a Yoru…", antes "Rem" fijo en el overlay) y los estados del panel ("Yoru está pensando…").
 - **Visto, sin resolver**: en el overlay dentro del Hyprland anidado el avatar se ve al cargar pero no
   en capturas tomadas mientras habla ni tras cambiar de modelo. Ya pasaba antes de la etapa 1. Sin
@@ -2706,7 +2713,7 @@ herramientas de prueba.
 2. **`initial_prompt` de `[stt.local]`: se queda el técnico** (decidido por Esteban, 2026-11-07).
    - Estado: comparado con un banco de voz sintética (Piper); no decide, porque la conclusión se
      invirtió entre dos bancos (técnico 7,4 % vs conversación sin «sirviente» 9,1 % hoy; al revés
-     ayer). Banco: `tests/banco_wer.py` (16 frases × 3 síntesis × 2 ruidos + los dos audios de la
+     ayer). Banco: `bancos/banco_wer.py` (16 frases × 3 síntesis × 2 ruidos + los dos audios de la
      app; cinco variantes del prompt).
    - Falta: grabar con el micrófono de Esteban las 16 frases, dos veces cada una, más «Oye Yoru,
      ¿cómo estás?» y «Ayer estuve jugando videojuegos, [pausa] ¿y tú?», y pasarlas por las cinco
@@ -2723,7 +2730,7 @@ herramientas de prueba.
    activa, el micrófono cerrado y sin otra voz en cola o sonando (`_motivo_no_decir_frase`); la
    confirmación se dice con su turno activo (`en_turno=True`: el turno está parado esperando).
    **Escribir con la tecla pulsada se queda solo escrito**: el micrófono está abierto y se grabaría a
-   sí misma. Sonidos del modo conversación: los genera la página (`avatar/cara.js`, `tocarSonido`,
+   sí misma. Sonidos del modo conversación: los genera la página (`web/avatar/cara.js`, `tocarSonido`,
    WAV en un blob, el volumen de la voz) y suenan en un `<audio>` aparte, fuera de la cola y de
    `voz_estado`; se añadieron 3 ms de cierre por nota para que no chasquee. El de abrir suena ANTES de
    abrir el micrófono y el servidor espera `sonido_fin` (tope 0,5 s) para no grabarlo; el de cerrar, al
@@ -2786,7 +2793,7 @@ escritorio fijado".) **Medir VRAM con `nvidia-smi` en cada etapa** (con Ollama c
 - **El overlay se queda quieto en su sitio**; después de la etapa 2 tendrá animaciones, solo con clips
   aptos para medio cuerpo (`notas_fase2/clips_medio_cuerpo.md`: 60 aptos, 45 activos por defecto; anular
   la traslación de cadera volvería aptos muchos de los 39 que "se desplazan", porque los pies no se ven)
-  y reutilizando `avatar/clips.js`.
+  y reutilizando `web/avatar/clips.js`.
 - **La ventana vieja se mantiene** hasta cumplir `notas_fase2/tabla_equivalencias.md`.
 
 ### Personalidad: cerrado, pendiente y descartado
@@ -2818,7 +2825,7 @@ mismo proceso que el servidor (`escritorio.py`). Fijado en la esquina (el antigu
   `top` por defecto), transparente, cuerpo entero, con clips y director como la ventana vieja
   (sin suelo ni panel). Teclado siempre `NONE`. La posición (monitor + márgenes) se guarda en
   `escritorio_estado.json` (ignorado por git) al soltar y se recupera al abrir.
-- **Chat**: ventana GTK normal con `rem_chat_ventana.html`, perezosa (se crea al abrirla por primera
+- **Chat**: ventana GTK normal con `web/rem_chat_ventana.html`, perezosa (se crea al abrirla por primera
   vez) y que al cerrarse solo se oculta. Hyprland la mete en mosaico; para que respete
   `chat_ancho`/`chat_alto` hace falta una `windowrule` de flotante para su título («Yoru — chat»).
 
@@ -2834,7 +2841,7 @@ perdería el arrastre en curso); al soltar con el cursor en otro monitor pasa a 
 `Gdk.Monitor` se busca por posición) con el mismo agarre. Probado con una salida headless en el
 Hyprland anidado; no con dos monitores físicos. Fuera de Hyprland no hay arrastre (aviso en el log).
 
-**Página** (`avatar/escritorio_ui.js` + `escritorio.css`):
+**Página** (`web/avatar/escritorio_ui.js` + `escritorio.css`):
 - *Inclinación*: muelle amortiguado (~0,45 del crítico, `CONFIG.escritorio.inclinacion`) hacia
   `-vx·k` / `-vy·k`; rota la escena alrededor del punto agarrado (cuelga del cursor) y se aplica
   antes de `vrm.update()`, así pelo y falda reaccionan. Cara de sorpresa mientras se arrastra. **La
@@ -2879,14 +2886,14 @@ WebSocket, 12 arrastres + 16 clics + 7 turnos con voz sin cuelgue y SIGTERM cier
 overlay sigue usando el handler (pocos mensajes); si algún día se cuelga, es lo mismo.
 `kill -USR2 <pid>` vuelca las pilas de Python al log (`faulthandler`).
 
-**Chat aparte** (`avatar/chat_remoto.js`): rol WS `chat` (cuenta en `DESTINO_CHAT`). Al conectar el
+**Chat aparte** (`web/avatar/chat_remoto.js`): rol WS `chat` (cuenta en `DESTINO_CHAT`). Al conectar el
 servidor le manda `modo_actual`, `voz_actual` y la confirmación en curso si la hay
 (`_saludar_chat`). Lo que vive en la página del avatar se pide por el servidor:
 `al_avatar {cmd:{que: estado_get|baile|clip}}` → `cmd_avatar` a los avatares, y
 `del_avatar {info:{que: estado|sistema|modelo_cargado|baile|clip_lanzado}}` → `info_avatar` a los
 chats. `panel_chat.js` ya no toca globales del avatar: recibe un anfitrión (`anfitrionChat()`,
 `chat_local.js` en la página del avatar, `chat_remoto.js` en la de chat); el CSS del panel pasó a
-`avatar/panel_chat.css`. `voz_actual` se difunde al cambiar (el menú del avatar y el chat la pintan).
+`web/avatar/panel_chat.css`. `voz_actual` se difunde al cambiar (el menú del avatar y el chat la pintan).
 `apagar_pc` sí se ofrece: al pedir confirmación el avatar abre el chat, que la recibe al conectar.
 
 **Ocultar sin desmapear**: «Ocultar» deja la capa mapeada, vacía la región de clic y pausa el dibujo
@@ -2926,7 +2933,7 @@ cargado: 3572 MiB de 4096** (3562 `llama-server`; el avatar y el chat, 0 en la N
 
 ## Panel de control: pestañas nuevas y temas (etapa 4 de la fase 2)
 
-**Pestañas** (`PESTANAS` en `rem_panel.html`; cada una declara las `secciones` de preferencias que
+**Pestañas** (`PESTANAS` en `web/rem_panel.html`; cada una declara las `secciones` de preferencias que
 espera). Antes había cuatro —Personalidad, Animaciones, Voz y Modelo— (nunca hubo una de Memoria,
 comprobado en todo el historial de git). Ahora: **Apariencia** (tema), **Avatar** (absorbe Modelo:
 el VRM, ahora con un desplegable de `models/vrm/`, + el comportamiento del avatar de escritorio),
@@ -2954,10 +2961,10 @@ Encima de pantalla completa (casilla = capa `overlay`) · Cambiar de modo ▸ (V
 actual desactivado) · Abrir panel · Ajustes ▸ (las pestañas) · Ocultar · Cerrar. Submenús
 desplegados en el sitio (`_menuSub`).
 
-**Temas** (`avatar/temas.css`, `<html data-tema>`): Synthwave (los colores de siempre), Cristal (gris
+**Temas** (`web/avatar/temas.css`, `<html data-tema>`): Synthwave (los colores de siempre), Cristal (gris
 carbón translúcido, acento azul hielo) y Yoru (#232027 con #9458C3/#7044A3). Tokens `--t-*`; los tintes
 del acento son `color-mix(... var(--t-acento) N%, transparent)`, así que bordes y brillos cambian con el
-tema. `panel_chat.css`, `escritorio.css` y el CSS de `rem_panel.html` se convirtieron de colores fijos a
+tema. `panel_chat.css`, `escritorio.css` y el CSS de `web/rem_panel.html` se convirtieron de colores fijos a
 tokens (el verde/ámbar de estado del panel siguen fijos: son semánticos). Lo aplican la página del
 avatar (también el panel de la ventana vieja), la ventana de chat y el panel. Con Synthwave la ventana
 vieja se ve igual que antes (comparada en captura). Ninguno usa la paleta ni el `themes.css` de Nerumi.
@@ -3082,7 +3089,7 @@ por favor, estuve, servidor, micro, PC…) 11,1 % y ninguna colada; el mínimo s
 **Qué mide la línea `[PTT] medición`** (corregido 2026-11-06): antes la cerraba `voz_estado: true`,
 que la página manda al RECIBIR el audio (en `encolarAudio()`, antes de `play()`), aunque el log decía
 «SONANDO». Ahora `voz_estado` solo apunta esa llegada y la cierra un mensaje nuevo, `voz_sonando`,
-que `avatar/cara.js` manda en el evento `playing` del `<audio>`; la línea da las dos cifras desde que
+que `web/avatar/cara.js` manda en el evento `playing` del `<audio>`; la línea da las dos cifras desde que
 dejaste de hablar («audio recibido en la página» y «SONANDO»). Medido: 3,34 / 3,42 / 3,78 s sonando,
 0,07-0,08 s después de recibido. La línea de STT y la de medición llevan además
 `energía: AC|batería N% …; perfil <platform_profile>, EPP <preferencia>` (`llm/_energia.py`,
@@ -3126,7 +3133,7 @@ correrían con una configuración distinta de la real. Los lanzadores también r
 `REM_DATOS` preferencias, estado del escritorio, `memoria_sistema` (`acciones.py`), caché de frases,
 logs, pidfile, logs de lanzadores y el localStorage (`WebContext` aislado). Fuera, justificadas:
 `tmp_audio/` (temporales servidos por el HTTP; la limpieza de WAV viejos solo podría afectar a una
-instancia real, que el envoltorio ya excluye), `catalogo_animaciones.py` (herramienta que regenera el
+instancia real, que el envoltorio ya excluye), `herramientas/catalogo_animaciones.py` (herramienta que regenera el
 `catalogo.json` versionado), `vendor/espejo_esm.py` y `lanzadores/instalar.sh` (herramientas de
 instalación, no de ejecución). **Verificado** (2026-11-06, Hyprland anidado): modo escritorio + 3
 `prefs_set` + el panel abierto → todo en la carpeta aislada, los hashes de los archivos reales iguales;
@@ -3148,7 +3155,7 @@ JavaScriptCore de la etapa 2) o que el compositor dejara de mandar frame callbac
 una excepción que corta `requestAnimationFrame`, no encaja: es la primera línea de `animate()`.
 
 **Diagnóstico para la próxima vez**:
-- `avatar/bucle.js`: el frame va en try/catch (error con su pila, como mucho uno por segundo);
+- `web/avatar/bucle.js`: el frame va en try/catch (error con su pila, como mucho uno por segundo);
   latido `[Bucle] vivo: N fps, E errores, clip …` cada 10 s; `webglcontextlost`/`restored` y
   `visibilitychange` al log; un temporizador (no depende de los frames) avisa `[Bucle] sin frames
   desde hace N s` y `vuelven a llegar frames`; `error`/`unhandledrejection` de la página al log con
@@ -3180,7 +3187,7 @@ una excepción que corta `requestAnimationFrame`, no encaja: es la primera líne
   cuelgue que empiece justo después de soltar (el del 2026-11-10 empezó ~5 s después). El estrés de
   arrastres no se repite: se espera al volcado nativo en uso normal.
 
-**Red de seguridad de los clips** (`avatar/clips.js`, `director.js`): una carga que no termina en
+**Red de seguridad de los clips** (`web/avatar/clips.js`, `director.js`): una carga que no termina en
 `CARGA_MAX_S` (15 s) se da por fallida esa vez (no queda en caché: el siguiente pedido reintenta);
 `reproducirSeguro()` y `.catch(errorDeCarga())` en saludo, gesto, clip manual, emoción y baile:
 cualquier error descarta el clip (`abortarGesto`) y vuelve al reposo con aviso; `_vigilarGesto()`
@@ -3189,7 +3196,7 @@ seguidos con error paran el mixer y vuelven a lo procedural (`_descartarAnimacio
 cancelado ahora dice por qué (p. ej. `estado talking` si el arrastre soltó una frase con voz).
 
 **Saludos**: fuera `@KA_Idle52_Curtsy` («Reverencia») y `@KA_Idle44_GreetingBow` («Saludo con
-reverencia») (`saludo: false` en `catalogo.json`; `catalogo_animaciones.py` conserva el campo).
+reverencia») (`saludo: false` en `catalogo.json`; `herramientas/catalogo_animaciones.py` conserva el campo).
 Quedan `nerumi/greet.vrma` (Saludo inicial, 11,7 s), `@KA_Idle16_WaveHands` (Saludar con las dos
 manos, 8,0 s) y `@KA_Idle45_WaveHandSlightly` (Saludar con la mano, 7,0 s), **precargados** con los
 fijos (`_clipsFijos`: precarga 9 → 12). `al_avatar` acepta además `saludar`/`gesto` (lo mismo que
@@ -3214,7 +3221,7 @@ apuntan a esta carpeta). Títulos: «Yoru» la ventana y «Yoru — Panel de con
 **no versionado**: `instalar.sh` pone `Icon=yoru` si lo encuentra ahí y si no `avatar-default`.
 
 **Menú del clic derecho en todos los modos**: en escritorio, el de siempre más Fijar en la esquina,
-Cambiar de modo ▸, Abrir panel y Cerrar (antes «Salir»); en la ventana, `avatar/menu_ventana.js` (solo
+Cambiar de modo ▸, Abrir panel y Cerrar (antes «Salir»); en la ventana, `web/avatar/menu_ventana.js` (solo
 sobre la zona 3D: en el panel de chat queda el menú de WebKit para copiar/pegar). Las acciones de la
 app van por el WebSocket (`{tipo:'app', accion: modo|panel|cerrar}` → `rem_avatar_server.
 establecer_oyente_app` → `rem_chat._accion_app` en el hilo de GTK).
@@ -3237,7 +3244,7 @@ con el puntero sobre la caja o escribiendo (`{tipo:'teclado', encima, foco}` por
 superficie desde la caja la página no recibe `mouseleave` (visto en el anidado, el teclado se quedaba
 tomado), así que `_on_cruce` lo suelta y la caja olvida su "encima". La página (`FIJADO`, `?fijo=1`):
 encuadre de medio cuerpo (las dos medidas se toman al cargar, en reposo, y fijar solo elige una),
-caja de texto (`avatar/overlay_ui.js`, `crearCajaTexto`, dentro de la región de clic; el menú y los
+caja de texto (`web/avatar/overlay_ui.js`, `crearCajaTexto`, dentro de la región de clic; el menú y los
 botones van por encima, `z-index`), botones, menú, reacciones, mirada al cursor, y clips. `apagar_pc`
 se ofrece también fijado (la confirmación abre la ventana de chat). Se fue el canal `messageHandlers`
 del overlay (el que colgaba la app en escritorio).
@@ -3247,7 +3254,7 @@ del overlay (el que colgaba la app en escritorio).
 cadera más de `caidaMaxFracAltura` (0,078) de la altura del modelo (cabeza-pies por huesos, sin el
 margen del pelo; `caidaCaderaFrac` × su altura de cadera): ≈10 cm en LS15 (1,28 m). Lo respetan gestos, baile, saludo, emociones y estados; un clip
 pedido a mano no. Al fijar, el clip en curso que no cabe se corta (`cortarClipQueNoCabe`). Fijado se
-anula la traslación horizontal de la cadera (`_hipsReposo`). `catalogo_animaciones.py` mide ahora
+anula la traslación horizontal de la cadera (`_hipsReposo`). `herramientas/catalogo_animaciones.py` mide ahora
 `caidaCaderaM`/`caidaCaderaFrac` (respecto de la cadera en reposo del rig del clip) y conserva el
 orden de claves del catálogo. Elegido con capturas fijado (2026-11-10): con el margen estricto bajo
 el corte (~5 cm en LS15) quedaban 1 de 50 bailes y sin clip triste/sorprendida; `Cry` (baja ~6 cm) en

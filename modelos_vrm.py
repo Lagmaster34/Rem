@@ -7,7 +7,7 @@ buffers binarios (20-30 MB por modelo). Los VRM nunca se versionan: es la
 carpeta local de cada máquina (ver .gitignore, hooks/ y models/README.md).
 
 Para agregar un modelo (p. ej. Yoru cuando esté lista): dejar el .vrm en
-models/vrm/. rem_avatar.html autodetecta lo que necesita de él; si el meta
+models/vrm/. web/rem_avatar.html autodetecta lo que necesita de él; si el meta
 exige crédito, anotarlo también en models/README.md.
 """
 import json

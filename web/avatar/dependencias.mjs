@@ -1,7 +1,7 @@
-// avatar/dependencias.mjs — las dependencias de los scripts del avatar.
+// web/avatar/dependencias.mjs — las dependencias de los scripts del avatar.
 // Es el único módulo ES: importa three/three-vrm vendorizados y los publica en
-// el ámbito global para los scripts clásicos de avatar/ (ver avatar/README.md).
-// rem_avatar.html lo carga ANTES que ellos: los <script type="module"> y los
+// el ámbito global para los scripts clásicos de web/avatar/ (ver web/avatar/README.md).
+// web/rem_avatar.html lo carga ANTES que ellos: los <script type="module"> y los
 // <script defer> se ejecutan en el orden en que aparecen en el documento.
 // Módulos vendorizados en vendor/esm/ (espejo exacto de lo que servía esm.sh,
 // ver vendor/README.md): la página carga sin internet. UNA sola copia de

@@ -1,7 +1,7 @@
-# avatar/ — el script del avatar 3D
+# web/avatar/ — el script del avatar 3D
 
 Lo que antes era un único `<script type="module">` de ~3960 líneas dentro de
-`rem_avatar.html`, partido por secciones. **El código no cambió**: es el mismo,
+`web/rem_avatar.html`, partido por secciones. **El código no cambió**: es el mismo,
 en el mismo orden (comprobado al partirlo: las partes juntas reproducen el
 módulo original línea a línea).
 
@@ -17,7 +17,7 @@ código. Cada archivo lleva `"use strict"` (el módulo ya era estricto).
 Diferencias con el módulo único que hay que tener presentes al editar:
 
 - **Orden de carga**: los archivos se ejecutan uno tras otro, en el orden de los
-  `<script>` de `rem_avatar.html`. Una función declarada en un archivo posterior
+  `<script>` de `web/rem_avatar.html`. Una función declarada en un archivo posterior
   NO existe todavía mientras corre el código de nivel superior de uno anterior
   (en el módulo único las declaraciones de función se elevaban a todo el
   archivo). Dentro de funciones, callbacks y el bucle no importa: para entonces
@@ -43,12 +43,12 @@ Diferencias con el módulo único que hay que tener presentes al editar:
 | `director.js` | Director de animación: ruleta de reposo, bailes, saludo, emoción |
 | `bucle.js` | `animate()` y resize |
 | `chat_local.js` | Anfitrión del panel de chat en la página del avatar + disparo manual de clips |
-| `panel_chat.js` / `panel_chat.css` | Panel de chat (ventana vieja y `rem_chat_ventana.html`); lo que depende del avatar lo da `anfitrionChat()` |
-| `chat_remoto.js` | Solo `rem_chat_ventana.html`: su WebSocket (rol `chat`) y su anfitrión |
+| `panel_chat.js` / `panel_chat.css` | Panel de chat (ventana vieja y `web/rem_chat_ventana.html`); lo que depende del avatar lo da `anfitrionChat()` |
+| `chat_remoto.js` | Solo `web/rem_chat_ventana.html`: su WebSocket (rol `chat`) y su anfitrión |
 | `overlay_ui.js` | Caja de texto e indicador del escritorio fijado en la esquina (el antiguo modo overlay); en ventana monta el panel de chat |
 | `escritorio_ui.js` / `escritorio.css` | Modo escritorio: inclinación al arrastrar, región de clic, reacciones, botones, menú, burbuja y fijar en la esquina |
 | `menu_ventana.js` | Menú del clic derecho de la ventana (cambiar de modo, abrir panel, cerrar) |
-| `temas.css` | Los tres temas (Synthwave, Cristal, Yoru) como tokens `--t-*`; los usan el chat, el escritorio y `rem_panel.html` |
+| `temas.css` | Los tres temas (Synthwave, Cristal, Yoru) como tokens `--t-*`; los usan el chat, el escritorio y `web/rem_panel.html` |
 | `ws.js` | WebSocket con `rem_avatar_server.py` |
 
 El modo escritorio (`?modo=escritorio`, `&fijo=1` fijado en la esquina; `?modo=overlay` es un

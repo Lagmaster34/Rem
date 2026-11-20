@@ -285,3 +285,31 @@ todo lo que carga la GPU salvo lo imprescindible.
   índices, y si en alguno el perfil no resolviera nada se cae solo a la autodetección por vocales.
   Las capturas de la boca tampoco se pudieron hacer (misma causa).
 - `rem_naenae` y `rem`, que nombraba el plan, ya no están en el proyecto (ver fase 0).
+
+## Fase 7 — Reorganización: hecho
+
+Hecho tal cual el plan de arriba, con `git mv` (el historial se conserva: `git log --follow`).
+Referencias actualizadas: URLs en `rem_avatar_server.py` (`url_avatar`, `url_chat`), `rem_panel.py`,
+`bench_chat.py` y `.vscode/launch.json`; los `<script>`/`<link>` de las tres páginas (`/web/avatar/…`);
+`BASE_DIR` de `herramientas/catalogo_animaciones.py` (sube un nivel; `--check` sigue dando 172 clips y
+14/14 verificados, sin cambiar el catálogo); el uso de `bancos/banco_wer.py`; y todas las menciones en
+CLAUDE.md (61), README (sección Estructura reescrita), INSTALL.md, `web/avatar/README.md`,
+`Animaciones/README.md`, `vendor/README.md`, `models/README.md` y comentarios del código. El script de
+reemplazo no tocó las URLs de los extractos de log de CLAUDE.md (`http://localhost:18765/avatar/…`):
+son historia. `.gitignore` no necesitó cambios. Verificado con la app en ventana y en escritorio
+(páginas, VRM, catálogo, WS y voz cargan desde `/web/…`, ningún 404).
+
+- **Lo muerto**: no queda ninguna referencia a RVC en el código (grep de `rvc|fairseq|hubert|rmvpe`:
+  0 en Python/JS/TOML/shell). Las líneas de `.gitignore` de `rmvpe.pt`, `hubert_base.pt` y
+  `models/Rem_600e_6600s/` se dejan: los archivos siguen en disco y así no se suben por error.
+  **No se borraron (para Esteban)**: `rmvpe.pt` (173 MB), `hubert_base.pt` (181 MB) y
+  `models/Rem_600e_6600s/` (66 MB), sin uso desde que se quitó RVC.
+- **Ramas ya fusionadas en `main`** (no se borraron): `feat/modo-overlay-stt` y
+  `ventana-animacion-natural` (esta también existe en `origin`). Para borrarlas:
+  `git branch -d feat/modo-overlay-stt ventana-animacion-natural` y
+  `git push origin --delete ventana-animacion-natural`.
+- **Fuera del repo no hay que cambiar nada por la reorganización**: los puntos de entrada
+  (`rem_chat.py`, `rem_ptt.py`, `rem_escritorio.py`, `rem_panel.py`) y `lanzadores/` siguen donde
+  estaban, así que los binds de Hyprland, la `windowrule` de `rem_chat.py` y los `.desktop` instalados
+  siguen valiendo. Solo cambia la URL de la página si la tenías guardada en un navegador:
+  `http://localhost:18765/web/rem_avatar.html` (antes `/rem_avatar.html`).

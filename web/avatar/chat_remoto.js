@@ -1,5 +1,5 @@
-// avatar/chat_remoto.js — la ventana de chat aparte del modo escritorio
-// (rem_chat_ventana.html): su propio WebSocket (rol "chat") y el anfitrión de
+// web/avatar/chat_remoto.js — la ventana de chat aparte del modo escritorio
+// (web/rem_chat_ventana.html): su propio WebSocket (rol "chat") y el anfitrión de
 // crearPanelChat() (ver panel_chat.js). Lo que vive en la página del avatar
 // (clips, modo baile, modelo cargado) se pide y se recibe por el servidor:
 //   chat -> {tipo:'al_avatar', cmd:{que:'estado_get'|'baile'|'clip', ...}}

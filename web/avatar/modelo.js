@@ -1,10 +1,10 @@
-// avatar/modelo.js — carga del VRM, cambio de modelo en caliente y helpers de huesos/expresiones.
-// Parte del script del avatar que antes vivía entero dentro de rem_avatar.html
+// web/avatar/modelo.js — carga del VRM, cambio de modelo en caliente y helpers de huesos/expresiones.
+// Parte del script del avatar que antes vivía entero dentro de web/rem_avatar.html
 // (un solo <script type="module">). Es un script CLÁSICO, no un módulo: todas
 // las partes comparten el ámbito global (los let/const/function de nivel
 // superior de una se ven desde las demás), igual que cuando eran secciones del
-// mismo módulo. Se cargan en orden desde rem_avatar.html; three/three-vrm los
-// publica antes avatar/dependencias.mjs. Ver avatar/README.md.
+// mismo módulo. Se cargan en orden desde web/rem_avatar.html; three/three-vrm los
+// publica antes web/avatar/dependencias.mjs. Ver web/avatar/README.md.
 "use strict";
 
 // ═══════════════════════════════════════════════════
@@ -104,7 +104,7 @@ function _cargarVRM(intento = 1, gen = _modeloGen) {
         // (yaw/pitch en grados) se recorta a outputScale grados de rotación
         // real de ojo, en proporción lineal hasta inputMaxValue grados de
         // pedido (más allá de eso, se satura en outputScale). Confirmado
-        // para rem.vrm inspeccionando el glTF crudo (dump_vrm.py): las
+        // para rem.vrm inspeccionando el glTF crudo (herramientas/dump_vrm.py): las
         // cuatro curvas son la identidad soportada por three-vrm
         // ([0,0,0,1,1,1,1,0], sin easing extra), con xRange=90/yRange=10 —
         // o sea el ojo real solo gira ~1/9 de lo que se le pide, hasta un

@@ -1,4 +1,4 @@
-/* avatar/escritorio.css — interfaz del modo escritorio (avatar/escritorio_ui.js):
+/* web/avatar/escritorio.css — interfaz del modo escritorio (web/avatar/escritorio_ui.js):
    burbuja, botones al pasar el ratón y menú del clic derecho. Estilo propio del
    proyecto: violeta muy oscuro translúcido con el cian del panel de chat. */
 html.escritorio, html.escritorio body { background: transparent; }

@@ -14,7 +14,7 @@
       "name": "avatar (navegador)",
       "type": "chrome",
       "request": "launch",
-      "url": "http://localhost:18765/rem_avatar.html",
+      "url": "http://localhost:18765/web/rem_avatar.html",
       "webRoot": "${workspaceFolder}"
     },
     {
@@ -29,7 +29,7 @@
       "name": "Rem: dump_vrm",
       "type": "debugpy",
       "request": "launch",
-      "program": "${workspaceFolder}/dump_vrm.py",
+      "program": "${workspaceFolder}/herramientas/dump_vrm.py",
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal"
     }

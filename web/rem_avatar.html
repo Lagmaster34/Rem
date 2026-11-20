@@ -18,7 +18,7 @@
   canvas { display:block; }
 
   /* ── Caja de texto del escritorio FIJADO en la esquina (el antiguo modo
-     overlay, avatar/overlay_ui.js): solo se ve con <html class="fijado">. Qué
+     overlay, web/avatar/overlay_ui.js): solo se ve con <html class="fijado">. Qué
      recibe el ratón lo decide la región de entrada de GTK (escritorio.py). */
   #ov-root { display: none; }
   html.fijado #ov-root {
@@ -65,27 +65,27 @@
   #ov-box:focus-within { border-color: rgba(43,232,255,0.6); background: rgba(6,12,18,0.72); }
 
 </style>
-<link rel="stylesheet" href="/avatar/temas.css">
-<link rel="stylesheet" href="/avatar/panel_chat.css">
-<link rel="stylesheet" href="/avatar/escritorio.css">
+<link rel="stylesheet" href="/web/avatar/temas.css">
+<link rel="stylesheet" href="/web/avatar/panel_chat.css">
+<link rel="stylesheet" href="/web/avatar/escritorio.css">
 </head>
 <body>
-<!-- El script del avatar vive en avatar/ (ver avatar/README.md): primero el módulo con
+<!-- El script del avatar vive en web/avatar/ (ver web/avatar/README.md): primero el módulo con
      three/three-vrm y después los scripts clásicos, en este orden (comparten ámbito global). -->
-<script type="module" src="/avatar/dependencias.mjs"></script>
-<script defer src="/avatar/config.js"></script>
-<script defer src="/avatar/escena.js"></script>
-<script defer src="/avatar/modelo.js"></script>
-<script defer src="/avatar/cara.js"></script>
-<script defer src="/avatar/cuerpo.js"></script>
-<script defer src="/avatar/clips.js"></script>
-<script defer src="/avatar/director.js"></script>
-<script defer src="/avatar/bucle.js"></script>
-<script defer src="/avatar/chat_local.js"></script>
-<script defer src="/avatar/panel_chat.js"></script>
-<script defer src="/avatar/overlay_ui.js"></script>
-<script defer src="/avatar/escritorio_ui.js"></script>
-<script defer src="/avatar/menu_ventana.js"></script>
-<script defer src="/avatar/ws.js"></script>
+<script type="module" src="/web/avatar/dependencias.mjs"></script>
+<script defer src="/web/avatar/config.js"></script>
+<script defer src="/web/avatar/escena.js"></script>
+<script defer src="/web/avatar/modelo.js"></script>
+<script defer src="/web/avatar/cara.js"></script>
+<script defer src="/web/avatar/cuerpo.js"></script>
+<script defer src="/web/avatar/clips.js"></script>
+<script defer src="/web/avatar/director.js"></script>
+<script defer src="/web/avatar/bucle.js"></script>
+<script defer src="/web/avatar/chat_local.js"></script>
+<script defer src="/web/avatar/panel_chat.js"></script>
+<script defer src="/web/avatar/overlay_ui.js"></script>
+<script defer src="/web/avatar/escritorio_ui.js"></script>
+<script defer src="/web/avatar/menu_ventana.js"></script>
+<script defer src="/web/avatar/ws.js"></script>
 </body>
 </html>

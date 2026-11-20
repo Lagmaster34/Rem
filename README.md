@@ -159,27 +159,31 @@ con panel de chat a la derecha.
 ## 🗂️ Estructura
 
 ```
-rem_chat.py               # LA APLICACIÓN: levanta el servidor y abre la ventana GTK + WebView
-rem_avatar_server.py      # HTTP (sirve HTML/VRM/clips/WAV) + WebSocket bidireccional (estado/audio/chat)
-rem_avatar.html           # Three.js, carga del VRM, clips VRMA, lipsync, panel de chat, cola de audio
-Animaciones/              # clips .vrma del avatar (no van al repo — ver Animaciones/README.md)
-lipsync.py                # alineaciones fonema→audio de Piper → timeline de visemes
-personalidad.py           # system prompt y contexto dinámico
-config.py                 # dotenv + config.toml (compartido)
-config.toml
-vendor/                   # three.js / three-vrm en local (el avatar carga sin internet)
-chat_sesion.py            # SesionChat + procesar_turno() (compartido rem_chat.py / bench_chat.py)
-habla.py                  # pipeline de voz de un turno (Piper → enviar_audio)
-llm/
-  base.py                 # ABC LLMProvider + Message / ToolSpec / Chunk / ToolCall
-  local.py                # Ollama
-  claude.py               # API de Anthropic
-  echo.py                 # EchoProvider — sin modelo, repite el último mensaje (modo eco)
-  sentence_splitter.py    # empuja cada oración al TTS en cuanto se completa
-  _retry.py
+rem_chat.py               # LA APLICACIÓN: levanta el servidor y abre la ventana o el avatar de escritorio
+rem_panel.py              # panel de control (cliente del servidor de rem_chat.py)
+rem_ptt.py                # push-to-talk desde una tecla (start|stop por WebSocket)
+rem_escritorio.py         # mostrar|ocultar|alternar el avatar de escritorio
 bench_chat.py             # REPL de depuración: cliente del servidor, o standalone si no hay ninguno
-models/piper/             # modelo de voz Piper (pon el tuyo) — no se versiona
-tmp_audio/
+rem_avatar_server.py      # HTTP (sirve páginas/VRM/clips/WAV) + WebSocket bidireccional (estado/audio/chat/PTT)
+escritorio.py             # modo escritorio en GTK (layer surface arrastrable + chat aparte)
+chat_sesion.py            # SesionChat + procesar_turno() (compartido rem_chat.py / bench_chat.py)
+habla.py  lipsync.py      # voz: Piper → WAV + timeline de visemes
+personalidad.py  ejemplos_tono.py   # system prompt de Yoru y turnos de ejemplo del tono
+acciones.py  preferencias.py  config.py  config.toml  ...
+llm/                      # proveedores de LLM (Ollama, Claude, eco) + SentenceSplitter
+stt/                      # voz de entrada (faster-whisper, micrófono, fin de frase)
+web/                      # lo que el HTTP sirve como página
+  rem_avatar.html         #   el avatar (ventana y escritorio)
+  rem_chat_ventana.html   #   la ventana de chat del modo escritorio
+  rem_panel.html          #   el panel de control
+  avatar/                 #   JS y CSS del frontend (ver web/avatar/README.md)
+herramientas/             # utilidades de desarrollo (catálogo de animaciones, volcado de un .vrm)
+bancos/                   # bancos de medida: latencia.py (turno hablado), banco_wer.py (STT); resultados/
+tests/                    # tests + entorno aislado de pruebas
+vendor/                   # three.js / three-vrm en local (el avatar carga sin internet)
+lanzadores/               # scripts y .desktop
+Animaciones/              # clips .vrma (no van al repo) + catalogo.json
+models/                   # VRM y voz Piper (no van al repo)
 ```
 
 ---

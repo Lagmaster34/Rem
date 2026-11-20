@@ -60,7 +60,7 @@ def leer_modelo_avatar() -> str:
     avatar: la preferencia del panel (preferencias.json -> modelo.vrm) o, si no
     hay, config.toml [avatar].modelo (default "models/vrm/neru.vrm"). La sirve
     rem_avatar_server.py (que sirve todo BASE_DIR) y la consume
-    rem_avatar.html vía el query param ?modelo=... que arma
+    web/rem_avatar.html vía el query param ?modelo=... que arma
     rem_avatar_server.url_avatar()."""
     import preferencias
     return preferencias.obtener("modelo")["vrm"]

@@ -1,7 +1,7 @@
 # Animaciones/ — clips VRMA del avatar
 
 Clips de animación de cuerpo (`.vrma`, formato [VRM Animation](https://vrm.dev/en/vrma/))
-que `rem_avatar.html` reproduce sobre el modelo con `THREE.AnimationMixer` +
+que `web/rem_avatar.html` reproduce sobre el modelo con `THREE.AnimationMixer` +
 `@pixiv/three-vrm-animation`. **No van al repo** (están en `.gitignore`, mismo criterio que
 `rmvpe.pt` / `hubert_base.pt` / `rem.vrm`) — hay que descargarlos a mano.
 
@@ -14,9 +14,9 @@ Animaciones/
 └── nerumi/             los clips sacados de Nerumi, por categoría
 ```
 
-`rem_avatar.html` no busca clips por su cuenta: usa los del catálogo, identificados por su ruta
+`web/rem_avatar.html` no busca clips por su cuenta: usa los del catálogo, identificados por su ruta
 relativa a esta carpeta (`nerumi/dance/Dance11-spooky.vrma`). Un clip nuevo tiene que pasar por
-`catalogo_animaciones.py` para aparecer. Si un clip del catálogo falta en disco, el avatar cae a la
+`herramientas/catalogo_animaciones.py` para aparecer. Si un clip del catálogo falta en disco, el avatar cae a la
 animación procedural con un aviso en consola (`[Anim] "<id>" no disponible: ... — se mantiene la
 animación procedural`), no se rompe.
 
@@ -73,7 +73,7 @@ Aplica la ley japonesa.
 
 Los 9 archivos de `tk256ailab` no traen el campo `extensions.VRMC_vrm_animation.specVersion`
 en su glTF. `@pixiv/three-vrm-animation@2.1.3` (la versión que empareja con el
-`@pixiv/three-vrm@2` del proyecto) aborta el parseo sin ese campo. `rem_avatar.html` lo
+`@pixiv/three-vrm@2` del proyecto) aborta el parseo sin ese campo. `web/rem_avatar.html` lo
 **normaliza al vuelo en el navegador** (inyecta `specVersion: "1.0"` en una copia en
 memoria antes de pasársela a `GLTFLoader`) — los archivos en disco quedan intactos y no
 hace falta ningún paso manual. El pack oficial VRoid ya trae `specVersion: "1.0"` y no
@@ -85,11 +85,11 @@ Registro de **todos** los clips de esta carpeta (los de `VRMA_MotionPack/` y los
 `nerumi/`), con su categoría, etiqueta en español, origen y medidas. A diferencia de los
 `.vrma`, **sí se versiona**: solo lleva metadatos.
 
-Lo genera y actualiza `catalogo_animaciones.py` (en la raíz del proyecto):
+Lo genera y actualiza `herramientas/catalogo_animaciones.py` (en la raíz del proyecto):
 
 ```bash
-venv/bin/python catalogo_animaciones.py          # tras agregar o quitar clips
-venv/bin/python catalogo_animaciones.py --check  # solo informa (sale con 1 si hay ilegibles o SHA-256 distintos)
+venv/bin/python herramientas/catalogo_animaciones.py          # tras agregar o quitar clips
+venv/bin/python herramientas/catalogo_animaciones.py --check  # solo informa (sale con 1 si hay ilegibles o SHA-256 distintos)
 ```
 
 - **Lo curado se edita a mano** en el JSON y el script lo conserva: `etiqueta`, `categoria`,

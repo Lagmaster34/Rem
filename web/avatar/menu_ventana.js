@@ -1,11 +1,11 @@
-// avatar/menu_ventana.js — menú del clic derecho del modo VENTANA (el del
+// web/avatar/menu_ventana.js — menú del clic derecho del modo VENTANA (el del
 // escritorio vive en escritorio_ui.js, con más opciones). Script clásico:
-// comparte el ámbito global con el resto de avatar/ (ver avatar/README.md).
+// comparte el ámbito global con el resto de web/avatar/ (ver web/avatar/README.md).
 //
 // Solo sobre la zona 3D: dentro del panel de chat se deja el menú de WebKit
 // (copiar y pegar). preventDefault() en el evento contextmenu cancela el menú
 // de WebKit; el de la página se monta con las mismas clases que el del
-// escritorio (avatar/escritorio.css, que ya se carga en todos los modos).
+// escritorio (web/avatar/escritorio.css, que ya se carga en todos los modos).
 // Acciones por el WebSocket ({tipo:'app'}): las hace rem_chat.py.
 "use strict";
 

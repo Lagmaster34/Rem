@@ -65,7 +65,7 @@ _ARGS = _parsear_args()
 MODO, FIJAR_ESQUINA = (config.resolver_modo(_ARGS.modo) if _ARGS.modo else config.leer_modo_app())
 
 # Inspector remoto de WebKit — abrir http://127.0.0.1:9222 en un navegador
-# normal para depurar rem_avatar.html como cualquier página. Debe fijarse
+# normal para depurar web/rem_avatar.html como cualquier página. Debe fijarse
 # ANTES de que WebKit2 se inicialice (import gi más abajo).
 os.environ.setdefault('WEBKIT_INSPECTOR_SERVER', '127.0.0.1:9222')
 # gtk-layer-shell solo funciona con GDK sobre Wayland nativo (con XWayland
@@ -295,7 +295,7 @@ def _volcado_nativo():
 def _iniciar_vigilante():
     """Diagnóstico de congelamientos: el bucle de GTK escribe "[GTK] vivo" cada
     10 s, y un hilo aparte avisa (una vez por episodio) si ese latido o el de
-    la página del avatar (latido_pagina, ver avatar/bucle.js) dejan de llegar.
+    la página del avatar (latido_pagina, ver web/avatar/bucle.js) dejan de llegar.
     Si se colgó GTK vuelca las pilas de Python al log. Así se distingue un
     cuelgue del proceso de la interfaz (como el de JavaScriptCore de la etapa
     2) de una página que deja de dibujar."""

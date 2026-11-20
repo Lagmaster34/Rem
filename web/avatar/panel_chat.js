@@ -1,14 +1,14 @@
-// avatar/panel_chat.js — panel de chat: el de la ventana vieja y el de la ventana
-// de chat aparte del modo escritorio (rem_chat_ventana.html). Lo que depende de
+// web/avatar/panel_chat.js — panel de chat: el de la ventana vieja y el de la ventana
+// de chat aparte del modo escritorio (web/rem_chat_ventana.html). Lo que depende de
 // dónde vive el avatar (WebSocket, modelos, clips, baile) lo da un ANFITRIÓN
-// (anfitrionChat(), definido por la página: avatar/chat_local.js en la página
-// del avatar, avatar/chat_remoto.js en la ventana de chat).
-// Parte del script del avatar que antes vivía entero dentro de rem_avatar.html
+// (anfitrionChat(), definido por la página: web/avatar/chat_local.js en la página
+// del avatar, web/avatar/chat_remoto.js en la ventana de chat).
+// Parte del script del avatar que antes vivía entero dentro de web/rem_avatar.html
 // (un solo <script type="module">). Es un script CLÁSICO, no un módulo: todas
 // las partes comparten el ámbito global (los let/const/function de nivel
 // superior de una se ven desde las demás), igual que cuando eran secciones del
-// mismo módulo. Se cargan en orden desde rem_avatar.html; three/three-vrm los
-// publica antes avatar/dependencias.mjs. Ver avatar/README.md.
+// mismo módulo. Se cargan en orden desde web/rem_avatar.html; three/three-vrm los
+// publica antes web/avatar/dependencias.mjs. Ver web/avatar/README.md.
 "use strict";
 
 // ═══════════════════════════════════════════════════
@@ -458,7 +458,7 @@ function crearPanelChat(anf = anfitrionChat()) {
     setEstadoUI('', '');
   });
 
-  // Llamado desde el WebSocket de la página (avatar/ws.js o chat_remoto.js) — traduce los
+  // Llamado desde el WebSocket de la página (web/avatar/ws.js o chat_remoto.js) — traduce los
   // tipos del protocolo de chat a cambios concretos del panel.
   window.__remChat = {
     onDelta(fragmento) {
