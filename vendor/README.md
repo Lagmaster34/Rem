@@ -18,11 +18,10 @@ peer `three@^0.164.1` a la 0.164.1, distinta de la 0.169.0 de la página, y hast
 entonces se cargaban las dos (three avisaba `Multiple instances of Three.js being
 imported`). Ahora `espejo_esm.py` reescribe cualquier import del paquete three a
 `THREE` (0.169.0), y los bundles de three-vrm/three-vrm-animation importan esa.
-Verificado con la app (2026-11-19, por el log): el aviso de three ya no sale,
-el VRM carga (MToon incluido), el catálogo de clips carga y el lipsync suena con
-la vía por nombre. **Falta la comparación visual** (capturas antes/después): ese
-día la sesión dejó de darle frames al Hyprland anidado. Si algo se ve distinto,
-volver a 0.164.1 para three-vrm es revertir este cambio.
+Verificado con la app (2026-11-19): el aviso de three ya no sale, el VRM carga y
+se ve igual que antes (capturas comparadas: MToon, contornos, colores), los clips
+VRMA suenan y el lipsync mueve la boca. Si algo se viera distinto, volver a
+0.164.1 para three-vrm es revertir ese cambio.
 
 Regenerar (necesita internet solo ese momento):
 

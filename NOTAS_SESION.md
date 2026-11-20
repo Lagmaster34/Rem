@@ -12,6 +12,101 @@ GPU en P8 en reposo. Según CLAUDE.md, en batería la GPU cae a P5 y los tok/s b
 cifras de tok/s de esta sesión son en batería salvo que se diga otra cosa** y no son comparables con
 las de `config.toml` (medidas con corriente).
 
+## Resumen
+
+### Antes / después (latencia y VRAM)
+
+Las dos columnas principales son **con el cargador puesto** (GPU en P0) y la misma máquina y hora: el
+"antes" es `main` (`2c07ada`) en un worktree aparte con el mismo banco, el "después" es esta rama.
+Mediana (peor) de 3 corridas × 5 prompts en caliente; frío = 3 turnos con el modelo descargado antes.
+Sin la ventana abierta (la ventana no usa la NVIDIA: WebGL va por la iGPU Intel).
+
+| Métrica | Antes (`main`, corriente) | Después (rama, corriente) | Línea base en batería (rama) |
+|---|---|---|---|
+| Carga del modelo, frío | 6,74 s (6,76) | 6,94 s (7,16) | 3,73 s (3,99) |
+| Primer token, frío | 7,99 s (8,02) | 8,28 s (8,54) | 5,40 s (6,21) |
+| Primer token, caliente | 0,48 s (0,63) | 0,49 s (0,63) | 1,49 s (3,87) |
+| Generación, caliente | 44,0 tok/s (19,1) | 46,6 tok/s (25,6) | 3,0 tok/s (1,9) |
+| Primera oración, caliente | 0,74 s (0,96) | 0,90 s (1,31) | 6,35 s (10,76) |
+| Piper por oración | 0,27 s (0,91) | 0,31 s (1,07) | 0,33 s (1,15) |
+| Primer audio listo, caliente | 1,06 s (1,40) | 1,22 s (1,85) | 6,64 s (11,28) |
+| Primera boca (estimada), caliente | 1,12 s (1,48) | 1,29 s (1,89) | 6,73 s (11,33) |
+| STT, 4,47 s de audio | 2,16 s (2,17) | 2,52 s (2,75) | 2,57 s (2,75) |
+| Prompt de un turno | ~1300 tok | ~1480 tok | ~1480 tok |
+| VRAM con el modelo cargado | 3695 MiB, 401 libres | 3695 MiB, 401 libres | 3695 MiB, 401 libres |
+
+Lectura honesta: **la latencia no cambió** (las diferencias entre antes y después están dentro de la
+variación entre corridas: temperatura 0,7, y cada respuesta tiene otra primera oración). No se hizo
+ninguna optimización de latencia: la fase 3 confirmó que `num_gpu = 99`, que ya estaba, es el mejor
+valor que cabe. El prompt creció ~180 tokens por la regla de «go-shujin-sama» (fase 1); en caliente
+va cacheado y no se nota (prompt evaluado en 0,26 s en los dos), en frío cuesta ~0,1 s. Lo que sí
+manda es la energía: en batería todo es 5-6 veces más lento. La carga en frío salió más rápida en
+batería (3,7 frente a 6,9 s): no se investigó (puede ser la caché de páginas del disco o cómo Ollama
+lee el modelo); no afecta al uso normal porque la app precarga el modelo al arrancar.
+
+Resultados completos en `bancos/resultados/` (`*_linea_base`, `*_ngpu{24,28,32,99}_ventana`,
+`*_antes_main_con_corriente`, `*_final_con_corriente`).
+
+### Commits de la rama (`mejoras/2026-11-19`, desde `main` 2c07ada)
+
+| Fase | Commit | Qué |
+|---|---|---|
+| 0 y 1 | `8588aa4` | Supuestos; «go-shujin-sama» con burla, conversión fonética, README y panel hablan de Yoru |
+| 2 | `1657bdb` | `bancos/latencia.py` y la línea base |
+| 3 | `0fbede2` | Banco con errores por turno; recalibración de `num_gpu` (se queda en 99) |
+| 5 | `4039468` | Carrera de los dos `stop` del PTT + test, log al soltar el arrastre, reintentos de red |
+| 4 | `e96877a` | Una sola three (0.169.0) para la página y three-vrm |
+| 6 | `c9b6f33` | Visemas por el nombre real del morph, índice como respaldo |
+| 7 | `1c2248b` | `web/`, `herramientas/`, `bancos/banco_wer.py` |
+| 8 | el último de la rama | Tests nuevos, bancos finales, estas notas |
+
+(La fase 5 se commiteó antes que la 4 y la 6 porque la batería bajó al 17 % y se priorizó dejar
+commiteado lo terminado.)
+
+### Decisiones tomadas (y por qué)
+
+- Commits sin esperar el ok, porque el pedido de esta sesión lo dice explícitamente (la regla habitual
+  de CLAUDE.md es enseñar el diff antes). Sin líneas de Claude/Anthropic en los mensajes. Sin push.
+- Fase 1: se usa la grafía pedida «goshuyín sama» aunque espeak la lea /gosuˈʝin/ (sin "sh").
+- Fase 2: la primera boca se **estima** desde el timeline (la página no reporta cuándo se mueve);
+  tok/s se estima con los deltas cuando el tope de oraciones corta el stream.
+- Fase 3: se queda 99 (el más alto, cumple el criterio). Las cifras de tok/s en batería no sirven
+  para elegir; se usó la VRAM y los errores.
+- Fase 4: unificar en 0.169.0 (ya vendorizada, la de la página) y no en 0.164.1 (habría que bajar
+  otro GLTFLoader). Riesgo aceptado: fuera del rango que declara three-vrm 2.1.3; se ve igual.
+- Fase 5: estado nuevo `deteniendo` (interno) en vez de reutilizar `transcribiendo`, para no mentir a
+  `_ptt_motivo_ocupada()`; al segundo stop se le contesta `transcribiendo` porque la UI no conoce el
+  estado nuevo. Reintentos solo ante fallos de red, no ante un HTTP de error.
+- Fase 6: la tabla por nombre usa las mismas proporciones que la autodetección (no se "mejoró" el
+  mapeo de consonantes, para no cambiar cómo se ve la boca sin poder compararlo bien).
+- Fase 7: los módulos de Python y los puntos de entrada no se mueven (ver el plan); no se borró nada
+  fuera de los dos archivos de three 0.164.1.
+- No se encendió la pantalla de la sesión real cuando dejó de dar frames (habría sido tocar su escritorio).
+
+### Lo que falló o queda pendiente
+
+- **Batería**: la sesión empezó en batería y bajó del 68 % al 17 %; luego se conectó el cargador.
+  Las corridas de las fases 2 y 3 son en batería (sirven para VRAM y errores, no para tok/s).
+- La corrida de `num_gpu = 24` midió mal su pico de VRAM (arreglado en el banco para las siguientes);
+  no se repitió.
+- No se midió el primer movimiento de boca real en la página (solo estimado).
+- STT: Whisper oye «Oye» como «Oche» a veces y «roguelike» como «roguelique»/«rock'n'roll»; es el
+  pendiente del `initial_prompt` de CLAUDE.md (grabar con la voz de Esteban), no se tocó.
+- El congelamiento del 10 nov sigue sin diagnóstico (no volvió a pasar en los logs disponibles).
+- Fase 1: "Tú eres el que me paga" (1 de 10) invierte la relación; si se repite, añadir un ejemplo.
+
+### Lo que tienes que cambiar fuera del repo
+
+**Nada obligatorio.** La reorganización no movió ningún punto de entrada, así que los binds de
+`rem_ptt.py` (SUPER+H), el de `rem_escritorio.py alternar`, la `windowrule` de `rem_chat.py`, los
+`.desktop` instalados y `lanzadores/` siguen valiendo tal cual. Solo:
+- Si tenías la página del avatar guardada en un navegador o en una herramienta:
+  `http://localhost:18765/web/rem_avatar.html` (antes `/rem_avatar.html`); el panel es
+  `/web/rem_panel.html`.
+- Opcional, limpieza (no se hizo): `git branch -d feat/modo-overlay-stt ventana-animacion-natural`,
+  `git push origin --delete ventana-animacion-natural`, y borrar `rmvpe.pt`, `hubert_base.pt` y
+  `models/Rem_600e_6600s/` (~420 MB sin uso).
+
 ## Fase 0 — Supuestos
 
 - **RVC no se carga en ningún punto.** `grep -i 'rvc|fairseq|hubert|rmvpe'` sobre todo el Python,
@@ -51,7 +146,7 @@ las de `config.toml` (medidas con corriente).
   sin distinguir mayúsculas) → «goshuyín sama». Test nuevo `test_go_shujin_sama_para_voz`.
   **Ojo**: espeak "es" lee «goshuyín» como /gosuˈʝin/ (la h es muda: «gosuyín»), medido con
   `voz.phonemize()`. Se dejó la forma pedida; si se quiere el sonido /ʃ/ habría que probar otra
-  grafía (p. ej. «goshuyín» no la da; «go-shujin» crudo da /goʃuxin/, con jota).
+  grafía («go-shujin» crudo da /goʃuxin/, con jota).
 - README: título, intro, voz, avatar (los modelos actuales, no los de Rem), presupuesto de VRAM
   (`num_gpu = 99`, ya no 24) y dirección de la personalidad hablan de Yoru. Pestaña Personalidad
   del panel: descripción de Yoru (decía "Cómo habla Rem: tu nombre…", pero la pestaña no tiene
@@ -242,8 +337,8 @@ todo lo que carga la GPU salvo lo imprescindible.
   eligió 0.169.0 y no 0.164.1 porque ya estaba vendorizado con su `GLTFLoader` (0.164.1 habría
   obligado a bajar otro `GLTFLoader` de internet) y porque la página está escrita contra 0.169.
 - **Riesgo conocido**: three-vrm 2.1.3 declara `three@^0.164.1` (en 0.x eso es `<0.165`): con 0.169
-  queda fuera de su rango declarado. En la app de prueba carga y funciona (ver abajo), pero **falta la
-  comparación visual** de los materiales MToon. Si se ve algo raro, revertir el commit de esta fase.
+  queda fuera de su rango declarado. En la app funciona y se ve igual (ver abajo); si algún día se ve
+  algo raro en los materiales, revertir el commit de esta fase.
 - **Peticiones de red al arrancar**: ninguna URL externa en `web`/HTML/JS/CSS (grep de `http(s)://`
   sin `localhost`/`127.0.0.1`/`w3.org`: 0). Todo sale de `localhost:18765`.
 - **Otras dependencias de internet en tiempo de ejecución** (Python): ninguna en la vía por defecto.
@@ -255,13 +350,13 @@ todo lo que carga la GPU salvo lo imprescindible.
 - **Verificación** (app real en ventana, entorno aislado, Hyprland anidado, `rem_chat.log` de la
   prueba): `Multiple instances of Three.js being imported` aparecía 1 vez antes del cambio y **0**
   después; `[VRM] OK` con las 14 expresiones; catálogo de clips cargado (172 clips, 115 activos);
-  turno en Eco con voz: dos audios con `playing` y `play() resuelto`. Captura de antes:
-  Neru bien renderizada. **Captura de después: no se pudo**: a los 6 s de arrancar la segunda prueba
-  la página dejó de recibir frames (`[Bucle] sin frames desde hace … s`, con la página viva) y `grim`
-  se quedaba colgado en el anidado. Lo más probable es que la sesión real apagara la pantalla por
-  inactividad (Esteban no estaba); no se encendió para no tocar su escritorio. Pendiente: abrir la app
-  con la pantalla encendida y comparar con la captura de `main` (MToon, contorno, sombras), y ver un
-  clip VRMA.
+  turno en Eco con voz: dos audios con `playing` y `play() resuelto`. Capturas antes y
+  después (Neru, modo ventana): mismo sombreado MToon, contornos y colores; en la de después está
+  sonando un clip VRMA (el saludo, con la mano en «V»), así que los clips también funcionan con la
+  three única. Hubo un rato en que no se pudo capturar: la página dejó de recibir frames
+  (`[Bucle] sin frames…`, con la página viva) y `grim` se colgaba en el anidado, seguramente porque la
+  sesión real apagó la pantalla por inactividad (no se tocó su escritorio para encenderla). Al volver
+  la pantalla, las capturas se hicieron sin problema.
 
 ## Fase 6 — Morphs por nombre real
 
@@ -280,10 +375,12 @@ todo lo que carga la GPU salvo lo imprescindible.
 - **Verificado con Neru** (el modelo activo en las pruebas): "7 malla(s) con extras.targetNames;
   morphs resueltos por nombre real 13, por clave 0, por índice de respaldo 0", "el perfil por nombre
   **coincide** con los binds de las vocales", `VÍA ACTIVA: directo (perfil) — 13/15 visemes` (sil y pp
-  no llevan morph, a propósito), en las dos arrancadas de la app. **Pendiente**: ls15, lili y noir no
-  se cargaron en la app (la batería y los frames, ver fase 4); por el JSON tienen los mismos nombres e
-  índices, y si en alguno el perfil no resolviera nada se cae solo a la autodetección por vocales.
-  Las capturas de la boca tampoco se pudieron hacer (misma causa).
+  no llevan morph, a propósito), en las dos arrancadas de la app. Después, con la pantalla de
+  vuelta, **los cuatro modelos** cargados en la app (cambio en caliente por `prefs_set`, en el entorno
+  aislado): neru, ls15, lili y noir dan "por nombre real 13, por índice de respaldo 0" y "coincide con
+  los binds de las vocales". **Capturas de la boca** (8 por modelo durante un turno en Eco con «Mamá,
+  papá, ojo, uva…»): en los cuatro la boca se cierra, se abre y se redondea; ninguno empeora, así que
+  ninguno necesitó quedarse en el respaldo.
 - `rem_naenae` y `rem`, que nombraba el plan, ya no están en el proyecto (ver fase 0).
 
 ## Fase 7 — Reorganización: hecho
@@ -313,3 +410,22 @@ son historia. `.gitignore` no necesitó cambios. Verificado con la app en ventan
   estaban, así que los binds de Hyprland, la `windowrule` de `rem_chat.py` y los `.desktop` instalados
   siguen valiendo. Solo cambia la URL de la página si la tenías guardada en un navegador:
   `http://localhost:18765/web/rem_avatar.html` (antes `/rem_avatar.html`).
+
+## Fase 8 — Pruebas
+
+- **Tests nuevos**: `tests/test_ptt_carrera.py` (fase 5), `test_go_shujin_sama_para_voz` en
+  `tests/test_filtros_texto.py` (fase 1) y `tests/test_rutas_y_visemas.py`: recursos de las tres
+  páginas e imports del módulo de dependencias existen y nada apunta a `/avatar/`; una sola versión de
+  three en `vendor/esm`; las URLs de `url_avatar`/`url_chat_ventana`/panel/bench apuntan a archivos que
+  existen; la herramienta del catálogo resuelve la raíz; y `VISEMAS_VROID` declara nombre e índice que
+  **coinciden en los cuatro `.vrm` locales** (los que falten en otra máquina se saltan). La resolución
+  en la página (JS) se comprobó en vivo con los cuatro modelos (fase 6), no con un test automático:
+  `cara.js` es un script clásico con estado global y probarlo aislado exigía un arnés de DOM/three.
+- **Suite completa**: `py_compile` de todo el Python, `node --check` de todo el JS propio y los 4
+  archivos de `tests/test_*.py`: todo bien.
+- **Prueba de humo** (entorno aislado, Hyprland anidado): modo ventana y modo escritorio, un turno en
+  Eco y uno en IA en cada uno (Ollama con corriente: 41,7 y 44,6 tok/s, P0), con voz. Log: ningún
+  error, traceback ni 404; solo los avisos de `[Bucle] sin frames` del rato en que la pantalla real
+  estuvo apagada (y, en escritorio, por eso mismo el aviso de "la página no mandó la región"). El
+  envoltorio confirmó "archivos reales intactos" en las 5 arrancadas.
+- **Banco final**: ver la tabla del resumen.
