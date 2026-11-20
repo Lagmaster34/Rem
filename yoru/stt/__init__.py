@@ -8,7 +8,7 @@ from yoru import config as _config
 
 from .base import SAMPLE_RATE, STTProvider
 
-__all__ = ["SAMPLE_RATE", "STTProvider", "get_stt_provider", "obtener_stt",
+__all__ = ["SAMPLE_RATE", "STTProvider", "get_stt_provider", "obtener_stt", "reiniciar_stt", "MODOS_STT",
            "leer_config_stt", "precargar_stt"]
 
 
@@ -39,30 +39,78 @@ def _dispositivo_entrada(cfg):
     return int(valor) if valor.isdigit() else valor
 
 
-def get_stt_provider() -> STTProvider:
-    """Precedencia: REM_STT_PROVIDER (env) > [stt].provider en config.toml >
-    "local". Falla acá si falta la API key del provider elegido (mismo
-    criterio que llm.get_provider())."""
-    stt_config = dict(_config.leer_config_toml().get("stt", {}))
-    proveedor = (
-        os.environ.get("REM_STT_PROVIDER", "").strip().lower()
-        or str(stt_config.get("provider", "local")).strip().lower()
+MODOS_STT = ("groq_respaldo", "local", "groq")
+
+
+def proveedor_configurado() -> str:
+    """Precedencia: REM_STT_PROVIDER (env) > preferencias del panel (si se eligió
+    allí) > config.toml [stt].provider > "groq_respaldo"."""
+    env = os.environ.get("REM_STT_PROVIDER", "").strip().lower()
+    if env:
+        return env
+    try:
+        from yoru import preferencias
+        if "stt" in preferencias.propias().get("proveedores", []):
+            return preferencias.obtener("proveedores")["stt"]
+    except Exception as e:
+        print(f"  [STT] preferencias ilegibles, se usa config.toml ({e})", flush=True)
+    return str(_config.leer_config_toml().get("stt", {}).get("provider", "groq_respaldo")).strip().lower()
+
+
+_local_unico = None   # el modelo local se carga UNA vez, aunque cambie el modo
+
+
+def _local(stt_config):
+    global _local_unico
+    if _local_unico is not None:
+        return _local_unico
+    from .local import LocalSTTProvider
+    c = dict(stt_config.get("local", {}))
+    _local_unico = LocalSTTProvider(
+        model=str(c.get("model", "small")),
+        compute_type=str(c.get("compute_type", "int8")),
+        device=str(c.get("device", "cpu")),
+        language=str(c.get("language", "es")),
+        beam_size=int(c.get("beam_size", 1)),
+        cpu_threads=int(c.get("cpu_threads", 0)),
+        initial_prompt=str(c.get("initial_prompt", "")) or None,
+    )
+    return _local_unico
+
+
+def _groq(stt_config):
+    from .groq import GroqSTTProvider, URL_DEFECTO
+    api_key = os.environ.get("GROQ_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("STT 'groq' seleccionado pero falta GROQ_API_KEY en .env.")
+    c = dict(stt_config.get("groq", {}))
+    local = dict(stt_config.get("local", {}))
+    return GroqSTTProvider(
+        api_key=api_key,
+        model=str(c.get("model", "whisper-large-v3-turbo")),
+        language=str(c.get("language", local.get("language", "es"))),
+        # El mismo vocabulario técnico que el local, salvo que se pise aparte.
+        initial_prompt=str(c.get("initial_prompt", local.get("initial_prompt", ""))) or None,
+        base_url=os.environ.get("REM_GROQ_URL", "").strip() or str(c.get("base_url", URL_DEFECTO)),
+        timeout_conexion=float(c.get("timeout_conexion_s", 1.5)),
+        timeout_lectura=float(c.get("timeout_lectura_s", 10)),
     )
 
-    if proveedor == "local":
-        from .local import LocalSTTProvider
-        c = dict(stt_config.get("local", {}))
-        return LocalSTTProvider(
-            model=str(c.get("model", "small")),
-            compute_type=str(c.get("compute_type", "int8")),
-            device=str(c.get("device", "cpu")),
-            language=str(c.get("language", "es")),
-            beam_size=int(c.get("beam_size", 1)),
-            cpu_threads=int(c.get("cpu_threads", 0)),
-            initial_prompt=str(c.get("initial_prompt", "")) or None,
-        )
 
-    raise ValueError(f"Proveedor de STT desconocido: '{proveedor}'. Implementado: 'local'.")
+def get_stt_provider(proveedor: str | None = None) -> STTProvider:
+    """Ver proveedor_configurado(). Falla acá si falta la API key del provider
+    elegido (mismo criterio que llm.get_provider())."""
+    stt_config = dict(_config.leer_config_toml().get("stt", {}))
+    proveedor = proveedor or proveedor_configurado()
+    if proveedor == "local":
+        return _local(stt_config)
+    if proveedor == "groq":
+        return _groq(stt_config)
+    if proveedor == "groq_respaldo":
+        from .respaldo import RespaldoSTT
+        return RespaldoSTT(_groq(stt_config), _local(stt_config))
+    raise ValueError(f"Proveedor de STT desconocido: '{proveedor}'. "
+                     "Implementados: 'groq_respaldo', 'groq', 'local'.")
 
 
 _compartido = None
@@ -77,6 +125,20 @@ def obtener_stt() -> STTProvider:
         if _compartido is None:
             _compartido = get_stt_provider()
         return _compartido
+
+
+def reiniciar_stt() -> STTProvider:
+    """Rehace la instancia única con la configuración actual (la preferencia
+    del panel cambió). Si la nueva usa el local, se precarga en el hilo que
+    llame. La grabación en curso, si la hay, termina con la instancia vieja (la
+    tiene el llamador)."""
+    global _compartido
+    nueva = get_stt_provider()
+    with _compartido_lock:
+        _compartido = nueva
+    print(f"  [STT] proveedor: {proveedor_configurado()} ({nueva!r})", flush=True)
+    precargar_stt()
+    return nueva
 
 
 def precargar_stt() -> None:

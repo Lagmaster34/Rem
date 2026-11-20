@@ -465,14 +465,98 @@ def _iniciar_voz_desde_prefs():
     preferencias.al_cambiar("voz", lambda v: set_voz_chat_activa(v["activa"]))
 
 
+_ultimo_llm: dict | None = None   # quién respondió el último turno (panel, chat)
+_proveedores_vistos: dict = {}    # últimos valores aplicados de la sección "proveedores"
+
+
 def _info_llm() -> dict:
-    """Proveedor y modelo del LLM activo, para mostrarlo en el panel (solo
-    lectura). Sin construir el provider: no hace falta API key para esto."""
-    from yoru import config as _config
+    """Proveedor y modelo del LLM y del STT activos, y quién respondió el
+    último turno, para el panel. Sin construir el provider (no hace falta API
+    key para esto)."""
+    from yoru import config as _config, llm, stt
     cfg = _config.leer_config_toml().get("llm", {})
-    prov = (os.environ.get("REM_LLM_PROVIDER") or str(cfg.get("provider", "ollama"))).strip().lower()
-    sub = cfg.get(prov, {}) if isinstance(cfg.get(prov), dict) else {}
-    return {"provider": prov, "modelo": str(sub.get("model", ""))}
+    prov = llm.proveedor_configurado()
+    modelos = []
+    if prov.startswith("groq"):
+        modelos.append(str(cfg.get("groq", {}).get("model", "")))
+    if prov in ("ollama", "groq_respaldo"):
+        modelos.append(str(cfg.get("ollama", {}).get("model", "")))
+    if prov == "claude":
+        modelos.append(str(cfg.get("claude", {}).get("model", "")))
+    return {"provider": prov, "modelo": " → ".join(m for m in modelos if m),
+            "stt": stt.proveedor_configurado(), "ultimo": _ultimo_llm}
+
+
+def _avisar_llm_turno(sesion):
+    """Tras cada turno: quién respondió (Groq, o Ollama de respaldo y por qué).
+    El chat lo enseña como una nota discreta solo si fue el respaldo; el panel
+    lo muestra siempre en la pestaña Chat."""
+    global _ultimo_llm
+    if sesion.modo == "eco":
+        info = {"proveedor": "eco", "modelo": "", "respaldo": False}
+    else:
+        info = dict(getattr(sesion.provider, "ultimo_turno", None) or {})
+        info.setdefault("respaldo", False)
+    _ultimo_llm = info
+    _broadcast_ws({"tipo": "llm_turno", **info}, destino=DESTINO_CHAT + ("panel",), avisar=False)
+
+
+def _al_cambiar_proveedores(valores: dict):
+    """Preferencia "proveedores" cambiada (pestaña Chat del panel): se aplica en
+    vivo. Corre en un hilo (preferencias.al_cambiar), así que lo bloqueante
+    (cargar/descargar Ollama, precargar Whisper) no frena el loop.
+    - LLM: la sesión compartida cambia de provider SIN perder el historial; el
+      turno en curso, si lo hay, termina con el viejo. Con "ollama" se precarga
+      el modelo y el prefijo; con Groq se descarga de la VRAM.
+    - STT: se rehace la instancia única (stt.reiniciar_stt)."""
+    from yoru import llm, stt
+    antes = dict(_proveedores_vistos)
+    _proveedores_vistos.update(valores)
+    if valores.get("llm") != antes.get("llm"):
+        print(f"[LLM] proveedor: {llm.proveedor_configurado()}", flush=True)
+        with _chat_lock:
+            sesion = _chat_sesion
+        if sesion is not None and sesion.modo == "ia":
+            nuevo = llm.get_provider()
+            from yoru.chat.tokens_contexto import PresupuestoContexto
+            sesion.provider = nuevo
+            num_ctx = getattr(nuevo, "num_ctx", None)
+            sesion.presupuesto = PresupuestoContexto(num_ctx) if num_ctx else None
+    # El STT antes que la precarga de Ollama: cargar el modelo y evaluar los dos
+    # prefijos tarda ~10-20 s (en batería), y el cambio de STT no debe esperarla
+    # (visto: 20 s de retraso). La precarga/descarga va en su propio hilo.
+    if valores.get("stt") != antes.get("stt"):
+        stt.reiniciar_stt()
+    if valores.get("llm") != antes.get("llm"):
+        threading.Thread(target=_aplicar_vram_llm, daemon=True, name="LLMCambio").start()
+    _broadcast_ws({"tipo": "llm_info", **_info_llm()}, destino=("panel", "chat", "avatar"), avisar=False)
+
+
+_vram_llm_lock = threading.Lock()
+
+
+def _aplicar_vram_llm():
+    """Deja la GPU como pide el proveedor ACTUAL: con "ollama", modelo y
+    prefijos precargados; con Groq, Ollama fuera. Serializado y con una
+    comprobación al final: si el proveedor cambió mientras se precargaba (visto:
+    volver a Groq a mitad de la precarga dejaba el modelo cargado por la segunda
+    variante del prefijo), se descarga."""
+    from yoru import llm
+    with _vram_llm_lock:
+        if llm.proveedor_configurado() == "ollama":
+            from yoru.chat import acciones, chat_sesion
+            chat_sesion.precargar_prefijo(acciones.tools_disponibles(_modo_actual))
+        if llm.proveedor_configurado() != "ollama":
+            llm._ollama().descargar()
+
+
+def _iniciar_proveedores_desde_prefs():
+    from yoru import preferencias
+    try:
+        _proveedores_vistos.update(preferencias.obtener("proveedores"))
+    except Exception as e:
+        logger.warning("[Prefs] no se pudieron leer los proveedores (%s)", e)
+    preferencias.al_cambiar("proveedores", _al_cambiar_proveedores)
 
 
 def _obtener_cola_habla():
@@ -587,10 +671,12 @@ async def _procesar_mensaje_chat(texto: str, t_ref: float | None = None, por_voz
                               tools=tools, on_confirmar_accion=_pedir_confirmacion_accion,
                               on_emocion=enviar_emocion)
         _broadcast_ws({"tipo": "chat_done"})
+        _avisar_llm_turno(sesion)
     except Exception as e:
         logger.exception("[Chat] error procesando turno")
         frase_error = _elegir_aviso("avisoErrorTurno")
-        _broadcast_ws({"tipo": "error", "mensaje": str(e), "frase": frase_error})
+        from yoru.remoto import ocultar_secretos
+        _broadcast_ws({"tipo": "error", "mensaje": ocultar_secretos(str(e)), "frase": frase_error})
     finally:
         enviar_estado("idle")
         with _chat_lock:
@@ -1206,12 +1292,18 @@ async def _ptt_detener(por_tope: bool = False, motivo_auto: str | None = None):
         t0 = time.perf_counter()
         texto, via = await _texto_adelantado(auto)
         if texto is None:
-            texto = await asyncio.to_thread(stt.obtener_stt().transcribir, audio)
+            proveedor_stt = stt.obtener_stt()
+            texto = await asyncio.to_thread(proveedor_stt.transcribir, audio)
+            # Groq o el local de respaldo (RespaldoSTT lo apunta), para el log.
+            if getattr(proveedor_stt, "ultimo_proveedor", None):
+                via = f"{via}, {proveedor_stt.ultimo_proveedor}"
         t_stt = time.perf_counter() - t0   # lo que se espera DESPUÉS de cortar
     except Exception as e:
         logger.exception("[PTT] falló la transcripción")
         frase = _elegir_aviso("avisoSttFalla")
-        _broadcast_ws({"tipo": "error", "mensaje": f"Falló la transcripción: {e}", "frase": frase})
+        from yoru.remoto import ocultar_secretos
+        _broadcast_ws({"tipo": "error", "mensaje": ocultar_secretos(f"Falló la transcripción: {e}"),
+                       "frase": frase})
         _terminar()
         _conversacion(False, "falló la transcripción")
         _decir_aviso(frase, retraso_aviso)
@@ -1594,6 +1686,7 @@ def iniciar_servidor_avatar(permitir_reuso: bool = True) -> bool:
         return True
 
     _iniciar_voz_desde_prefs()
+    _iniciar_proveedores_desde_prefs()
     th_http = threading.Thread(target=_iniciar_http, daemon=True, name="AvatarHTTP")
     th_http.start()
     # Sin esperar el bind, un fallo (otra instancia ganó la carrera por el

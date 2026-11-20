@@ -169,6 +169,10 @@ def _rango(nombre, minimo, maximo):
 
 
 TEMAS = ("synthwave", "cristal", "yoru")
+# Proveedores del LLM y del STT (pestaña Chat). Mismos valores que
+# yoru.llm.MODOS_LLM / yoru.stt.MODOS_STT (no se importan para no crear ciclos).
+MODOS_LLM = ("groq_respaldo", "ollama", "groq")
+MODOS_STT = ("groq_respaldo", "local", "groq")
 CAPAS = ("top", "overlay", "bottom")
 
 
@@ -246,6 +250,17 @@ ESQUEMA: dict[str, dict[str, Campo]] = {
     # tiempos, frases inventadas) está en config.toml [stt.voz].
     "microfono": {
         "conversacion": Campo(_bool_campo("Modo conversación"), lambda: True),
+    },
+    # Pestaña Chat: quién responde y quién transcribe. Se aplica en vivo (el
+    # servidor rehace el provider de la sesión y el del STT, ver
+    # rem_avatar_server._al_cambiar_proveedores). Base: config.toml [llm].provider
+    # y [stt].provider (si traen un valor fuera de estas opciones, p. ej.
+    # "claude", la base es el valor por defecto y config.toml manda solo por env).
+    "proveedores": {
+        "llm": Campo(_opcion("Modelo del chat", MODOS_LLM),
+                     lambda: _toml_opcion("llm", "provider", MODOS_LLM, "groq_respaldo")),
+        "stt": Campo(_opcion("Transcripción", MODOS_STT),
+                     lambda: _toml_opcion("stt", "provider", MODOS_STT, "groq_respaldo")),
     },
 }
 

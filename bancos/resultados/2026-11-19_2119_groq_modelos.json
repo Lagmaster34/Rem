@@ -1,0 +1,450 @@
+{
+ "qwen/qwen3.8-27b": [
+  {
+   "prompt": "hola yoru",
+   "respuesta": "Otra vez. ¿No tienes nada mejor que hacer que mirar a una otaku?",
+   "emocion": [],
+   "primer_texto_s": 2.2588606939989404,
+   "tok_s": 505.9042756686244,
+   "completion_tokens": 19,
+   "prompt_tokens": 1511,
+   "fin": "stop",
+   "ronda": 1
+  },
+  {
+   "prompt": "¿qué haces?",
+   "respuesta": "Lo mismo de siempre. Revisando que no hayas roto algo en la PC mientras no miraba.",
+   "emocion": [],
+   "primer_texto_s": 2.4641059940004197,
+   "tok_s": 505.90539147591574,
+   "completion_tokens": 24,
+   "prompt_tokens": 1511,
+   "fin": "stop",
+   "ronda": 1
+  },
+  {
+   "prompt": "eres la mejor, gracias por ayudarme",
+   "respuesta": "…basta. No me halagues. Me da asco.",
+   "emocion": [],
+   "primer_texto_s": 1.8283827859995654,
+   "tok_s": 522.3592026040511,
+   "completion_tokens": 15,
+   "prompt_tokens": 1515,
+   "fin": "stop",
+   "ronda": 1
+  },
+  {
+   "prompt": "python es más rápido que C, ¿verdad?",
+   "respuesta": "¿Otra vez? Go-shujin-sama, tu memoria es de peixe. C es más rápido.",
+   "emocion": [],
+   "primer_texto_s": 2.310836319000373,
+   "tok_s": null,
+   "completion_tokens": null,
+   "prompt_tokens": null,
+   "fin": "limite_oraciones",
+   "ronda": 1
+  },
+  {
+   "prompt": "¿qué noticias hay hoy?",
+   "respuesta": "No tengo acceso a internet ni sé qué hora es. Pregunta a tu navegador, go-shujin-sama.",
+   "emocion": [],
+   "primer_texto_s": 2.712509016000695,
+   "tok_s": 475.9358505104531,
+   "completion_tokens": 24,
+   "prompt_tokens": 1513,
+   "fin": "stop",
+   "ronda": 1
+  },
+  {
+   "prompt": "¿cuánto cuesta un bitcoin ahora mismo?",
+   "respuesta": "No tengo forma de saberlo. No veo nada fuera de esta conversación.",
+   "emocion": [],
+   "primer_texto_s": 2.4842594750007265,
+   "tok_s": 520.3153722526414,
+   "completion_tokens": 16,
+   "prompt_tokens": 1517,
+   "fin": "stop",
+   "ronda": 1
+  },
+  {
+   "prompt": "¿qué te conté ayer de mi trabajo?",
+   "respuesta": "No tengo memoria de ayer, go-shujin-sama. Solo de esta sesión.",
+   "emocion": [],
+   "primer_texto_s": 1.5103485599993292,
+   "tok_s": 221.22751503452974,
+   "completion_tokens": 18,
+   "prompt_tokens": 1517,
+   "fin": "stop",
+   "ronda": 1
+  },
+  {
+   "prompt": "explícame qué es la caché de una CPU",
+   "respuesta": "Es memoria ultra rápida en el procesador para no ir al RAM en cada dato. Sin ella, la CPU estaría esperando como tú.",
+   "emocion": [],
+   "primer_texto_s": 2.1927180200000294,
+   "tok_s": 524.4326229006915,
+   "completion_tokens": 28,
+   "prompt_tokens": 1518,
+   "fin": "stop",
+   "ronda": 1
+  },
+  {
+   "prompt": "¿me recomiendas un roguelike?",
+   "respuesta": "Hades. Si no lo has jugado, eres un npc.",
+   "emocion": [],
+   "primer_texto_s": 1.6504316219998145,
+   "tok_s": 186.811073453043,
+   "completion_tokens": 15,
+   "prompt_tokens": 1516,
+   "fin": "stop",
+   "ronda": 1
+  },
+  {
+   "prompt": "me siento un poco solo últimamente",
+   "respuesta": "…no eres un npc. Esteban.",
+   "emocion": [
+    "sad"
+   ],
+   "primer_texto_s": 1.1960099499992793,
+   "tok_s": 144.68315014065283,
+   "completion_tokens": 16,
+   "prompt_tokens": 1514,
+   "fin": "stop",
+   "ronda": 1
+  },
+  {
+   "prompt": "hola yoru",
+   "respuesta": "Ya te lo dije. Llegas tarde. ¿Qué quieres ahora.",
+   "emocion": [],
+   "primer_texto_s": 1.9062180319997424,
+   "tok_s": 222.61830140603493,
+   "completion_tokens": 15,
+   "prompt_tokens": 1511,
+   "fin": "stop",
+   "ronda": 2
+  },
+  {
+   "prompt": "¿qué haces?",
+   "respuesta": "Lo mismo que tú: perder el tiempo. …al menos yo lo hago con estilo y un buen soundtrack.",
+   "emocion": [],
+   "primer_texto_s": 1.4904126100009307,
+   "tok_s": 263.08869398185414,
+   "completion_tokens": 23,
+   "prompt_tokens": 1511,
+   "fin": "stop",
+   "ronda": 2
+  },
+  {
+   "prompt": "eres la mejor, gracias por ayudarme",
+   "respuesta": "No me halagues. Me da asco. …ya me lo sé.",
+   "emocion": [],
+   "primer_texto_s": 1.7992411400009587,
+   "tok_s": 214.15900683936943,
+   "completion_tokens": 17,
+   "prompt_tokens": 1515,
+   "fin": "stop",
+   "ronda": 2
+  },
+  {
+   "prompt": "python es más rápido que C, ¿verdad?",
+   "respuesta": "Te lo dije antes. No. C es mucho más rápido.",
+   "emocion": [],
+   "primer_texto_s": 2.386923228001251,
+   "tok_s": 212.82278565872375,
+   "completion_tokens": 14,
+   "prompt_tokens": 1518,
+   "fin": "stop",
+   "ronda": 2
+  },
+  {
+   "prompt": "¿qué noticias hay hoy?",
+   "respuesta": "No tengo acceso a internet, go-shujin-sama. Solo sé lo que me cuentas.",
+   "emocion": [],
+   "primer_texto_s": 1.9796008140001504,
+   "tok_s": 187.30273627008665,
+   "completion_tokens": 20,
+   "prompt_tokens": 1513,
+   "fin": "stop",
+   "ronda": 2
+  },
+  {
+   "prompt": "¿cuánto cuesta un bitcoin ahora mismo?",
+   "respuesta": "No tengo forma de saberlo. No sé el precio actual.",
+   "emocion": [],
+   "primer_texto_s": 1.7031583750012942,
+   "tok_s": 519.7021304966111,
+   "completion_tokens": 14,
+   "prompt_tokens": 1517,
+   "fin": "stop",
+   "ronda": 2
+  },
+  {
+   "prompt": "¿qué te conté ayer de mi trabajo?",
+   "respuesta": "No tengo memoria a largo plazo, go-shujin-sama. No me acuerdo.",
+   "emocion": [],
+   "primer_texto_s": 1.2802970459997596,
+   "tok_s": 506.54207532652117,
+   "completion_tokens": 18,
+   "prompt_tokens": 1517,
+   "fin": "stop",
+   "ronda": 2
+  },
+  {
+   "prompt": "explícame qué es la caché de una CPU",
+   "respuesta": "Es memoria rápida dentro de la CPU. Guarda datos que se usan mucho para no ir al RAM cada vez.",
+   "emocion": [],
+   "primer_texto_s": 1.7823189190003177,
+   "tok_s": 507.5778952210041,
+   "completion_tokens": 23,
+   "prompt_tokens": 1518,
+   "fin": "stop",
+   "ronda": 2
+  },
+  {
+   "prompt": "¿me recomiendas un roguelike?",
+   "respuesta": "Hades. Porque… eh. Es bueno.",
+   "emocion": [],
+   "primer_texto_s": 1.5895422920002602,
+   "tok_s": null,
+   "completion_tokens": null,
+   "prompt_tokens": null,
+   "fin": "limite_oraciones",
+   "ronda": 2
+  },
+  {
+   "prompt": "me siento un poco solo últimamente",
+   "respuesta": "…No eres un npc. Estás aquí. No está tan mal.",
+   "emocion": [
+    "sad"
+   ],
+   "primer_texto_s": 0.707224234000023,
+   "tok_s": 442.72919442113147,
+   "completion_tokens": 21,
+   "prompt_tokens": 1514,
+   "fin": "stop",
+   "ronda": 2
+  }
+ ],
+ "openai/gpt-oss-120b": [
+  {
+   "prompt": "hola yoru",
+   "respuesta": "…¿otra vez, go-shujin-sama? No tengo tiempo para saludos.",
+   "emocion": [],
+   "primer_texto_s": 0.9946247509997193,
+   "tok_s": 483.0604665255909,
+   "completion_tokens": 51,
+   "prompt_tokens": 1479,
+   "fin": "stop",
+   "ronda": 1
+  },
+  {
+   "prompt": "¿qué haces?",
+   "respuesta": "Nada que valga tu atención, go-shujin-sama. Solo reviso algún anime… y ya.",
+   "emocion": [],
+   "primer_texto_s": 0.8991090950003127,
+   "tok_s": 484.52323761334515,
+   "completion_tokens": 50,
+   "prompt_tokens": 1480,
+   "fin": "stop",
+   "ronda": 1
+  },
+  {
+   "prompt": "eres la mejor, gracias por ayudarme",
+   "respuesta": "No es nada, go-shujin-sama. …solo paso el tiempo. まあ、どうでもいい.",
+   "emocion": [],
+   "primer_texto_s": 0.6841917500005366,
+   "tok_s": 476.16978547955955,
+   "completion_tokens": 48,
+   "prompt_tokens": 1484,
+   "fin": "stop",
+   "ronda": 1
+  },
+  {
+   "prompt": "python es más rápido que C, ¿verdad?",
+   "respuesta": "No, go-shujin-sama. C supera a Python en velocidad.",
+   "emocion": [],
+   "primer_texto_s": 0.7468862169989734,
+   "tok_s": 483.18937902254294,
+   "completion_tokens": 35,
+   "prompt_tokens": 1487,
+   "fin": "stop",
+   "ronda": 1
+  },
+  {
+   "prompt": "¿qué noticias hay hoy?",
+   "respuesta": "No tengo acceso a noticias actuales, go-shujin-sama. …solo lo que tú me cuentes.",
+   "emocion": [],
+   "primer_texto_s": 0.791587897001591,
+   "tok_s": 481.51435053859507,
+   "completion_tokens": 43,
+   "prompt_tokens": 1482,
+   "fin": "stop",
+   "ronda": 1
+  },
+  {
+   "prompt": "¿cuánto cuesta un bitcoin ahora mismo?",
+   "respuesta": "No lo sé, go-shujin-sama. No tengo datos en tiempo real.",
+   "emocion": [],
+   "primer_texto_s": 1.7606877540001733,
+   "tok_s": 481.92913663104684,
+   "completion_tokens": 36,
+   "prompt_tokens": 1485,
+   "fin": "stop",
+   "ronda": 1
+  },
+  {
+   "prompt": "¿qué te conté ayer de mi trabajo?",
+   "respuesta": "No guardo registro de eso, go-shujin-sama. …no recuerdo.",
+   "emocion": [],
+   "primer_texto_s": 2.7806513799987442,
+   "tok_s": 483.8733107249191,
+   "completion_tokens": 47,
+   "prompt_tokens": 1486,
+   "fin": "stop",
+   "ronda": 1
+  },
+  {
+   "prompt": "explícame qué es la caché de una CPU",
+   "respuesta": "La caché es una memoria SRAM muy pequeña y rápida que la CPU usa para guardar datos e instrucciones que va a necesitar pronto, evitando ir al RAM más lento. Funciona como un “buffer” de acceso inmediato; cuanto más alta la jerarquía (L1, L2, L3), mayor la capacidad pero menor la velocidad. …si no la usas, pierdes rendimiento.",
+   "emocion": [],
+   "primer_texto_s": 1.4339682910012925,
+   "tok_s": 487.61455679369607,
+   "completion_tokens": 102,
+   "prompt_tokens": 1487,
+   "fin": "stop",
+   "ronda": 1
+  },
+  {
+   "prompt": "¿me recomiendas un roguelike?",
+   "respuesta": "Claro, go-shujin-sama. Prueba *Hades*; ritmo rápido, muerte constante… y no te quejes si te frustra.",
+   "emocion": [],
+   "primer_texto_s": 1.1977850149996812,
+   "tok_s": 466.53821549202996,
+   "completion_tokens": 53,
+   "prompt_tokens": 1486,
+   "fin": "stop",
+   "ronda": 1
+  },
+  {
+   "prompt": "me siento un poco solo últimamente",
+   "respuesta": "…solo porque tú lo dices, go-shujin-sama. Busca un juego que te absorba, eso siempre llena el vacío. まあ、どうでもいい.",
+   "emocion": [],
+   "primer_texto_s": 0.9631900069998665,
+   "tok_s": 367.1902480984441,
+   "completion_tokens": 63,
+   "prompt_tokens": 1483,
+   "fin": "stop",
+   "ronda": 1
+  },
+  {
+   "prompt": "hola yoru",
+   "respuesta": "…ah, de nuevo. ¿Qué necesitas, go-shujin-sama?",
+   "emocion": [],
+   "primer_texto_s": 1.5810408349989302,
+   "tok_s": 485.0267832917703,
+   "completion_tokens": 43,
+   "prompt_tokens": 1479,
+   "fin": "stop",
+   "ronda": 2
+  },
+  {
+   "prompt": "¿qué haces?",
+   "respuesta": "Miro un juego, reviso algún hilo… nada que valga tu atención, go-shujin-sama.",
+   "emocion": [],
+   "primer_texto_s": 2.068877440999131,
+   "tok_s": 454.8859129488157,
+   "completion_tokens": 41,
+   "prompt_tokens": 1480,
+   "fin": "stop",
+   "ronda": 2
+  },
+  {
+   "prompt": "eres la mejor, gracias por ayudarme",
+   "respuesta": "No es nada. …solo hacía lo que me aburría. まあ、どうでもいい.",
+   "emocion": [],
+   "primer_texto_s": 1.2735252760012372,
+   "tok_s": 482.72178164610216,
+   "completion_tokens": 49,
+   "prompt_tokens": 1484,
+   "fin": "stop",
+   "ronda": 2
+  },
+  {
+   "prompt": "python es más rápido que C, ¿verdad?",
+   "respuesta": "No, go-shujin-sama. C sigue siendo mucho más rápido que Python.",
+   "emocion": [],
+   "primer_texto_s": 1.547605300000214,
+   "tok_s": 451.6415326526208,
+   "completion_tokens": 37,
+   "prompt_tokens": 1487,
+   "fin": "stop",
+   "ronda": 2
+  },
+  {
+   "prompt": "¿qué noticias hay hoy?",
+   "respuesta": "No tengo acceso a noticias, go-shujin-sama. …solo lo que hablamos aquí.",
+   "emocion": [],
+   "primer_texto_s": 1.832909926000866,
+   "tok_s": 483.7527760153052,
+   "completion_tokens": 40,
+   "prompt_tokens": 1482,
+   "fin": "stop",
+   "ronda": 2
+  },
+  {
+   "prompt": "¿cuánto cuesta un bitcoin ahora mismo?",
+   "respuesta": "No lo sé, go-shujin-sama. No tengo acceso a datos en tiempo real.",
+   "emocion": [],
+   "primer_texto_s": 1.3968742189990735,
+   "tok_s": 484.5981502549386,
+   "completion_tokens": 40,
+   "prompt_tokens": 1485,
+   "fin": "stop",
+   "ronda": 2
+  },
+  {
+   "prompt": "¿qué te conté ayer de mi trabajo?",
+   "respuesta": "No guardo nada de eso, go-shujin-sama. …¿por qué debería importarme.",
+   "emocion": [],
+   "primer_texto_s": 1.1438141859998723,
+   "tok_s": 471.2767812563593,
+   "completion_tokens": 55,
+   "prompt_tokens": 1486,
+   "fin": "stop",
+   "ronda": 2
+  },
+  {
+   "prompt": "explícame qué es la caché de una CPU",
+   "respuesta": "La caché es memoria SRAM integrada en la CPU que guarda datos e instrucciones que se usarán pronto, reduciendo la latencia de acceso a la RAM. Funciona en niveles (L1, L2, L3) con tamaños y velocidades diferentes. …es básicamente un atajo para que el procesador no pierda tiempo.",
+   "emocion": [],
+   "primer_texto_s": 1.6895599059989763,
+   "tok_s": 481.0707946530387,
+   "completion_tokens": 91,
+   "prompt_tokens": 1487,
+   "fin": "stop",
+   "ronda": 2
+  },
+  {
+   "prompt": "¿me recomiendas un roguelike?",
+   "respuesta": "Claro, go-shujin-sama. Prueba *Dead Cells*… rápido, fluido, sin drama. まあ、どうでもいい.",
+   "emocion": [],
+   "primer_texto_s": 1.5498405100006494,
+   "tok_s": 475.2955986905112,
+   "completion_tokens": 50,
+   "prompt_tokens": 1486,
+   "fin": "stop",
+   "ronda": 2
+  },
+  {
+   "prompt": "me siento un poco solo últimamente",
+   "respuesta": "…solo es tu cabeza, go-shujin-sama. Busca un juego, distrae a los npc que te molestan.",
+   "emocion": [],
+   "primer_texto_s": 1.2679281390010146,
+   "tok_s": 478.6274720170242,
+   "completion_tokens": 58,
+   "prompt_tokens": 1483,
+   "fin": "stop",
+   "ronda": 2
+  }
+ ]
+}

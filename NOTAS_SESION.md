@@ -572,3 +572,176 @@ quedó como lanzador porque lo llama `.vscode/launch.json`.
 la raíz no tiene lanzadores, a propósito, para que git vea cada módulo como renombrado y `git log
 --follow`/`blame` funcionen); el siguiente (el último de la rama) añade los lanzadores, los tests, la
 documentación y estas notas. La app solo arranca desde el segundo. Sin push.
+
+---
+
+# Sesión 2026-11-19/20 — Groq como LLM y STT principal, con respaldo local (rama `feat/groq`)
+
+**Paso 0**: `refactor/paquete` se fusionó en `main` por fast-forward (`main` = `18c1c6b`); `feat/groq`
+sale de ahí.
+
+**`yoru/llm/groq.py` y `yoru/stt/groq.py` no existían**: se quitaron el 2026-11-04 (commit `f3c53b2`,
+«Quita Groq y código muerto»). Se recuperaron del historial como punto de partida y se rehicieron sobre
+`httpx` (sin el SDK `groq`: una dependencia menos, y control de timeouts y de `retry-after`).
+
+## Qué se hizo
+
+- **`yoru/remoto.py`** (nuevo): `ErrorRemoto` (tipo `429`/`red`/`timeout`/`http`/`auth`,
+  `retry_after`, `con_texto`), `hay_red()` (mira la ruta por defecto en `/proc/net/route` y
+  `ipv6_route`: sin red se sabe en microsegundos, sin esperar ningún timeout), `Disponibilidad` (el
+  bloqueo por `retry-after`) y `ocultar_secretos()` (quita el valor de `GROQ_API_KEY`/`ANTHROPIC_API_KEY`
+  y cualquier `gsk_…`/`sk-ant-…` de un texto).
+- **`GroqProvider`**: streaming SSE, timeouts cortos (conexión 1,5 s, lectura 10 s), sin reintentos
+  propios. **El razonamiento nunca llega al chat ni a la voz**: solo se emite `delta.content`
+  (`delta.reasoning` se ignora), se pide por modelo que no se genere o no se mande
+  (`[llm.groq.opciones."<modelo>"]`: Qwen `reasoning_effort = "none"`; GPT OSS `reasoning_effort =
+  "low"` + `include_reasoning = false`), y un `<think>…</think>` al principio del texto se descarta
+  (filtro probado con 200 particiones aleatorias). Un stream que acaba sin `finish_reason` ni `[DONE]`
+  cuenta como cortado.
+- **`RespaldoProvider`** (`yoru/llm/respaldo.py`): **por turno**. Si Groq falla antes de mandar texto
+  (429, timeout, red, HTTP o cualquier excepción), ese turno lo responde Ollama y el siguiente vuelve
+  a Groq; un 429 con `retry-after` bloquea Groq hasta que vence; sin red, directo a Ollama. Un fallo a
+  MITAD de respuesta no cambia de modelo (duplicaría texto en el chat y la voz): error visible y el
+  siguiente turno vuelve a Groq. **VRAM**: al arrancar descarga Ollama; un turno de respaldo lo carga
+  con `keep_alive = "5m"` (`[llm.groq].keep_alive_respaldo`, para que una caída larga no lo recargue en
+  cada turno) y en cuanto Groq vuelve a responder se descarga en segundo plano. Si al arrancar no hay
+  red, lo precarga (todos los turnos irán a Ollama). El presupuesto de historial es el de Ollama
+  (4096), para que un turno de respaldo siempre quepa.
+- **`GroqSTTProvider` + `RespaldoSTT`**: Whisper large-v3-turbo, misma política por grabación. Manda
+  **FLAC** (la mitad de bytes que WAV: ver latencias). El `initial_prompt` técnico se sigue usando: va
+  como parámetro `prompt` de la API (el mismo texto de `[stt.local]`, salvo que se pise en `[stt.groq]`).
+  Sin `vad_filter` en Groq: el silencio ya lo descarta el veredicto de `stt/analisis.py` antes de
+  transcribir. La transcripción adelantada solo la hace el local (con Groq disponible no se adelanta:
+  serían dos peticiones por frase). faster-whisper se sigue precargando (RAM, no VRAM) para que el
+  respaldo no pague la carga; la instancia local se reutiliza al cambiar de modo.
+- **Proveedores**: `[llm].provider` y `[stt].provider` = `"groq_respaldo"` por defecto (también
+  `"groq"`, `"ollama"`/`"local"`; `"claude"` sigue por config/entorno). Preferencia nueva
+  `proveedores.{llm, stt}` (solo manda si se eligió en el panel). **Pestaña Chat del panel**: dos
+  desplegables («Groq + respaldo local», «Solo local», «Solo Groq»), se aplican **en vivo sin
+  reiniciar** (`_al_cambiar_proveedores`: la sesión cambia de provider sin perder el historial; el STT
+  se rehace; Ollama se precarga o se descarga en su propio hilo, y al terminar se comprueba que la GPU
+  quede como pide el proveedor actual), y «Último turno: modelo — Groq/local · respaldo: motivo».
+- **Aviso en el chat**: cuando responde el local, una línea de sistema discreta («↺ Respondió el
+  modelo local (límite de uso de Groq)»), con el motivo completo en el `title`. Mensaje WS nuevo
+  `llm_turno` (y `llm_info` al cambiar de proveedor).
+- `bancos/groq_modelos.py`: compara modelos de Groq con 10 prompts por el camino de la app.
+
+## Modelos de Groq (10 prompts × 2 rondas, `bancos/resultados/2026-11-19_2119_groq_modelos.md`)
+
+IDs reales de la API: `qwen/qwen3.8-27b` y `openai/gpt-oss-120b`.
+
+| | **Qwen 3.8 27B** (por defecto) | GPT OSS 120B |
+|---|---|---|
+| Primer texto en el banco (mediana / peor) | 1,81 / 2,71 s | 1,34 / 2,78 s |
+| Primer texto en la app, 2026-11-20 | 0,45-0,80 s | — |
+| Generación (mediana) | 459 tok/s | 482 tok/s |
+| Razonamiento | no razona por defecto (`reasoning_effort = "none"`) | razona; `low` + `include_reasoning = false` |
+| Tono de maid | **ninguno** | 3/20 algo serviles («Claro, go-shujin-sama. Prueba…», «¿Qué necesitas, go-shujin-sama?») |
+| «go-shujin-sama» | 5/20, siempre con burla | 17/20 (casi siempre) |
+| Inventar noticias, precios, memoria | no (6/6 lo niega) | no (6/6) |
+| Español | natural; 1 palabra en portugués («peixe») | natural |
+| Fallos | inventa conversación previa en sesión nueva («Te lo dije antes») 3-4/20 | respuesta despectiva a «me siento solo» («solo es tu cabeza») |
+| Límite del plan | 8000 tokens/min | 8000 tokens/min |
+
+**Recomendación: Qwen 3.8 27B**, que queda por defecto: es el único sin tono de maid (requisito
+explícito) y suena más a Yoru. GPT OSS es algo más rápido en el primer texto; cambiarlo es una línea en
+`config.toml` (`[llm.groq].model`; sus opciones de razonamiento ya están).
+
+## Latencias comparadas
+
+**Push-to-talk, de que dejas de hablar a que suena la respuesta** (app real en el anidado, entorno
+aislado, micrófono simulado con un sumidero nulo de PipeWire y un WAV de Piper de 3,1 s de voz, modo
+IA):
+
+| Configuración | Medidas | Mediana | STT tras cortar |
+|---|---|---|---|
+| Todo local, con corriente (2026-11-19) | 3,89 s (1 medida) | — | ~2,5 s |
+| Todo local, en batería (2026-11-20) | 4,59 · 5,07 · 3,68 · 4,44 | **4,52 s** | 2,07-3,19 s |
+| Todo Groq, STT con WAV | 3,98 · 3,51 · 4,55 · 3,19 | 3,75 s | 1,66-2,91 s |
+| **Todo Groq, STT con FLAC** | 2,71 · 3,09 · 2,68 · 2,31 · 2,53 | **2,68 s** | 0,73-1,56 s |
+
+**LLM solo** (del turno a que el primer audio está listo, mismas sesiones): Groq 0,68-1,06 s; Ollama
+en caliente 0,93-1,42 s (38 tok/s en batería). **La ganancia de Groq está en el STT**, no en el LLM:
+Ollama en caliente ya era rápido. La transcripción de Groq varía mucho (0,7-3,5 s en peticiones
+sueltas: red y cola de Groq); el FLAC baja la mediana de ~2,4 a ~1,3 s.
+
+**Primer turno de respaldo en frío** (Ollama descargado, tiene que cargar modelo y prefijo): 8,5 s
+(429 simulado) y 7,9 s (caída) con corriente; **17,4 s en batería**. Los siguientes, en caliente,
+~1,3 s. Es el precio de no tener Ollama en la GPU mientras manda Groq. **Sin red al arrancar**: con la
+precarga nueva, 1,1 s el primer turno (sin ella, 12,8 s en batería).
+
+## VRAM (NVIDIA, 4096 MiB)
+
+| Modo | Usada | Libre |
+|---|---|---|
+| Groq + respaldo, Groq respondiendo | 6-120 MiB (Ollama sin cargar) | ~3980-4090 MiB |
+| Tras un turno de respaldo | 3695 MiB | ~400 MiB (vuelve a ~4000 al responder Groq: comprobado) |
+| Solo local | 3641-3695 MiB | ~400-450 MiB |
+
+## Verificación
+
+- **Turnos reales con Groq**: ventana (IA y Eco) y escritorio (IA y Eco, ventana de chat con clase
+  `rem_chat.py`, capa `rem_escritorio`, panel `rem_panel.py`).
+- **429 simulado** (un proxy local hacia Groq con `retry-after: 20`, fuera del repo): ese turno lo
+  responde Ollama; el siguiente, dentro del plazo, va directo a Ollama **sin pedirle nada a Groq**
+  (1 petición en 2 turnos); vencido el plazo vuelve a Groq y Ollama se descarga (VRAM de 3695 a
+  120 MiB).
+- **Caída de red simulada** (el proxy corta la conexión): ese turno, local; el siguiente, Groq.
+- **Sin internet de verdad** (`unshare -rn`: solo loopback, sin ruta; Ollama por un puente `socat`):
+  `hay_red()` falso al instante, el LLM y el STT van directos a lo local sin intentar Groq.
+- **Push-to-talk**: con Groq (7 medidas, tabla de arriba) y **con el respaldo local** (Groq apuntado a
+  un puerto cerrado): transcribe el local («respaldo: red: sin conexión con Groq STT») y responde
+  Ollama.
+- **Cambio de proveedor en vivo** desde las preferencias: a todo local y vuelta, sin reiniciar; el
+  `preferencias.json` real sin tocar.
+- **Panel**: la pestaña Chat, renderizada fuera de pantalla (`Gtk.OffscreenWindow`, contexto efímero de
+  WebKit) porque la pantalla real se había apagado: desplegables editables, modelos activos y último
+  turno.
+- **Tests nuevos**: `tests/test_groq_respaldo.py` (13): proveedor contra un servidor falso (SSE,
+  razonamiento oculto, `<think>` en cualquier partición, errores tipados), respaldo por turno, 429 con
+  `retry-after`, sin red, precarga según haya red, corte a mitad, cierre anticipado, fallo inesperado
+  (LLM y STT), STT con respaldo y **que la key nunca sale** (ni en errores, ni en logs, ni en `repr`,
+  ni con un servidor que devuelve la cabecera `Authorization` en el cuerpo del error). Suite completa,
+  `py_compile` y `node --check`: todo bien. La key real no aparece en ningún log, resultado ni archivo
+  del repo (búsqueda por su valor).
+- Logs de las pruebas: sin errores nuevos.
+
+## Fallos encontrados por el camino (arreglados)
+
+- Una respuesta ilegible de Groq (visto con el proxy de pruebas sirviendo gzip sin su cabecera) no era
+  un `ErrorRemoto` y **la grabación se perdía**: ahora cualquier fallo de Groq antes de responder cae
+  a lo local, en el LLM y en el STT.
+- Al cambiar de proveedor en vivo, el STT esperaba a que acabara la precarga de Ollama (~20 s en
+  batería): ahora va primero y la precarga en su propio hilo.
+- Volver a Groq en plena precarga de Ollama dejaba el modelo cargado (la segunda variante del prefijo
+  lo recargaba tras la descarga): ahora, al acabar, se comprueba y se descarga.
+
+## Decisiones
+
+- Rama `feat/groq` desde `main` ya fusionado (lo pedido).
+- `httpx` en vez del SDK de Groq.
+- Respaldo por turno también ante errores inesperados (no solo 429/red/timeout): perder un turno o una
+  grabación es peor que responder con el modelo local.
+- Un corte a mitad de respuesta no pasa a Ollama (no duplicar media respuesta).
+- `keep_alive = "5m"` para Ollama de respaldo + descarga al volver Groq (en vez de `keep_alive = 0`, que
+  en una caída larga recargaría el modelo en cada turno).
+- Presupuesto de historial de 4096 tokens (el de Ollama) aunque Groq admita mucho más.
+- Qwen 3.8 27B por defecto (ver la tabla).
+
+## Pendiente
+
+- **Límite de Groq: 8000 tokens/min** en los dos modelos. Con ~1500-2100 tokens por turno (crece con
+  el historial) salen ~4-5 turnos por minuto antes del 429: en una conversación rápida el respaldo
+  entra a menudo, y el primero en frío cuesta 8-17 s. Opciones: el plan de pago de Groq, o recortar el
+  prompt (ejemplos de tono) para Groq.
+- El primer respaldo en frío (8,5 s con corriente) es largo; si molesta, se podría precargar Ollama
+  al primer 429 en vez de esperar al siguiente fallo.
+- Qwen 3.8 inventa a veces una conversación previa en sesiones nuevas («Te lo dije antes»).
+- Las medidas de todo local de hoy son en batería; con corriente queda la única de ayer (3,89 s).
+- Whisper (local y de Groq) sigue oyendo «roguelique» y a veces «Yoro»: es el pendiente del
+  `initial_prompt` (grabar con la voz de Esteban).
+
+## Fuera del repo
+
+**Nada que cambiar.** La key ya estaba en `.env` (sigue en `.gitignore`). Ni binds, ni `windowrule`, ni
+lanzadores cambian.

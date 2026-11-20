@@ -1,9 +1,41 @@
 # Configuración no sensible de Rem (los secretos van en .env, no acá).
 
 [llm]
-# Proveedor activo. Override: variable de entorno REM_LLM_PROVIDER.
-# Valores: "ollama" (local, por defecto) | "claude" (API de Anthropic)
-provider = "ollama"
+# Proveedor activo. Se elige también desde el panel (pestaña Chat), que pisa
+# este valor. Override para pruebas: variable de entorno REM_LLM_PROVIDER.
+#   "groq_respaldo" → Groq y, si falla (429, timeout, sin red), ese turno lo
+#                     responde Ollama (ver yoru/llm/respaldo.py)  <- por defecto
+#   "groq"          → solo Groq (un fallo es un error visible)
+#   "ollama"        → solo local
+#   "claude"        → API de Anthropic (solo por config/entorno)
+provider = "groq_respaldo"
+
+
+[llm.groq]
+# API de Groq (GROQ_API_KEY en .env). Modelo elegido el 2026-11-19 con 10
+# prompts del personaje (ver NOTAS_SESION.md, "Groq").
+model = "qwen/qwen3.8-27b"
+temperature = 0.7
+max_tokens = 400
+# Presupuesto de historial al usar SOLO Groq; con respaldo manda el num_ctx de
+# Ollama (4096), para que un turno que caiga a local quepa.
+num_ctx = 8192
+# Timeouts cortos: si Groq no conecta en 1,5 s el turno va a Ollama.
+timeout_conexion_s = 1.5
+timeout_lectura_s = 10
+# Cuánto se queda Ollama en la GPU tras un turno de respaldo (una caída larga
+# no lo recarga en cada turno). Cuando Groq vuelve a responder, se descarga.
+keep_alive_respaldo = "5m"
+
+# Opciones por modelo. El razonamiento NUNCA llega al chat ni a la voz (el
+# provider solo usa delta.content), pero además se pide que no se genere o no
+# se mande.
+[llm.groq.opciones."qwen/qwen3.8-27b"]
+reasoning_effort = "none"
+
+[llm.groq.opciones."openai/gpt-oss-120b"]
+reasoning_effort = "low"
+include_reasoning = false
 
 
 [llm.ollama]
@@ -146,9 +178,12 @@ chat_alto  = 640
 
 
 [stt]
-# Voz de entrada (push-to-talk). Override: variable REM_STT_PROVIDER.
-# "local" → faster-whisper en CPU (el único implementado).
-provider = "local"
+# Voz de entrada (push-to-talk). También desde el panel (pestaña Chat).
+# Override para pruebas: variable REM_STT_PROVIDER.
+#   "groq_respaldo" → Whisper large-v3-turbo de Groq y, si falla, faster-whisper
+#                     local para esa grabación  <- por defecto
+#   "groq" | "local"
+provider = "groq_respaldo"
 # Tope de una grabación, por si se pierde el ptt_stop (tecla soltada fuera
 # de foco, proceso muerto...). Al vencer se corta y se procesa lo grabado.
 max_grabacion_s = 30
@@ -200,6 +235,14 @@ frases_inventadas = [
 # si en cierre_inactividad_s nadie habla.
 reabrir_tras_s      = 0.55
 cierre_inactividad_s = 30
+
+
+[stt.groq]
+# Whisper de Groq. Sin initial_prompt propio usa el de [stt.local] (el mismo
+# vocabulario técnico, como parámetro `prompt` de la API).
+model = "whisper-large-v3-turbo"
+timeout_conexion_s = 1.5
+timeout_lectura_s = 10
 
 
 [stt.local]

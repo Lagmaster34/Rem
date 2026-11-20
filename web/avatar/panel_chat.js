@@ -490,6 +490,20 @@ function crearPanelChat(anf = anfitrionChat()) {
       agregarSistema(`Conversación del modo anterior (${mensajes.length} mensajes)`);
       for (const m of mensajes) agregarBurbuja(m.texto, m.rol === 'user' ? 'user' : 'rem');
     },
+    // Quién respondió el turno (servidor: _avisar_llm_turno). Solo se nota si
+    // fue el modelo local de respaldo: una línea de sistema, sin interrumpir;
+    // el motivo completo, en el title.
+    onLlmTurno(d) {
+      if (!d || !d.respaldo) return;
+      const m = String(d.motivo || '');
+      const porque = m.startsWith('429') ? 'límite de uso de Groq'
+        : m === 'sin red' ? 'sin red'
+        : m.startsWith('timeout') ? 'Groq no respondió'
+        : m.startsWith('red') ? 'sin conexión con Groq' : 'Groq no disponible';
+      const div = agregarBurbuja(`↺ Respondió el modelo local (${porque})`, 'sistema');
+      div.classList.add('respaldo');
+      if (m) div.title = m;
+    },
     onModoActual(modo) {
       const cambioReal = modo !== modoActivo;
       modoActivo = modo;

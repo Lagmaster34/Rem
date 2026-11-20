@@ -85,6 +85,35 @@ class OllamaProvider(LLMProvider):
         self._timeout = timeout
         self._client: httpx.AsyncClient | None = None
         self._client_loop: asyncio.AbstractEventLoop | None = None
+        # Qué respondió el último turno (lo lee el servidor para la interfaz).
+        self.ultimo_turno: dict | None = None
+
+    @property
+    def modelo(self) -> str:
+        return self._model
+
+    def esta_cargado(self) -> bool:
+        """¿El modelo está en memoria de Ollama ahora mismo? (/api/ps)."""
+        try:
+            ps = httpx.get(f"{self._base_url}/api/ps", timeout=2.0).json().get("models", [])
+        except (httpx.HTTPError, ValueError):
+            return False
+        return any(self._model in (m.get("name"), m.get("model")) for m in ps)
+
+    def descargar(self) -> bool:
+        """Saca el modelo de la VRAM si está cargado (keep_alive 0). No lo carga
+        si no lo estaba: primero mira /api/ps. Devuelve True si lo descargó.
+        Bloqueante: desde asyncio, con asyncio.to_thread()."""
+        if not self.esta_cargado():
+            return False
+        try:
+            httpx.post(f"{self._base_url}/api/generate",
+                       json={"model": self._model, "keep_alive": 0}, timeout=15.0)
+        except httpx.HTTPError as e:
+            print(f"[Ollama] no se pudo descargar el modelo ({type(e).__name__})", flush=True)
+            return False
+        print("[Ollama] modelo descargado de la VRAM", flush=True)
+        return True
 
     @property
     def num_ctx(self) -> int | None:
@@ -185,6 +214,7 @@ class OllamaProvider(LLMProvider):
         messages: list[Message],
         tools: list[ToolSpec] | None = None,
     ) -> AsyncIterator[Chunk]:
+        self.ultimo_turno = {"proveedor": "ollama", "modelo": self._model}
         client = self._obtener_cliente()
         payload = self._payload(system, messages, tools, stream=True)
 

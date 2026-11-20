@@ -40,6 +40,8 @@ let _modelosLista = [];   // modelos_lista del servidor (models/vrm/)
         window.__remChat?.onDelta(d.texto ?? '');
       } else if (d.tipo === 'chat_done') {
         window.__remChat?.onDone();
+      } else if (d.tipo === 'llm_turno') {
+        window.__remChat?.onLlmTurno?.(d);
       } else if (d.tipo === 'modo_actual') {
         window.__remChat?.onModoActual(d.modo);
       } else if (d.tipo === 'historial') {

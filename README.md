@@ -72,14 +72,21 @@ ctranslate2. La GPU queda para Ollama.
 
 ## 🧠 Modelo de IA
 
-La capa LLM está abstraída: se elige el proveedor en `config.toml`.
+La capa LLM está abstraída: se elige el proveedor en `config.toml` o, en vivo, en el panel de control
+(pestaña Chat).
 
 ```toml
 [llm]
-provider = "ollama"   # ollama | claude
+provider = "groq_respaldo"   # groq_respaldo | groq | ollama | claude
+[stt]
+provider = "groq_respaldo"   # groq_respaldo | groq | local
 ```
 
-Override por entorno: `REM_LLM_PROVIDER=claude`.
+**Por defecto, Groq con respaldo local**: el chat lo responde Groq (`qwen/qwen3.8-27b`) y la voz la
+transcribe Whisper large-v3-turbo de Groq; si Groq falla (límite de uso, sin red, no responde), ese turno
+o esa grabación los atiende lo local (Ollama / faster-whisper) y el siguiente vuelve a probar con Groq.
+Mientras responde Groq, Ollama no ocupa la GPU. Hace falta `GROQ_API_KEY` en `.env`. Sin key ni red,
+`provider = "ollama"` / `"local"` funciona 100 % sin internet. Detalle y mediciones en `NOTAS_SESION.md`.
 
 ### Opción A — Local (por defecto, gratis, sin internet)
 

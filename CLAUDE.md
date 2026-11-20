@@ -13,6 +13,27 @@ de los dos `stop` del PTT arreglada; visemas por nombre real del morph; las pág
 a `web/`, las herramientas a `herramientas/`. **Después (rama `refactor/paquete`) el código pasó al
 paquete `yoru/`**: ver "Paquete yoru/ y lanzadores de la raíz" justo debajo.
 
+## Groq como LLM y STT principal, con respaldo local (2026-11-20, rama `feat/groq`)
+Detalle, mediciones y decisiones en `NOTAS_SESION.md` ("Groq como LLM y STT principal").
+- **Por defecto `groq_respaldo`** en `[llm].provider` y `[stt].provider`: Groq (LLM `qwen/qwen3.8-27b`,
+  STT `whisper-large-v3-turbo`) y, si falla, lo local **para ese turno o esa grabación**
+  (`yoru/llm/respaldo.py`, `yoru/stt/respaldo.py`). Falla = 429, timeout, red, HTTP o cualquier
+  excepción ANTES de mandar texto; el siguiente vuelve a Groq. Un 429 con `retry-after` bloquea Groq
+  hasta que vence. Sin red (sin ruta por defecto, `yoru/remoto.hay_red()`, instantáneo) ni se intenta.
+  Un corte a MITAD de respuesta no cambia de modelo (duplicaría texto): error visible.
+- **VRAM**: con Groq, Ollama no está en la GPU. Un turno de respaldo lo carga (`keep_alive_respaldo`,
+  5 min) y se descarga en cuanto Groq vuelve a responder. Primer respaldo en frío: ~8 s con corriente,
+  ~17 s en batería. Si al arrancar no hay red, se precarga.
+- **Razonamiento**: nunca llega al chat ni a la voz (solo `delta.content`; opciones por modelo en
+  `[llm.groq.opciones."<id>"]`; un `<think>` inicial se descarta).
+- **La API key** (`GROQ_API_KEY` en `.env`) nunca sale en logs ni errores: `yoru/remoto.ocultar_secretos`;
+  lo comprueba `tests/test_groq_respaldo.py`.
+- **Panel → Chat**: proveedor de LLM y de STT editables, en vivo (preferencia `proveedores`), y quién
+  respondió el último turno. En el chat, una línea discreta cuando responde el local (`llm_turno`).
+- **Límite del plan de Groq: 8000 tokens/min** (~4-5 turnos por minuto): en ráfagas entra el respaldo.
+- Pruebas: `REM_GROQ_URL` apunta Groq a otro sitio (un proxy que da 429, un puerto cerrado) y
+  `REM_SIN_RED=1` simula sin red. Banco de modelos: `bancos/groq_modelos.py`.
+
 ## Paquete `yoru/` y lanzadores de la raíz (2026-11-19)
 Todo el código de Python vive en `yoru/`, por función; los archivos conservan su nombre:
 
@@ -78,9 +99,9 @@ no basta con copiar la carpeta.
 ## Stack técnico
 | Capa | Tecnología |
 |------|-----------|
-| LLM | Ollama local (Qwen3.5-4B) por defecto; Claude (`claude-sonnet-5`, API de Anthropic) como alternativa |
+| LLM | Groq (`qwen/qwen3.8-27b`) con respaldo por turno a Ollama local (Qwen3.5-4B); también solo local, solo Groq o Claude. Ver "Groq como LLM y STT principal" |
 | TTS | Piper (`piper-tts` 1.8, CPU) con la voz de Yoru (`[tts].modelo`, por defecto `models/piper/`). Ver "Voz de Yoru (Piper)" |
-| STT | `faster-whisper` local (`yoru/stt/`), push-to-talk |
+| STT | Whisper large-v3-turbo de Groq con respaldo a `faster-whisper` local (`yoru/stt/`), push-to-talk |
 | GUI | GTK3 + WebKit2 (`rem_chat.py`) — la ventana del avatar con panel de chat, u overlay |
 | Avatar 3D | Three.js + `@pixiv/three-vrm` + `@pixiv/three-vrm-animation` en WebGL, vendorizados en `vendor/esm/` |
 | Ventana | GTK3 + WebKit2, `venv/bin/python` (PyGObject/pycairo instalados ahí, ver "El venv sí puede tener GTK" más abajo) |
@@ -119,10 +140,12 @@ no basta con copiar la carpeta.
 | `vendor/` | three.js / three-vrm servidos en local (espejo de esm.sh) para que el avatar cargue sin internet. Ver `vendor/README.md` |
 
 ## Capa de abstracción de LLM (`yoru/llm/`)
-Contrato común para poder cambiar de backend (Ollama local, Claude) sin tocar a los
-consumidores (`chat_sesion.procesar_turno()`). Proveedor por defecto: **Ollama** (`yoru/llm/local.py`);
-**Claude** (`yoru/llm/claude.py`) como alternativa — ver `get_provider()` más abajo. (Groq existió como
-fallback; se eliminó el 2026-11-04; el último commit que lo tiene es «Saca del repo modelos de terceros (RVC y rem.vrm) e ignóralos».)
+Contrato común para poder cambiar de backend (Groq, Ollama local, Claude) sin tocar a los
+consumidores (`chat_sesion.procesar_turno()`). **Desde 2026-11-20 el proveedor por defecto es
+`groq_respaldo`** (`yoru/llm/groq.py` + `yoru/llm/respaldo.py`, ver "Groq como LLM y STT principal"
+arriba); **Ollama** (`yoru/llm/local.py`) es el respaldo y la opción "solo local"; **Claude**
+(`yoru/llm/claude.py`) sigue como alternativa por config — ver `get_provider()` más abajo. (Groq se había
+quitado el 2026-11-04, commit `f3c53b2`, y volvió rehecho sobre httpx.)
 
 - `yoru/llm/base.py`: tipos normalizados (`Message`, `ToolSpec`, `ToolCall`, `Chunk` = `TextDelta` |
   `ToolCallChunk` | `Done`) y el ABC `LLMProvider` con `stream_chat(system, messages, tools=None)
@@ -286,11 +309,13 @@ Si se agrega o quita una tool, actualizar la regla "HERRAMIENTAS" del prompt.
 
 ## Configuración (.env en la raíz del proyecto)
 ```
+GROQ_API_KEY=tu_api_key_de_groq
 ANTHROPIC_API_KEY=tu_api_key_de_anthropic
 NOMBRE_USUARIO=Esteban
 ```
-`ANTHROPIC_API_KEY` solo hace falta si `[llm].provider`/`REM_LLM_PROVIDER` es `"claude"`; con
-`"ollama"` (el default) no hace falta ninguna key. `get_provider()` falla al arrancar con un mensaje
+`GROQ_API_KEY` hace falta con `groq`/`groq_respaldo` (el default desde 2026-11-20; nunca se imprime,
+ver "Groq como LLM y STT principal"). `ANTHROPIC_API_KEY` solo si `[llm].provider`/`REM_LLM_PROVIDER`
+es `"claude"`; con `"ollama"` + STT `"local"` no hace falta ninguna key. `get_provider()` falla al arrancar con un mensaje
 explícito si falta la key del provider elegido — ver "Capa de abstracción de LLM" más arriba.
 La voz de salida no va en `.env`: es el modelo Piper de `config.toml` → `[tts]`.
 Todas las variables tienen valores por defecto en el código; ninguna es obligatoria con Ollama.

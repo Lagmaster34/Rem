@@ -283,8 +283,8 @@ const PESTANAS = [
     desc: 'Voz de Yoru (Piper, local). La síntesis usa los parámetros del modelo tal cual; aquí, si habla y a qué volumen.' },
   { id: 'microfono', titulo: 'Micrófono', secciones: ['microfono'], pintar: pintarMicrofono,
     desc: 'Voz de entrada: el botón 🎙 del chat y la tecla de push-to-talk. Lo que dices se transcribe en local (Whisper).' },
-  { id: 'chat', titulo: 'Chat', secciones: [], pintar: pintarChat,
-    desc: 'La conversación: modo IA o Eco y borrar el historial. El proveedor del LLM se elige en config.toml.' },
+  { id: 'chat', titulo: 'Chat', secciones: ['proveedores'], pintar: pintarChat,
+    desc: 'La conversación: modo IA o Eco, borrar el historial y quién responde y transcribe (Groq, local o los dos).' },
   { id: 'personalidad', titulo: 'Personalidad', secciones: [],
     desc: 'Cómo habla Yoru (Kuroki Yoru): otaku hikikomori fría y superior que te llama «go-shujin-sama» con sarcasmo, nunca con sumisión. El personaje vive en personalidad.py y ejemplos_tono.py; desde aquí todavía no se edita.' },
 ];
@@ -298,7 +298,7 @@ const estado = {
   mensajes: {},    // `${seccion}.${clave}` -> {texto, tipo}
   modo: null,      // 'ventana' | 'escritorio' (de prefs_estado)
   catalogo: null,  // Animaciones/catalogo.json, o {error} si no se pudo leer
-  llm: null,       // {provider, modelo} (de prefs_estado)
+  llm: null,       // {provider, modelo, stt, ultimo} (prefs_estado / llm_info / llm_turno)
   modoChat: null,  // 'ia' | 'eco' (modo_actual)
   modelos: [],     // modelos_lista
   baile: null,     // modo baile del avatar (info_avatar), null = desconocido
@@ -482,6 +482,12 @@ function recibir(d) {
   } else if (d.tipo === 'prefs_error') {
     const p = pendientes.get(d.id);
     if (p) { clearTimeout(p.timer); pendientes.delete(d.id); p.reject(new Error(d.mensaje)); }
+  } else if (d.tipo === 'llm_info') {
+    estado.llm = { ...d };
+    repintarSi('chat');
+  } else if (d.tipo === 'llm_turno') {
+    estado.llm = { ...(estado.llm || {}), ultimo: d };
+    repintarSi('chat');
   } else if (d.tipo === 'modo_actual') {
     estado.modoChat = d.modo; repintarSi('chat');
   } else if (d.tipo === 'voz_actual') {
@@ -1026,11 +1032,46 @@ function pintarChat(cuerpo) {
     ponerMensaje('chat', 'reset', 'Historial borrado', 'ok');
   });
   t.appendChild(fila('chat', 'reset', 'Historial', 'Lo que Yoru recuerda de esta conversación (no la memoria larga).', borrar));
-  const info = tarjeta(cuerpo, 'Modelo de lenguaje', 'Solo lectura: se cambia en config.toml [llm].');
+  const prov = tarjeta(cuerpo, 'Quién responde',
+    'Se aplica al momento, sin reiniciar. Con respaldo, si Groq falla (límite de uso, sin red, no responde) ese turno o esa grabación los atiende lo local, y el siguiente vuelve a probar con Groq.');
+  prov.appendChild(fila('proveedores', 'llm', 'Modelo del chat', textoModelos(),
+    ctlSelect('proveedores', 'llm', [['groq_respaldo', 'Groq + respaldo local'], ['ollama', 'Solo local'], ['groq', 'Solo Groq']])));
+  prov.appendChild(fila('proveedores', 'stt', 'Transcripción (voz)',
+    'Groq: Whisper large-v3-turbo. Local: faster-whisper en la CPU.',
+    ctlSelect('proveedores', 'stt', [['groq_respaldo', 'Groq + respaldo local'], ['local', 'Solo local'], ['groq', 'Solo Groq']])));
   const l = estado.llm;
-  // El nombre del modelo puede ser muy largo (hf.co/...): va en la línea de
-  // ayuda, que parte, no en la columna del control.
-  info.appendChild(fila(null, 'llm', l ? l.provider : '—', l?.modelo || null, el('span')));
+  if (l && l.provider && !['groq_respaldo', 'ollama', 'groq'].includes(l.provider)) {
+    prov.appendChild(el('p', 'ayuda', `Ahora manda «${l.provider}» (config.toml o la variable REM_LLM_PROVIDER), no la opción de arriba.`));
+  }
+  prov.appendChild(fila(null, 'ultimo', 'Último turno', textoUltimo(l?.ultimo), el('span')));
+}
+
+function textoModelos() {
+  const m = estado.llm?.modelo;
+  return m ? `Ahora: ${m}` : null;
+}
+
+function textoUltimo(u) {
+  if (!u) return 'Todavía no hubo ningún turno.';
+  if (u.proveedor === 'eco') return 'Eco (sin modelo)';
+  const quien = u.proveedor === 'groq' ? 'Groq' : u.proveedor === 'ollama' ? 'local (Ollama)' : u.proveedor;
+  return `${u.modelo || '?'} — ${quien}` + (u.respaldo ? ` · respaldo: ${u.motivo || 'Groq no disponible'}` : '');
+}
+
+// Desplegable de una preferencia con opciones fijas: guarda al elegir.
+function ctlSelect(seccion, clave, opciones) {
+  const sel = el('select', 'entrada');
+  sel.dataset.foco = `${seccion}.${clave}`;
+  sel.disabled = !estado.conectado;
+  const actual = estado.prefs[seccion]?.[clave];
+  for (const [valor, texto] of opciones) {
+    const o = el('option', null, texto);
+    o.value = valor;
+    o.selected = valor === actual;
+    sel.appendChild(o);
+  }
+  sel.addEventListener('change', () => aplicarCambio(seccion, { [clave]: sel.value }, clave).catch(() => {}));
+  return sel;
 }
 
 const _url = new URLSearchParams(location.search).get('pestana');
