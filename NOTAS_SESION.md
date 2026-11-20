@@ -58,7 +58,7 @@ Resultados completos en `bancos/resultados/` (`*_linea_base`, `*_ngpu{24,28,32,9
 | 4 | `e96877a` | Una sola three (0.169.0) para la página y three-vrm |
 | 6 | `c9b6f33` | Visemas por el nombre real del morph, índice como respaldo |
 | 7 | `1c2248b` | `web/`, `herramientas/`, `bancos/banco_wer.py` |
-| 8 | el último de la rama | Tests nuevos, bancos finales, estas notas |
+| 8 | `d2cf453` | Tests nuevos, bancos finales, estas notas (más este ajuste de la tabla) |
 
 (La fase 5 se commiteó antes que la 4 y la 6 porque la batería bajó al 17 % y se priorizó dejar
 commiteado lo terminado.)
