@@ -317,6 +317,39 @@ const CONFIG = {
         'vrc.v_ou': -0.55, 'vrc.v_oh': -0.35,
       },
     },
+    // Emociones (las del chat, [FELIZ]... -> happy|sad|angry|surprised, y las caras
+    // breves del escritorio). Cada una es, por orden: lo que diga la ficha (yoru.json
+    // → "emociones": {"happy": "NombreExpresion" | ["a", "b"] | "parametros" | null}),
+    // una expresión del modelo cuyo nombre la delate (nombres), o la cara por
+    // parámetros (caras), que vale para cualquier modelo con los parámetros estándar.
+    // Duran como en el 3D: hasta trasHablarS después de que calle; surprised, breveS.
+    emociones: {
+      breveS: 5, trasHablarS: 4,
+      fundidoS: 0.4,   // la cara por parámetros entra y sale en este tiempo
+      nombres: {
+        happy: ['happy', 'joy', 'smile', 'fun', '开心', '笑', '喜'],
+        sad: ['sad', 'sorrow', 'cry', '悲', '哭', '伤心'],
+        angry: ['angry', 'anger', 'mad', '怒', '生气'],
+        surprised: ['surprised', 'surprise', 'shock', '惊'],
+      },
+      // Cara por parámetros: cuánto se SUMA a lo que pone el modelo (ojoAbre multiplica).
+      caras: {
+        happy:     { ojoSonrisa: 0.75, bocaForma: 0.8, cejaY: 0.35, rubor: 0.5 },
+        sad:       { bocaForma: -0.8, cejaY: -0.6, cejaAngulo: -0.6, ojoAbre: 0.85 },
+        angry:     { bocaForma: -0.5, cejaY: -0.7, cejaAngulo: 0.8, ojoAbre: 0.8 },
+        surprised: { bocaForma: -0.2, cejaY: 0.9, ojoAbre: 1.2, bocaAbre: 0.35 },
+      },
+      // Ids de cada pieza (Cubism 3+ y Cubism 2), las dos mitades de la cara.
+      ids: {
+        ojoSonrisa: ['ParamEyeLSmile', 'ParamEyeRSmile', 'PARAM_EYE_L_SMILE', 'PARAM_EYE_R_SMILE'],
+        bocaForma: ['ParamMouthForm', 'PARAM_MOUTH_FORM'],
+        bocaAbre: ['ParamMouthOpenY', 'PARAM_MOUTH_OPEN_Y'],
+        cejaY: ['ParamBrowLY', 'ParamBrowRY', 'PARAM_BROW_L_Y', 'PARAM_BROW_R_Y'],
+        cejaAngulo: ['ParamBrowLAngle', 'ParamBrowRAngle', 'PARAM_BROW_L_ANGLE', 'PARAM_BROW_R_ANGLE'],
+        rubor: ['ParamCheek', 'PARAM_TERE', 'PARAM_CHEEK'],
+        ojoAbre: ['ParamEyeLOpen', 'ParamEyeROpen', 'PARAM_EYE_L_OPEN', 'PARAM_EYE_R_OPEN'],
+      },
+    },
   },
 
   fijo: {

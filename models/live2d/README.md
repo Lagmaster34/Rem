@@ -29,6 +29,22 @@ motor mide solo la figura y la cara, así que normalmente basta con el título:
 figura); `ventana.escala`: tamaño en el cuarto; `figura`/`cara`: en px del lienzo
 original del modelo, pisan lo medido (ver el log `[Live2D] OK`).
 
+**Emociones** (`"emociones"`, idea del `emotionMap` de Open-LLM-VTuber): qué expresión
+del modelo pone cada emoción del chat (`happy`, `sad`, `angry`, `surprised`). Un nombre,
+una lista (se elige una al azar cada vez), `"parametros"` (la cara genérica: cejas, ojos,
+boca y rubor), `{"expresion": "x", "parametros": true}` (las dos) o `null` (nada):
+
+```json
+{ "titulo": "Mao",
+  "emociones": { "happy": ["exp_02", "exp_04"], "sad": "exp_05", "angry": "exp_08", "surprised": "exp_07" } }
+```
+
+Sin ficha, se busca una expresión cuyo nombre la delate ("Happy", "Sad", "开心眼"…) y,
+si no hay, la cara genérica. Lo elegido sale en el log `[Live2D] OK | … | emociones …`.
+Para ver qué es cada expresión de un modelo con nombres genéricos (`exp_01`…), con Yoru
+abierta en Live2D: `bench_chat.py` → `clip exp:exp_01` la pone tal cual (`clip exp:`
+la quita), y `clip param:ParamBrowLY=1` fija un parámetro (`clip param:` los suelta).
+
 **Mayúsculas en las rutas.** Linux distingue mayúsculas: el `model3.json` de
 mao_pro pide `expressions/…`, y la copia descargada traía la carpeta como
 `Expressions/`; las expresiones no cargaban (404) hasta renombrarla. Si un modelo

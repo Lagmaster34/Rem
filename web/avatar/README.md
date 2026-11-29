@@ -92,7 +92,7 @@ comprueba la regla de arriba y que los dos motores publiquen las mismas claves.
 | `l2d_previo.js` | `process.env` falso que pixi-live2d-display necesita antes de cargar |
 | `l2d_parches.js` | Arreglos de pixi-live2d-display 0.5.0-beta: modelos sin máscaras (shizuku) y nombres de archivo con `#`/`?` (cyrene) |
 | `l2d_escena.js` | Solo ventana: el cuarto pintado detrás (dos `<div>` con los fondos, cover, noche/atardecer, fundido, parallax); `aPantalla(u, v)` para colocar la figura |
-| `motor_live2d.js` | `window.motor` del Live2D: carga con reintentos y ficha (`models/live2d/<carpeta>/yoru.json`), figura y cara MEDIDAS al cargar (la cara: vértices que se mueven al cerrar los ojos), encuadre (ventana pisando el cuarto, escritorio entero, fijado a medio cuerpo), parpadeo propio si el modelo no tiene grupo EyeBlink, mirada al cursor, inclinación al arrastrar y región de clic por los píxeles que se ven |
+| `motor_live2d.js` | `window.motor` del Live2D: carga con reintentos y ficha (`models/live2d/<carpeta>/yoru.json`), figura y cara MEDIDAS al cargar (la cara: vértices que se mueven al cerrar los ojos), encuadre (ventana pisando el cuarto, escritorio entero, fijado a medio cuerpo), parpadeo propio si el modelo no tiene grupo EyeBlink, mirada al cursor, inclinación al arrastrar, región de clic por los píxeles que se ven, boca con el timeline de visemas (vocales o abrir + forma) y emociones por la ficha (expresión del modelo o cara por parámetros) |
 
 El modo escritorio (`?modo=escritorio`, `&fijo=1` fijado en la esquina; `?modo=overlay` es un
 alias de fijado) usa esta misma página con `escritorio_ui.js` en vez del panel; ver "Modo

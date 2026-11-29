@@ -9,14 +9,17 @@
 //     "figura": {"x":..,"y":..,"w":..,"h":..}, "cara": {"x":..,"y":..,"r":..},
 //     "corte": 0.5, "ventana": {"escala": 1},
 //     "boca": {"abre": 1, "forma": 1, "vocal": 1, "abrir": "ParamMouthOpenY",
-//              "formaId": "ParamMouthForm", "vocales": {"aa": "ParamA", ...}} }
+//              "formaId": "ParamMouthForm", "vocales": {"aa": "ParamA", ...}},
+//     "emociones": {"happy": "exp_02", "sad": ["a", "b"], "angry": "parametros",
+//                   "surprised": {"expresion": "x", "parametros": true}} }
 // Todo es opcional: la figura (lo que se dibuja en reposo) y la cara (los vértices
 // que se mueven al cerrar los ojos) se MIDEN al cargar; figura/cara de la ficha, en
 // px del lienzo original del modelo, pisan lo medido; corte = dónde corta el medio
 // cuerpo del escritorio fijado (fracción del alto de la figura, desde arriba).
 //
 // La boca sale del timeline de visemas de Piper, como en el 3D (F3, ver "BOCA").
-// Fases que faltan (ver CLAUDE.md, "Live2D"): F4 emociones y estados, F5 toques y gestos.
+// Las emociones van con una ficha por modelo (F4, ver "EMOCIONES").
+// Fase que falta (ver CLAUDE.md, "Live2D"): F5 toques y gestos.
 "use strict";
 
 const _l2d = {
@@ -30,7 +33,11 @@ const _l2d = {
   parpadeoPropio: false,
   parp: { t: 3, fase: 'espera', v: 1, doble: false },
   pivote: null,          // {x, y} px de pantalla del punto agarrado
-  emocion: null,         // {nombre, hasta} (la cara llega en la F4)
+  emocion: null,         // {nombre, hasta}: la emoción viva (hasta null = mientras hable)
+  // Emociones: qué hace cada una ({expr: [nombres] | null, param: bool}), la que está
+  // puesta, y el peso de la cara por parámetros de cada una (0..1, con fundido).
+  emo: { como: {}, puesta: null, expr: null, peso: {}, ids: {} },
+  dbgParams: {},         // depuración (clipDebug "param:"): {id: valor} fijados
   pausado: false,
   ratonVentana: null, ratonT: -1e9,   // para la mirada en la ventana
   mira: { x: 0, y: 0 },
@@ -120,6 +127,7 @@ function _l2dPreparar(m, ms) {
 
   _l2dMedir();
   const boca = _l2dPrepararBoca(json);
+  const emociones = _l2dPrepararEmociones();
   im.on('beforeModelUpdate', _l2dAntesDeActualizar);
   _l2d.listo = true;
   _l2dEncuadrar();
@@ -129,7 +137,7 @@ function _l2dPreparar(m, ms) {
   console.log(`[Live2D] OK | ${_l2d.carpeta} en ${ms} ms | figura ${f.w.toFixed(0)}x${f.h.toFixed(0)} px `
     + `| cara (${c.x.toFixed(0)}, ${c.y.toFixed(0)}) r=${c.r.toFixed(0)} ${_l2d.carasMedida ? 'medida por los ojos' : 'estimada'} `
     + `| parpadeo ${_l2d.parpadeoPropio ? 'propio' : im.eyeBlink ? 'del modelo' : 'ninguno'} `
-    + `| boca ${boca} | reposo ${reposo ?? '—'} | ${expr} expresiones | grupos: ${grupos.join(', ') || '—'}`);
+    + `| boca ${boca} | emociones ${emociones} | reposo ${reposo ?? '—'} | ${expr} expresiones | grupos: ${grupos.join(', ') || '—'}`);
   // Para que el panel y el chat sepan qué hay (mismo aviso que modelo_cargado del 3D).
   window.__remChat?.onModeloCargado?.(MODELO_ACTIVO, _l2d.ficha.titulo ?? _l2d.carpeta, '');
 }
@@ -284,6 +292,112 @@ function _l2dEscribirBoca(core) {
   if (b.abrir) mezclar(b.abrir, b.v.abre);
   for (const k in b.vocales) mezclar(b.vocales[k], b.voc[k]);
   if (b.forma) core.setParameterValueById(b.forma, clamp(core.getParameterValueById(b.forma) + b.v.forma * w, -1, 1));
+}
+
+// ═══════════════════════════════════════════════════
+// EMOCIONES: una ficha por modelo (F4)
+// ═══════════════════════════════════════════════════
+// Idea de Open-LLM-VTuber (su emotionMap: emoción -> expresión del modelo), escrita
+// aquí desde cero. Cada modelo trae sus expresiones con nombres propios (exp_01,
+// "Happy", "开心眼"...), así que la ficha dice cuál es cada emoción; sin ficha, se
+// busca por el nombre (CONFIG.live2d.emociones.nombres) y, si no hay ninguna, la cara
+// por parámetros (cejas, ojos, boca, rubor) que sirve para cualquier modelo.
+const _L2D_EMOCIONES = ['happy', 'sad', 'angry', 'surprised'];
+
+function _l2dPrepararEmociones() {
+  const E = CONFIG.live2d.emociones, e = _l2d.emo, F = _l2d.ficha.emociones ?? {};
+  const em = _l2d.modelo.internalModel.motionManager.expressionManager;
+  const defs = (em?.definitions ?? []).map(d => d.Name ?? d.name).filter(Boolean);
+  const existe = n => defs.includes(n);
+  const norm = n => n.toLowerCase().replace(/[\s_\-.]/g, '');
+  for (const [pieza, ids] of Object.entries(E.ids)) e.ids[pieza] = ids.filter(_l2dTieneParam);
+  const hayCaraParam = ['ojoSonrisa', 'bocaForma', 'cejaY'].some(k => e.ids[k].length);
+  const partes = [];
+  for (const nombre of _L2D_EMOCIONES) {
+    let v = F[nombre], de = 'ficha';
+    let como = null;
+    if (v === null) como = { expr: null, param: false };
+    else if (v === 'parametros') como = { expr: null, param: true };
+    else if (typeof v === 'string' || Array.isArray(v)) como = { expr: [].concat(v), param: false };
+    else if (v && typeof v === 'object') como = { expr: v.expresion ? [].concat(v.expresion) : null, param: !!v.parametros };
+    if (como?.expr) {
+      const faltan = como.expr.filter(n => !existe(n));
+      if (faltan.length) console.warn(`[Live2D] ficha: la expresión ${faltan.join(', ')} (${nombre}) no existe en el modelo`);
+      como.expr = como.expr.filter(existe);
+      if (!como.expr.length) como.expr = null;
+    }
+    if (!como) {
+      // Por el nombre: de las que contienen una palabra clave, la de nombre más corto
+      // ("Happy" antes que "HappyBlush").
+      const claves = E.nombres[nombre].map(norm);
+      const cand = defs.filter(d => claves.some(c => norm(d).includes(c))).sort((a, b) => a.length - b.length);
+      de = cand.length ? 'nombre' : 'parámetros';
+      como = cand.length ? { expr: [cand[0]], param: false } : { expr: null, param: true };
+    }
+    if (como.param && !hayCaraParam) como.param = false;
+    e.como[nombre] = como;
+    e.peso[nombre] = 0;
+    const que = [como.expr?.join('|'), como.param && 'parámetros'].filter(Boolean).join(' + ') || 'nada';
+    partes.push(`${nombre}=${que}${v !== undefined ? ' (ficha)' : de === 'nombre' ? ' (por nombre)' : ''}`);
+  }
+  return partes.join(' ');
+}
+
+// La expresión del modelo: ponerla, o volver a la neutra. Al volver, la librería no
+// olvida cuál era (currentExpression) y pedir esa misma otra vez no haría nada.
+function _l2dExpresion(nombre) {
+  const em = _l2d.modelo.internalModel.motionManager.expressionManager;
+  if (!em || _l2d.emo.expr === nombre) return;
+  _l2d.emo.expr = nombre;
+  if (nombre) {
+    em.setExpression(nombre).then(ok => { if (!ok && _l2d.emo.expr === nombre) console.warn(`[Live2D] la expresión ${nombre} no se pudo poner`); });
+  } else {
+    em.reserveExpressionIndex = -1;
+    em.resetExpression();
+    em.currentExpression = em.defaultExpression;
+  }
+}
+
+// Cada frame: cuándo se acaba la emoción viva y qué cara toca.
+function _l2dEmociones(dt) {
+  const E = CONFIG.live2d.emociones, e = _l2d.emo, ahora = performance.now();
+  const emo = _l2d.emocion;
+  if (emo) {
+    if (emo.hasta == null) {
+      if (!hayVozSonando() && estado !== 'thinking') emo.hasta = ahora + E.trasHablarS * 1000;
+    } else if (ahora > emo.hasta) {
+      console.log(`[Live2D] emoción ${emo.nombre} terminó`);
+      _l2d.emocion = null;
+    }
+  }
+  const nombre = _l2d.emocion?.nombre ?? null;
+  const como = nombre ? e.como[nombre] : null;
+  if (nombre !== e.puesta) {
+    e.puesta = nombre;
+    const lista = como?.expr;
+    _l2dExpresion(lista ? lista[Math.floor(Math.random() * lista.length)] : null);
+  }
+  const paso = dt / E.fundidoS;
+  for (const n of _L2D_EMOCIONES) {
+    const objetivo = n === nombre && como?.param ? 1 : 0;
+    e.peso[n] = objetivo > e.peso[n] ? Math.min(1, e.peso[n] + paso) : Math.max(0, e.peso[n] - paso);
+  }
+}
+
+// Dentro de beforeModelUpdate, antes que la boca: la cara por parámetros, sumada a lo
+// que puso el modelo (ojoAbre multiplica, para que el parpadeo siga cerrando del todo).
+function _l2dEscribirCara(core) {
+  const E = CONFIG.live2d.emociones, e = _l2d.emo;
+  for (const n of _L2D_EMOCIONES) {
+    const w = e.peso[n];
+    if (w <= 0) continue;
+    for (const [pieza, v] of Object.entries(E.caras[n])) {
+      for (const id of e.ids[pieza] ?? []) {
+        if (pieza === 'ojoAbre') core.setParameterValueById(id, core.getParameterValueById(id) * (1 + (v - 1) * w));
+        else core.addParameterValueById(id, v * w);
+      }
+    }
+  }
 }
 
 // ═══════════════════════════════════════════════════
@@ -491,7 +605,9 @@ function _l2dAplicarInclinacion() {
 // mirada, respiración y física): parpadeo propio, boca y ladeo del cuerpo al arrastrar.
 function _l2dAntesDeActualizar() {
   const core = _l2d.modelo.internalModel.coreModel;
+  _l2dEscribirCara(core);
   _l2dEscribirBoca(core);
+  for (const [id, v] of Object.entries(_l2d.dbgParams)) if (_l2dTieneParam(id)) core.setParameterValueById(id, v);
   if (_l2d.parpadeoPropio) {
     for (const id of [_l2d.param.ojoI, _l2d.param.ojoD]) {
       if (id) core.setParameterValueById(id, core.getParameterValueById(id) * _l2d.parp.v);
@@ -507,6 +623,7 @@ function _l2dFrame() {
   const dt = Math.min(_l2d.app.ticker.deltaMS / 1000, 0.05);
   if (_l2d.parpadeoPropio) _l2dParpadeo(dt);
   _l2dMirada(dt);
+  _l2dEmociones(dt);
   _l2dBoca(dt);
   if (ES_ESCRITORIO) {
     actualizarEscritorioFisica(dt);    // la inclinación, en números (escritorio_ui.js, común)
@@ -545,8 +662,13 @@ window.motor = {
   dibujoPausado: () => _l2d.pausado,
   diagnostico: () => `live2d ${_l2d.carpeta}${_l2d.listo ? '' : ' (cargando)'}`,
   alCambiarFijado: () => _l2dEncuadrar(),
-  // F4: las emociones y la cara.
-  emocion(nombre) { console.log(`[Live2D] emoción ${nombre} (sin cara todavía: fase F4)`); },
+  // Como en el 3D: la del chat dura mientras hable (y trasHablarS); surprised, breveS.
+  emocion(nombre) {
+    if (!_L2D_EMOCIONES.includes(nombre)) return;
+    const breve = nombre === 'surprised';
+    _l2d.emocion = { nombre, hasta: breve ? performance.now() + CONFIG.live2d.emociones.breveS * 1000 : null };
+    console.log(`[Live2D] emoción ${nombre}${breve ? ' (breve)' : ''}`);
+  },
   cara(nombre, hasta) { _l2d.emocion = { nombre, hasta }; },
   caraActual: () => _l2d.emocion,
   // F5: baile, gestos y animaciones.
@@ -559,7 +681,22 @@ window.motor = {
   resolverClip: () => null,
   etiquetaClip: id => id,
   dispararClip: (_id, avisar) => avisar(_l2dSinAnimaciones),
-  clipDebug: nombre => console.log(`[Live2D] debug_clip ${nombre}: sin clips VRMA en Live2D`),
+  // Depuración, para escribir la ficha de un modelo: "exp:<nombre>" pone esa expresión
+  // tal cual ("exp:" la quita); "param:<id>=<valor>" fija un parámetro ("param:" los
+  // suelta). Los clips VRMA no existen aquí.
+  clipDebug(nombre) {
+    const p = /^param:(?:([^=]+)=(-?[\d.]+))?$/.exec(nombre);
+    if (p) {
+      if (p[1]) _l2d.dbgParams[p[1]] = parseFloat(p[2]); else _l2d.dbgParams = {};
+      console.log(`[Live2D] parámetros de depuración: ${JSON.stringify(_l2d.dbgParams)}`);
+      return;
+    }
+    const m = /^exp:(.*)$/.exec(nombre);
+    if (!m) { console.log(`[Live2D] debug_clip ${nombre}: sin clips VRMA en Live2D`); return; }
+    _l2d.emocion = null; _l2d.emo.puesta = null;
+    _l2dExpresion(m[1] || null);
+    console.log(`[Live2D] expresión de depuración: ${m[1] || '(neutra)'}`);
+  },
   prefsAnim() {},
   prefsModelo(p) {
     if (p?.live2d && p.live2d !== MODELO_ACTIVO) {

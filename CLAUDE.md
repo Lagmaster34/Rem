@@ -13,7 +13,7 @@ de los dos `stop` del PTT arreglada; visemas por nombre real del morph; las pág
 a `web/`, las herramientas a `herramientas/`. **Después (rama `refactor/paquete`) el código pasó al
 paquete `yoru/`**: ver "Paquete yoru/ y lanzadores de la raíz" justo debajo.
 
-## Live2D: segundo motor del avatar (rama `feat/live2d`, en curso desde 2026-11-28; F0-F3 hechas, sigue F4)
+## Live2D: segundo motor del avatar (rama `feat/live2d`, en curso desde 2026-11-28; F0-F4 hechas, sigue F5)
 Plan acordado con Esteban, por fases (cada una se commitea al cerrarla):
 F0 librerías y probador · F1 separar la página en común + motor · F2 motor Live2D (carga,
 encuadre, escritorio) · F3 boca con los fonemas de Piper · F4 emociones por frase con una
@@ -41,7 +41,7 @@ ventana y en escritorio.
   zonas transparentes y daba cajas macizas). Verificado con cuatro modelos (mao, cyrene, shizuku
   y uno privado) en ventana y escritorio (voz, nubes, arrastre 21,8°, clic, menú, fijar/soltar; 0 errores, 60 fps),
   el 3D igual que su referencia y el cambio de motor 3D → Live2D → 3D. Lo que el Live2D aún no
-  hace (emociones, gestos) es F4-F5; el menú del modelo sigue listando solo VRM (F6).
+  hace (gestos) es F5; el menú del modelo sigue listando solo VRM (F6).
 - **F3 hecha** (2026-11-29): la boca del Live2D sale del MISMO timeline de visemas que el 3D
   (`_calcularEstadoViseme()` de `voz.js`), sin tocar Python. `_l2dPrepararBoca` elige al cargar:
   modelos con vocales (≥3 de `ParamA/I/U/E/O`, p. ej. mao) → cada vocal con `viseme_vrm`/`peso_vrm`;
@@ -56,6 +56,25 @@ ventana y en escritorio.
   Verificado (anidado + headless, entorno aislado, audio a un sumidero nulo, Eco): los cuatro modelos
   resuelven su boca, capturas con a/i/cerrada en mao y shizuku, 0 errores. Shizuku abre la boca en
   su reposo (bostezo del propio movimiento): no es la voz.
+- **F4 hecha** (2026-11-29): emociones del Live2D con **ficha por modelo** (`yoru.json` →
+  `emociones`; idea del `emotionMap` de Open-LLM-VTuber, código propio). Allí la tabla es a mano
+  y por ÍNDICE de la lista de expresiones (su Mao: triste = exp_02, que es la sonrisa ^^): aquí
+  va por NOMBRE, elegido viendo capturas. Orden: ficha → expresión cuyo nombre la delate
+  (`CONFIG.live2d.emociones.nombres`) → cara por parámetros (cejas, ojos, boca, rubor;
+  `caras`/`ids`, signos de ceja como los del artista del modelo privado: ángulo + enfado,
+  − pena). Duración como el 3D (mientras hable + `trasHablarS` 4; surprised `breveS` 5):
+  medido, la cara se va 3,9 s después de la voz. **Parche**: `resetExpression()` de la
+  librería no olvida la expresión anterior y pedir la misma después no hacía nada
+  (`_l2dExpresion` pone `currentExpression = defaultExpression`); verificado enfadada →
+  neutra → enfadada. Fichas escritas (locales): mao (happy exp_02|exp_04, sad exp_05, angry
+  exp_08, surprised exp_07) y el privado (happy alterna su alegre y su vergüenza tsundere, sad/angry
+  por nombre, surprised por parámetros). Depuración: `clip exp:<nombre>` / `clip param:<id>=<v>`.
+  **Emoción por respuesta, no por frase**: el prompt pide UNA etiqueta al inicio y casi nunca;
+  etiquetas por frase (como Open-LLM-VTuber) o emociones nuevas ([AVERGONZADA], [INDIFERENTE]: el
+  modelo privado trae expresiones para las dos) cambian el prompt: decisión de
+  Esteban y banco de 2-3 corridas antes. Cara por parámetros: en Mao apenas se nota (cejas bajo
+  el flequillo, sin `ParamMouthForm`; por eso su ficha usa expresiones) y en Shizuku/Cyrene el
+  reposo (bostezo, columpio) no dejó calibrarla fina: revisar si se usa con un modelo nuevo.
   `tests/test_live2d.py` vigila la separación común/motor y el contrato.
 - **Banco de pruebas de la F1** (fuera del repo): el Hyprland anidado **deja de dibujar
   cuando su ventana no está a la vista** en la sesión real (la página avisa «sin frames» y
