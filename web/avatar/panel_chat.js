@@ -47,6 +47,9 @@ function crearPanelChat(anf = anfitrionChat(), opciones = {}) {
     <div id="chat-inputbar">
       <div id="chat-paleta"></div>
       <input id="chat-input" type="text" placeholder="Escríbele algo a ${NOMBRE_PERSONAJE}... (/ para comandos)" autocomplete="off">
+      <button id="chat-gestos" type="button" title="Gestos y animaciones" aria-label="Gestos y animaciones">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>
+      </button>
       <button id="chat-mic" type="button" title="Toca para hablar (corta solo al callarte) · mantén pulsado para hablar mientras lo sujetas" aria-label="Micrófono">
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
       </button>
@@ -96,24 +99,36 @@ function crearPanelChat(anf = anfitrionChat(), opciones = {}) {
     $mic.classList.toggle('transcribiendo', est === 'transcribiendo');
   }
 
-  // ── Selector de modelo y modo baile ──
+  // ── Selector de modelo (de los dos motores) y modo baile ──
+  // Un modelo de la lista trae su motor ("vrm" o "live2d", ver modelos_lista del
+  // servidor): elegir uno del otro motor cambia también el motor (la página del
+  // avatar se recarga con él, ver aplicarPrefsModelo en ws.js).
   function pedirModelo(ruta) {
-    if (!anf.enviar({ tipo: 'prefs_set', seccion: 'modelo', cambios: { vrm: ruta } })) { agregarSistema('Sin conexión con el servidor.'); return; }
+    const m = anf.modelos().find(x => x.ruta === ruta);
+    const cambios = m?.motor === 'live2d' ? { motor: 'live2d', live2d: ruta } : { motor: 'vrm', vrm: ruta };
+    if (!anf.enviar({ tipo: 'prefs_set', seccion: 'modelo', cambios })) { agregarSistema('Sin conexión con el servidor.'); return; }
     $modelos.hidden = true;
     $btnModelo.classList.remove('activo');
   }
   function pintarModelos() {
     $modelos.innerHTML = '';
     const lista = anf.modelos();
-    if (!lista.length) { $modelos.textContent = 'No hay modelos en models/vrm/.'; return; }
-    for (const m of lista) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'modelo-item' + (m.ruta === anf.modeloActivo() ? ' activo' : '');
-      b.textContent = `${m.titulo} — ${m.autor}${m.credito ? ' (crédito)' : ''} · VRM ${m.version ?? '?'}`;
-      b.title = m.ruta;
-      b.onclick = () => pedirModelo(m.ruta);
-      $modelos.appendChild(b);
+    if (!lista.length) { $modelos.textContent = 'No hay modelos en models/vrm/ ni en models/live2d/.'; return; }
+    for (const [motor, titulo] of [['vrm', '3D (VRM)'], ['live2d', 'Live2D']]) {
+      const delMotor = lista.filter(m => (m.motor ?? 'vrm') === motor);
+      if (!delMotor.length) continue;
+      $modelos.appendChild(Object.assign(document.createElement('div'), { className: 'modelo-grupo', textContent: titulo }));
+      for (const m of delMotor) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'modelo-item' + (m.ruta === anf.modeloActivo() ? ' activo' : '');
+        b.textContent = motor === 'vrm'
+          ? `${m.titulo} — ${m.autor}${m.credito ? ' (crédito)' : ''} · VRM ${m.version ?? '?'}`
+          : m.titulo;
+        b.title = m.ruta;
+        b.onclick = () => pedirModelo(m.ruta);
+        $modelos.appendChild(b);
+      }
     }
   }
   $btnModelo.addEventListener('click', () => {
@@ -213,9 +228,10 @@ function crearPanelChat(anf = anfitrionChat(), opciones = {}) {
 
   const COMANDOS = {
     modelo: {
-      descripcion: 'Cambiar de modelo VRM',
+      descripcion: 'Cambiar de modelo (3D o Live2D)',
       listar() {
-        return anf.modelos().map(m => ({ valor: m.ruta, titulo: m.titulo, desc: m.autor + (m.ruta === anf.modeloActivo() ? ' · actual' : '') }));
+        return anf.modelos().map(m => ({ valor: m.ruta, titulo: m.titulo, grupo: m.motor === 'live2d' ? 'Live2D' : '3D (VRM)',
+                                         desc: (m.autor || '') + (m.ruta === anf.modeloActivo() ? ' · actual' : '') }));
       },
       ejecutar(arg) {
         const f = (arg || '').trim().toLowerCase();
@@ -278,8 +294,24 @@ function crearPanelChat(anf = anfitrionChat(), opciones = {}) {
     $paleta.innerHTML = '';
   }
 
+  // Ayuda de la lista de gestos (botón ✦ o /animaciones): cómo pedírselos sin la
+  // lista. Con un modelo Live2D el chat entiende el nombre del gesto (herramienta
+  // hacer_gesto del servidor); con el 3D, solo saludar y bailar.
+  function ayudaGestos() {
+    const live2d = /\.model3\.json$/i.test(anf.modeloActivo?.() ?? '');
+    return live2d
+      ? `También puedes pedírselo por el chat o con la voz: «haz un gesto», «salúdame» o por su nombre («asiente», «ponte las gafas»…).`
+      : `También puedes pedirle por el chat o con la voz «salúdame» o «baila».`;
+  }
+
   function pintarPaleta() {
     $paleta.innerHTML = '';
+    if (palNivel === 'animaciones') {
+      const a = document.createElement('div');
+      a.className = 'pal-ayuda';
+      a.textContent = ayudaGestos();
+      $paleta.appendChild(a);
+    }
     if (palItems.length === 0) {
       const v = document.createElement('div');
       v.className = 'pal-vacio';
@@ -365,6 +397,13 @@ function crearPanelChat(anf = anfitrionChat(), opciones = {}) {
   }
 
   $input.addEventListener('input', actualizarPaleta);
+
+  // Botón ✦ de la caja: abre (o cierra) la lista de gestos y animaciones.
+  panel.querySelector('#chat-gestos').addEventListener('click', () => {
+    if (palAbierta && palNivel === 'animaciones') { $input.value = ''; cerrarPaleta(); }
+    else { $input.value = '/animaciones '; actualizarPaleta(); }
+    $input.focus();
+  });
 
   function enviarMensaje() {
     const texto = $input.value.trim();

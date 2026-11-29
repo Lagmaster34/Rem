@@ -13,7 +13,7 @@ de los dos `stop` del PTT arreglada; visemas por nombre real del morph; las pág
 a `web/`, las herramientas a `herramientas/`. **Después (rama `refactor/paquete`) el código pasó al
 paquete `yoru/`**: ver "Paquete yoru/ y lanzadores de la raíz" justo debajo.
 
-## Live2D: segundo motor del avatar (rama `feat/live2d`, en curso desde 2026-11-28; F0-F5 hechas, sigue F6)
+## Live2D: segundo motor del avatar (rama `feat/live2d`, en curso desde 2026-11-28; F0-F6 hechas, sigue F7)
 Plan acordado con Esteban, por fases (cada una se commitea al cerrarla):
 F0 librerías y probador · F1 separar la página en común + motor · F2 motor Live2D (carga,
 encuadre, escritorio) · F3 boca con los fonemas de Piper · F4 emociones por frase con una
@@ -41,7 +41,7 @@ ventana y en escritorio.
   zonas transparentes y daba cajas macizas). Verificado con cuatro modelos (mao, cyrene, shizuku
   y uno privado) en ventana y escritorio (voz, nubes, arrastre 21,8°, clic, menú, fijar/soltar; 0 errores, 60 fps),
   el 3D igual que su referencia y el cambio de motor 3D → Live2D → 3D. Lo que el Live2D aún no
-  hace (gestos) es F5; el menú del modelo sigue listando solo VRM (F6).
+  hace (gestos) es F5; elegir el modelo Live2D desde el menú, el chat y el panel es F6.
 - **F3 hecha** (2026-11-29): la boca del Live2D sale del MISMO timeline de visemas que el 3D
   (`_calcularEstadoViseme()` de `voz.js`), sin tocar Python. `_l2dPrepararBoca` elige al cargar:
   modelos con vocales (≥3 de `ParamA/I/U/E/O`, p. ej. mao) → cada vocal con `viseme_vrm`/`peso_vrm`;
@@ -128,7 +128,21 @@ ventana y en escritorio.
   positivos ("saluda a mi mamá de mi parte", "las gafas de sol están carísimas"); con el filtro, 14/14 y
   0/12. De punta a punta en el anidado (Mao): "asiente" con un modelo sin asentir eligió "Mover el
   pincel" → ahora se descarta; "dibuja un corazón" → lo dibuja. `tests/test_gestos.py`. Fichas: nombres
-  de los 6 gestos de mao. **Siguiente: F6** (menú «Avatar ▸ 3D / Live2D» + panel).
+  de los 6 gestos de mao.
+- **Botón ✦ en la caja del chat** (2026-11-29, pedido de Esteban): abre la lista de `/animaciones`
+  (gestos del Live2D o clips del 3D) con una línea de ayuda arriba (`.pal-ayuda`, `ayudaGestos()` en
+  `panel_chat.js`) que explica cómo pedírselos por el chat o la voz; con el 3D solo «salúdame»/«baila».
+  Sale en la ventana (burbuja de entrada), la ventana de chat aparte y el historial.
+- **F6 hecha** (2026-11-29): elegir 3D o Live2D y el modelo desde todas partes. El servidor devuelve en
+  `modelos_lista` los VRM y los Live2D (`yoru/servidor/modelos_live2d.py`: un `.model3.json` por carpeta
+  de `models/live2d/`, título de su ficha) con su `motor`. Elegir uno del otro motor manda
+  `prefs_set modelo {motor, vrm|live2d}` y la página se recarga con ese motor (ya existía en `ws.js`).
+  Menú del clic derecho del escritorio: «Modelo ▸» pasa a **«Avatar ▸»**, agrupado en 3D y Live2D; el de
+  la ventana (`menu_ventana.js`) lo gana también. Chat: «Modelo ▾» y `/modelo` agrupados por motor.
+  Panel → Avatar: Motor (3D/Live2D) + Modelo 3D + Modelo Live2D (cada motor recuerda el suyo).
+  `chat_remoto.js` toma el modelo activo según el motor (antes, siempre el VRM). Verificado en el anidado
+  con clics reales: menú 3D → el modelo privado (recarga en Live2D), botón ✦ → «Asentir», panel Live2D → 3D (recarga
+  con Lili), selector del chat agrupado; 0 errores. **Siguiente: F7** (cierre de la rama).
   `tests/test_live2d.py` vigila la separación común/motor y el contrato.
 - **Banco de pruebas de la F1** (fuera del repo): el Hyprland anidado **deja de dibujar
   cuando su ventana no está a la vista** en la sesión real (la página avisa «sin frames» y
@@ -3179,7 +3193,7 @@ a un reinicio (verificado). `yoru/escritorio/escritorio.py` aplica `escritorio` 
 2→3, 380×620→456×744 y vuelta). La página del avatar recibe `avatar`/`escritorio`/`voz` por
 `window.__remPrefs` (ws.js → `aplicarPrefsGenerales`) y el volumen va al `<audio>`.
 
-**Menú del clic derecho** (2026-11-10): Chat · Modo IA/Eco · Voz · Bailar · Modelo ▸ · Gesto ▸
+**Menú del clic derecho** (2026-11-10): Chat · Modo IA/Eco · Voz · Bailar · Avatar ▸ (antes Modelo ▸; desde la F6 del Live2D, modelos 3D y Live2D) · Gesto ▸
 (saludar, uno al azar) · Fijar en la esquina (casilla) · Posición ▸ (esquina inicial; oculto fijado) ·
 Encima de pantalla completa (casilla = capa `overlay`) · Cambiar de modo ▸ (Ventana / Escritorio, el
 actual desactivado) · Abrir panel · Ajustes ▸ (las pestañas) · Ocultar · Cerrar. Submenús

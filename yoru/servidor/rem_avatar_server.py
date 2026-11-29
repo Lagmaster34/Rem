@@ -1562,11 +1562,14 @@ async def _ws_handler(websocket):
                 await _enviar_prefs_estado(websocket)
 
             elif tipo == "modelos_get":
-                # Los VRM locales de models/vrm/ (selector de modelo de la
-                # ventana y del panel). Solo a quien pregunta.
-                from yoru.servidor import modelos_vrm
+                # Los modelos locales de los dos motores (selector de modelo del chat,
+                # menú del avatar y panel), cada uno con su "motor": los VRM de
+                # models/vrm/ y los Live2D de models/live2d/. Solo a quien pregunta.
+                from yoru.servidor import modelos_live2d, modelos_vrm
+                def _todos():
+                    return ([{**m, "motor": "vrm"} for m in modelos_vrm.listar()] + modelos_live2d.listar())
                 await websocket.send(json.dumps({
-                    "tipo": "modelos_lista", "modelos": await asyncio.to_thread(modelos_vrm.listar)}))
+                    "tipo": "modelos_lista", "modelos": await asyncio.to_thread(_todos)}))
 
             elif tipo == "gestos_avatar":
                 # La página del avatar dice qué gestos tiene el modelo cargado: con

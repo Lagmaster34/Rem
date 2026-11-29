@@ -239,7 +239,11 @@
 #chat-input::placeholder { color: var(--t-tenue-2); }
 #chat-input:disabled { opacity: 0.5; }
 
-#chat-mic {
+#chat-paleta .pal-ayuda {
+  padding: 8px 12px 6px; font-size: 12px; line-height: 1.4; color: var(--t-tenue);
+  border-bottom: 1px solid color-mix(in srgb, var(--t-acento) 14%, transparent); margin-bottom: 2px;
+}
+#chat-mic, #chat-gestos {
   appearance: none;
   flex: 0 0 auto;
   width: 40px;
@@ -252,7 +256,7 @@
   touch-action: none;
   transition: color .15s ease, border-color .15s ease, background .15s ease;
 }
-#chat-mic:hover { color: var(--t-acento); border-color: var(--t-acento); }
+#chat-mic:hover, #chat-gestos:hover { color: var(--t-acento); border-color: var(--t-acento); }
 #chat-mic.grabando {
   color: var(--t-peligro); border-color: var(--t-peligro);
   background: color-mix(in srgb, var(--t-peligro) 14%, transparent);
@@ -289,6 +293,8 @@
 #chat-modelos { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px;
   border-bottom: 1px solid color-mix(in srgb, var(--t-acento) 25%, transparent); background: var(--t-elevado); }
 #chat-modelos[hidden] { display: none; }
+.modelo-grupo { padding: 4px 2px 0; font-size: 11px; font-weight: 700; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--t-tenue-2); }
 .modelo-item { text-align: left; padding: 6px 8px; border-radius: 6px; cursor: pointer;
   background: transparent; color: var(--t-texto); border: 1px solid color-mix(in srgb, var(--t-acento) 20%, transparent); font: inherit; font-size: 13px; }
 .modelo-item:hover { background: color-mix(in srgb, var(--t-acento) 12%, transparent); }

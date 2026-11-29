@@ -100,6 +100,8 @@ html.escritorio, html.escritorio body { background: transparent; }
 .esc-sep { height: 1px; margin: 4px 6px; background: color-mix(in srgb, var(--t-tenue) 18%, transparent); }
 .esc-sub { padding: 2px 0 4px 26px; color: var(--esc-tenue); font-size: 12px; }
 .esc-sub .esc-item { padding: 5px 8px; font-size: 12.5px; }
+.esc-sub .esc-subgrupo { padding: 5px 8px 1px; font-size: 10.5px; font-weight: 700; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--esc-tenue); }
 .esc-subitem.actual { color: var(--esc-cian); }
 .esc-item:disabled { cursor: default; }
 .esc-item:disabled:hover { background: transparent; }

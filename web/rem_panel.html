@@ -273,7 +273,7 @@ const PESTANAS = [
   { id: 'apariencia', titulo: 'Apariencia', secciones: ['apariencia'], pintar: pintarApariencia,
     desc: 'Tema de la ventana de chat, del menú y los botones del avatar y de este panel.' },
   { id: 'avatar', titulo: 'Avatar', secciones: ['modelo', 'avatar'], pintar: pintarAvatar,
-    desc: 'El modelo VRM y cómo se comporta el avatar de escritorio: mirada, inclinación, reacciones y frases.' },
+    desc: 'El motor (3D o Live2D), el modelo, y cómo se comporta el avatar de escritorio: mirada, inclinación, reacciones y frases.' },
   { id: 'escritorio', titulo: 'Escritorio', secciones: ['escritorio'], pintar: pintarEscritorio,
     desc: 'Dónde vive el avatar en el escritorio: capa, barras, tamaño y posición. Se aplica al momento.' },
   { id: 'animaciones', titulo: 'Animaciones', secciones: ['animaciones'],
@@ -940,20 +940,33 @@ function pintarApariencia(cuerpo) {
 
 // ═══ Avatar ══════════════════════════════════════════════════════════
 function pintarAvatar(cuerpo) {
-  const mod = tarjeta(cuerpo, 'Modelo', 'El VRM del avatar (models/vrm/). Cambia en caliente.');
-  const sel = el('select', 'entrada');
-  sel.dataset.foco = 'modelo.vrm';
-  sel.disabled = !estado.conectado;
-  const actual = estado.prefs.modelo.vrm;
-  const lista = estado.modelos.length ? estado.modelos : [{ ruta: actual, titulo: actual }];
-  for (const m of lista) {
-    const o = el('option', null, m.autor ? `${m.titulo} — ${m.autor}` : m.titulo);
-    o.value = m.ruta;
-    o.selected = m.ruta === actual;
-    sel.appendChild(o);
-  }
-  sel.addEventListener('change', () => aplicarCambio('modelo', { vrm: sel.value }, 'vrm').catch(() => {}));
-  mod.appendChild(fila('modelo', 'vrm', 'Modelo VRM', null, sel));
+  const mod = tarjeta(cuerpo, 'Modelo',
+    'Con qué se dibuja el avatar: 3D (VRM, models/vrm/) o Live2D (models/live2d/). Cada motor recuerda su modelo; '
+    + 'cambiar de motor recarga el avatar.');
+  const P = estado.prefs.modelo;
+  mod.appendChild(fila('modelo', 'motor', 'Motor', null,
+    ctlOpciones(P.motor, [['vrm', '3D'], ['live2d', 'Live2D']], 'modelo.motor',
+                v => aplicarCambio('modelo', { motor: v }, 'motor').catch(() => {}))));
+  // Un desplegable por motor, con los modelos de ese motor (modelos_lista los trae todos).
+  const selModelo = (motorM, clave) => {
+    const sel = el('select', 'entrada');
+    sel.dataset.foco = `modelo.${clave}`;
+    sel.disabled = !estado.conectado;
+    const actual = P[clave];
+    const delMotor = estado.modelos.filter(m => (m.motor ?? 'vrm') === motorM);
+    const lista = delMotor.length ? delMotor : [{ ruta: actual, titulo: actual }];
+    for (const m of lista) {
+      const o = el('option', null, m.autor ? `${m.titulo} — ${m.autor}` : m.titulo);
+      o.value = m.ruta;
+      o.selected = m.ruta === actual;
+      sel.appendChild(o);
+    }
+    sel.addEventListener('change', () => aplicarCambio('modelo', { [clave]: sel.value }, clave).catch(() => {}));
+    return sel;
+  };
+  mod.appendChild(fila('modelo', 'vrm', 'Modelo 3D', P.motor === 'vrm' ? 'El que se ve ahora.' : null, selModelo('vrm', 'vrm')));
+  mod.appendChild(fila('modelo', 'live2d', 'Modelo Live2D', P.motor === 'live2d' ? 'El que se ve ahora.' : null,
+                       selModelo('live2d', 'live2d')));
 
   const t = tarjeta(cuerpo, 'Comportamiento en el escritorio', null);
   avisoSoloEscritorio(t);

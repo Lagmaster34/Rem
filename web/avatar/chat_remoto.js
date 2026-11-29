@@ -7,6 +7,9 @@
 // Script clásico, sin three.js: esta página no dibuja nada en 3D.
 "use strict";
 
+// El modelo que se ve, según la sección modelo de las preferencias ({motor, vrm, live2d}).
+function _modeloDePrefs(p) { return p.motor === 'live2d' ? p.live2d : p.vrm; }
+
 const NOMBRE_PERSONAJE = new URLSearchParams(location.search).get('personaje') || 'Yoru';
 document.title = `${NOMBRE_PERSONAJE} — chat`;
 
@@ -75,11 +78,11 @@ function _conectarChat() {
         chat.onModelos?.();
         break;
       case 'prefs_estado':
-        if (d.prefs?.modelo?.vrm) _remoto.modeloActivo = d.prefs.modelo.vrm;
+        if (d.prefs?.modelo) _remoto.modeloActivo = _modeloDePrefs(d.prefs.modelo) ?? _remoto.modeloActivo;
         if (d.prefs?.apariencia?.tema) document.documentElement.dataset.tema = d.prefs.apariencia.tema;
         break;
       case 'prefs_actualizadas':
-        if (d.seccion === 'modelo' && d.prefs?.vrm) _remoto.modeloActivo = d.prefs.vrm;
+        if (d.seccion === 'modelo' && d.prefs) _remoto.modeloActivo = _modeloDePrefs(d.prefs) ?? _remoto.modeloActivo;
         if (d.seccion === 'apariencia' && d.prefs?.tema) document.documentElement.dataset.tema = d.prefs.tema;
         break;
       case 'prefs_error':

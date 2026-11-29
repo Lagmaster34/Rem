@@ -13,7 +13,7 @@
 // ═══════════════════════════════════════════════════
 let _wsRetries = 0;
 let _ws = null;
-let _modelosLista = [];   // modelos_lista del servidor (models/vrm/)
+let _modelosLista = [];   // modelos_lista del servidor: los VRM y los Live2D, cada uno con su motor
 
 (function conectar() {
   if (_wsRetries >= CONFIG.ws.maxRetries) {

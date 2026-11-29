@@ -15,7 +15,7 @@ function crearMenuVentana() {
   raiz.innerHTML = '<div id="esc-menu" class="esc-ui" hidden></div>';
   document.body.appendChild(raiz);
   const menu = raiz.querySelector('#esc-menu');
-  let subAbierto = false;
+  let subAbierto = null;   // 'modo' | 'avatar' | null
 
   const enviar = obj => {
     if (_ws?.readyState === WebSocket.OPEN) { _ws.send(JSON.stringify({ tipo: 'app', ...obj })); return true; }
@@ -34,12 +34,44 @@ function crearMenuVentana() {
     return b;
   }
 
+  // Avatar ▸ 3D / Live2D: los modelos de los dos motores (lista de ws.js, _modelosLista);
+  // el del otro motor cambia también el motor (la página se recarga con él).
+  function pintarAvatar() {
+    const lista = document.createElement('div');
+    lista.className = 'esc-sub';
+    if (!_modelosLista.length) lista.textContent = 'No hay modelos en models/vrm/ ni en models/live2d/.';
+    for (const [motorM, titulo] of [['vrm', '3D'], ['live2d', 'Live2D']]) {
+      const delMotor = _modelosLista.filter(m => (m.motor ?? 'vrm') === motorM);
+      if (!delMotor.length) continue;
+      lista.appendChild(Object.assign(document.createElement('div'), { className: 'esc-subgrupo', textContent: titulo }));
+      for (const m of delMotor) {
+        const actual = m.ruta === MODELO_ACTIVO;
+        const cambios = motorM === 'live2d' ? { motor: 'live2d', live2d: m.ruta } : { motor: 'vrm', vrm: m.ruta };
+        lista.appendChild(boton('esc-item esc-subitem' + (actual ? ' actual' : ''), m.titulo, () => {
+          cerrar();
+          if (_ws?.readyState === WebSocket.OPEN) _ws.send(JSON.stringify({ tipo: 'prefs_set', seccion: 'modelo', cambios }));
+        }, actual));
+      }
+    }
+    menu.appendChild(lista);
+  }
+
   function pintar() {
     menu.innerHTML = '';
-    const modo = boton('esc-item' + (subAbierto ? ' abierto' : ''), 'Cambiar de modo', () => { subAbierto = !subAbierto; pintar(); colocar(); });
+    const av = boton('esc-item' + (subAbierto === 'avatar' ? ' abierto' : ''), 'Avatar', () => {
+      subAbierto = subAbierto === 'avatar' ? null : 'avatar';
+      if (subAbierto && _ws?.readyState === WebSocket.OPEN) _ws.send(JSON.stringify({ tipo: 'modelos_get' }));
+      pintar(); colocar();
+    });
+    av.insertAdjacentHTML('beforeend', '<span class="esc-flecha">›</span>');
+    menu.appendChild(av);
+    if (subAbierto === 'avatar') pintarAvatar();
+    const modo = boton('esc-item' + (subAbierto === 'modo' ? ' abierto' : ''), 'Cambiar de modo', () => {
+      subAbierto = subAbierto === 'modo' ? null : 'modo'; pintar(); colocar();
+    });
     modo.insertAdjacentHTML('beforeend', '<span class="esc-flecha">›</span>');
     menu.appendChild(modo);
-    if (subAbierto) {
+    if (subAbierto === 'modo') {
       const lista = document.createElement('div');
       lista.className = 'esc-sub';
       lista.appendChild(boton('esc-item esc-subitem actual', 'Ventana (actual)', null, true));
@@ -59,7 +91,7 @@ function crearMenuVentana() {
   }
   function abrir(x, y) {
     en = { x, y };
-    subAbierto = false;
+    subAbierto = null;
     pintar();
     menu.hidden = false;
     colocar();

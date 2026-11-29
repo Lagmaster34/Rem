@@ -322,7 +322,10 @@ function _accionEscritorio(acc, arg) {
   } else if (acc === 'bailar') {
     motor.setBaile(!motor.bailando());
   } else if (acc === 'modelo') {
-    if (arg && arg !== MODELO_ACTIVO) _enviarWS({ tipo: 'prefs_set', seccion: 'modelo', cambios: { vrm: arg } });
+    // De cualquiera de los dos motores: el del otro cambia también el motor (recarga).
+    const m = _modelosLista.find(x => x.ruta === arg);
+    const cambios = m?.motor === 'live2d' ? { motor: 'live2d', live2d: arg } : { motor: 'vrm', vrm: arg };
+    if (arg && arg !== MODELO_ACTIVO) _enviarWS({ tipo: 'prefs_set', seccion: 'modelo', cambios });
   } else if (acc === 'saludar') {
     motor.saludar();
   } else if (acc === 'gesto') {
@@ -351,7 +354,7 @@ function _itemsMenu() {
     { accion: 'modo', texto: _esc.modo === 'eco' ? 'Modo: Eco (pasar a IA)' : 'Modo: IA (pasar a Eco)', icono: _ICONOS.chip },
     { accion: 'voz', texto: _esc.vozActiva ? 'Silenciar la voz' : 'Activar la voz', icono: _esc.vozActiva ? _ICONOS.vozOff : _ICONOS.vozOn },
     { accion: 'bailar', texto: motor.bailando() ? 'Dejar de bailar' : 'Bailar', icono: _ICONOS.nota },
-    { sub: 'modelos', texto: 'Modelo', icono: _ICONOS.modelo },
+    { sub: 'modelos', texto: 'Avatar', icono: _ICONOS.modelo },
     { sub: 'gestos', texto: 'Gesto', icono: _ICONOS.mano },
     { accion: 'fijar', texto: 'Fijar en la esquina', icono: _ICONOS.chincheta, marcado: FIJADO },
     ...(FIJADO ? [] : [{ sub: 'posicion', texto: 'Posición', icono: _ICONOS.posicion }]),
@@ -367,9 +370,17 @@ function _itemsMenu() {
 
 function _itemsSubmenu(sub) {
   if (sub === 'modelos') {
-    if (!_modelosLista.length) return [{ vacio: 'No hay modelos en models/vrm/.' }];
-    return _modelosLista.map(m => ({ accion: 'modelo', arg: m.ruta, texto: m.titulo,
-                                     title: `${m.autor} · ${m.ruta}`, actual: m.ruta === MODELO_ACTIVO }));
+    // Avatar ▸ 3D / Live2D: los modelos de los dos motores, agrupados.
+    if (!_modelosLista.length) return [{ vacio: 'No hay modelos en models/vrm/ ni en models/live2d/.' }];
+    const items = [];
+    for (const [motorM, titulo] of [['vrm', '3D'], ['live2d', 'Live2D']]) {
+      const delMotor = _modelosLista.filter(m => (m.motor ?? 'vrm') === motorM);
+      if (!delMotor.length) continue;
+      items.push({ grupo: titulo });
+      for (const m of delMotor) items.push({ accion: 'modelo', arg: m.ruta, texto: m.titulo,
+        title: `${m.autor ? m.autor + ' · ' : ''}${m.ruta}`, actual: m.ruta === MODELO_ACTIVO });
+    }
+    return items;
   }
   if (sub === 'gestos') return [{ accion: 'saludar', texto: 'Saludar' }, { accion: 'gesto', texto: 'Un gesto al azar' }];
   if (sub === 'posicion') return [{ accion: 'posicion_inicial', texto: 'Volver a la esquina inicial' }];
@@ -412,6 +423,7 @@ function _pintarMenu(sub = null) {
       lista.className = 'esc-sub';
       for (const s of _itemsSubmenu(sub)) {
         if (s.vacio) { lista.appendChild(Object.assign(document.createElement('div'), { textContent: s.vacio })); continue; }
+        if (s.grupo) { lista.appendChild(Object.assign(document.createElement('div'), { className: 'esc-subgrupo', textContent: s.grupo })); continue; }
         const sb = boton('esc-item esc-subitem' + (s.actual ? ' actual' : ''), '');
         sb.textContent = s.texto;
         if (s.title) sb.title = s.title;
