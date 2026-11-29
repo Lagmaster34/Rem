@@ -177,6 +177,20 @@ def _rango(nombre, minimo, maximo):
     return lambda v: _numero(v, nombre, minimo, maximo)
 
 
+def _validar_tamanos(v):
+    """{ruta de un modelo (.vrm o .model3.json, relativa): factor 0,5..2}: el tamaño de
+    cada modelo en el modo ventana (1 = el normal). Hasta 60 modelos."""
+    if not isinstance(v, dict) or len(v) > 60:
+        raise PreferenciaInvalida("tamaños: tiene que ser {modelo: factor}, como mucho 60")
+    res = {}
+    for ruta, f in v.items():
+        if not isinstance(ruta, str) or os.path.isabs(ruta) or ".." in ruta.split("/") \
+                or not ruta.lower().endswith((".vrm", ".model3.json")) or len(ruta) > 300:
+            raise PreferenciaInvalida(f"tamaños: modelo inválido {ruta!r}")
+        res[ruta] = _numero(f, "Tamaño del modelo", 0.5, 2.0)
+    return res
+
+
 TEMAS = ("synthwave", "cristal", "yoru")
 # Escena pintada del modo ventana (web/avatar/escena_ventana.js): qué fondo
 # (auto = por la hora) y la calidad del post-procesado.
@@ -255,6 +269,9 @@ ESQUEMA: dict[str, dict[str, Campo]] = {
         "reacciones": Campo(_bool_campo("Reacciones a los clics"), lambda: True),
         "clicsEnojo": Campo(_rango("Clics para enfadarse", 3, 15), lambda: 5),
         "frasesVoz": Campo(_bool_campo("Frases con voz"), lambda: True),
+        # Tamaño de cada modelo en el modo ventana (los dos motores lo encuadran por
+        # su cabeza y pies, y según sus proporciones unos se ven más grandes que otros).
+        "tamanos": Campo(_validar_tamanos, lambda: {}),
     },
     # Pestaña Escritorio: la superficie del avatar (se aplica en vivo, ver
     # escritorio.py). Base: config.toml [escritorio].

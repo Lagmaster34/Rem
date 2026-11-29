@@ -631,8 +631,9 @@ function _l2dEncuadrar() {
   let s, px, py, como;
   if (!ES_ESCRITORIO) {
     // Ventana: de la cara a los pies = alturaImagen de la imagen, pisando en "pies".
-    const pies = l2dEscena.aPantalla(CONFIG.escena.pies.u, CONFIG.escena.pies.v);
-    const alto = CONFIG.escena.alturaImagen * l2dEscena.altoImagenPx() * (_l2d.ficha.ventana?.escala ?? 1);
+    const P = window.piesEscena?.() ?? CONFIG.escena.pies;   // con la distancia elegida (ws.js)
+    const pies = l2dEscena.aPantalla(P.u, P.v);
+    const alto = CONFIG.escena.alturaImagen * l2dEscena.altoImagenPx() * (_l2d.ficha.ventana?.escala ?? 1) * (window.tamanoModelo?.() ?? 1);
     // Una chibi (cabeza enorme, cuerpo corto) saldría gigante: la figura entera no
     // pasa de maxFiguraPorAltura veces esa altura.
     s = Math.min(alto / Math.max(1, b.y - cl.y), alto * CONFIG.live2d.ventana.maxFiguraPorAltura / Math.max(1, lh));
@@ -885,6 +886,7 @@ window.motor = {
   dibujoPausado: () => _l2d.pausado,
   diagnostico: () => `live2d ${_l2d.carpeta}${_l2d.listo ? '' : ' (cargando)'}`,
   alCambiarFijado: () => _l2dEncuadrar(),
+  reencuadrar: () => _l2dEncuadrar(),
   // Como en el 3D: la del chat dura mientras hable (y trasHablarS); surprised, breveS.
   emocion(nombre) {
     if (!_L2D_EMOCIONES.includes(nombre)) return;

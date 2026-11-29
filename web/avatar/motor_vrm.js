@@ -17,6 +17,7 @@
 //   dibujoPausado()           ¿está pausado? (vigilancia.js no avisa «sin frames» entonces)
 //   diagnostico()             texto para el latido «[Bucle] vivo» (vigilancia.js)
 //   alCambiarFijado()         se fijó/soltó en la esquina (FIJADO ya cambió): reencuadrar
+//   reencuadrar()             cambió el tamaño del modelo en la ventana (tamanoModelo() de ws.js)
 //   emocion(nombre)           emoción de una respuesta (happy|sad|angry|surprised|embarrassed|unimpressed|
 //                             confused|excited|love, ver chat_sesion.EMOCIONES): cara + animación
 //   cara(nombre, hasta)       solo la cara, hasta performance.now() = hasta (Infinity = hasta que se cambie)
@@ -93,6 +94,7 @@ window.motor = {
   },
   dibujoPausado: () => _renderPausado,
   diagnostico: () => `clip ${_accionActual?._clip?.name ?? _accionActual?.getClip?.().name ?? 'ninguno'} (peso ${(_clipPeso ?? 0).toFixed(2)})`,
+  reencuadrar() { if (vrm) recalcularEncuadre(); },
   alCambiarFijado() {
     aplicarMedidaEncuadre();
     cortarClipQueNoCabe();

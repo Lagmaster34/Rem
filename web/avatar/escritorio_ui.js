@@ -268,6 +268,7 @@ function _crearInterfazEscritorio() {
 // (ventanas: el submenú «Cambiar de modo»; chincheta: «Fijar en la esquina».)
 const _svg = d => `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const _ICONOS = {
+  tamano: _svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
   chat: _svg('<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4.5 3.2V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/>'),
   mas: _svg('<circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/>'),
   ocultar: _svg('<path d="M3 3l18 18"/><path d="M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 8.5 4.2 9.5 6-.4.8-1.3 2-2.6 3.2M6.5 7.6C4.6 8.9 3.2 10.7 2.5 12c1 1.8 4.5 6 9.5 6 1.5 0 2.9-.4 4.1-1"/><path d="M9.9 10a3 3 0 0 0 4.1 4.1"/>'),
@@ -310,6 +311,14 @@ function _enviarWS(obj) {
 }
 
 function _accionEscritorio(acc, arg) {
+  if (acc === 'tamano') {
+    // Tamaño ▸ del avatar de escritorio (escritorio.tamano, 60-160 %, el mismo del panel).
+    // El menú se queda abierto para poder pulsar varias veces.
+    const actual = _prefsEscritorio.tamano ?? 100;
+    const nuevo = arg === 'normal' ? 100 : clamp(actual + (arg === 'mas' ? 10 : -10), 60, 160);
+    if (nuevo !== actual) _enviarWS({ tipo: 'prefs_set', seccion: 'escritorio', cambios: { tamano: nuevo } });
+    return;
+  }
   _cerrarMenu();
   if (acc === 'voz') {
     const activa = !_esc.vozActiva;
@@ -356,6 +365,7 @@ function _itemsMenu() {
     { accion: 'bailar', texto: motor.bailando() ? 'Dejar de bailar' : 'Bailar', icono: _ICONOS.nota },
     { sub: 'modelos', texto: 'Avatar', icono: _ICONOS.modelo },
     { sub: 'gestos', texto: 'Gesto', icono: _ICONOS.mano },
+    { sub: 'tamano', texto: `Tamaño (${_prefsEscritorio.tamano ?? 100} %)`, icono: _ICONOS.tamano },
     { accion: 'fijar', texto: 'Fijar en la esquina', icono: _ICONOS.chincheta, marcado: FIJADO },
     ...(FIJADO ? [] : [{ sub: 'posicion', texto: 'Posición', icono: _ICONOS.posicion }]),
     { accion: 'encima', texto: 'Encima de pantalla completa', icono: _ICONOS.capas, marcado: _prefsEscritorio.capa === 'overlay' },
@@ -384,6 +394,12 @@ function _itemsSubmenu(sub) {
   }
   if (sub === 'gestos') return [{ accion: 'saludar', texto: 'Saludar' }, { accion: 'gesto', texto: 'Un gesto al azar' }];
   if (sub === 'posicion') return [{ accion: 'posicion_inicial', texto: 'Volver a la esquina inicial' }];
+  if (sub === 'tamano') {
+    const t = _prefsEscritorio.tamano ?? 100;
+    return [{ accion: 'tamano', arg: 'mas', texto: 'Más grande', desactivado: t >= 160 },
+            { accion: 'tamano', arg: 'menos', texto: 'Más pequeño', desactivado: t <= 60 },
+            { accion: 'tamano', arg: 'normal', texto: 'Normal (100 %)', desactivado: t === 100 }];
+  }
   if (sub === 'modoApp') return [['ventana', 'Ventana'], ['escritorio', 'Escritorio']].map(([m, t]) =>
     ({ accion: 'modo_app', arg: m, texto: m === MODO ? `${t} (actual)` : t, actual: m === MODO, desactivado: m === MODO }));
   if (sub === 'ajustes') return PESTANAS_AJUSTES.map(([id, t]) => ({ accion: 'ajustes', arg: id, texto: t }));

@@ -154,6 +154,16 @@ ventana y en escritorio.
   mitad del turno y el director cancela el saludo si el estado no es idle ("cancelado (estado
   thinking)"); `hacerGesto` del 3D espera a que calle (como mucho 20 s). Pendiente:
   las emociones nuevas solo se midieron con Groq.
+- **Distancia en la ventana** (2026-11-29, pedido de Esteban: «se ve muy pequeña; que me la acerque, no
+  un zoom de la ventana»): preferencia `avatar.tamanos` ({ruta del modelo: factor 0,5-2}, cada modelo
+  la suya). Acercar = perspectiva sobre el suelo del cuadro: a f veces el tamaño, los pies quedan a f
+  veces su distancia al horizonte (`CONFIG.escena.horizonte`, {u 0,5, v 0,44}, estimado de las tablas
+  del suelo; `piesEscena()`/`tamanoModelo()` en `ws.js`, los usan `encuadreEscenaVentana` del 3D y
+  `_l2dEncuadrar`). Contrato nuevo `motor.reencuadrar()`. Clic derecho de la ventana: «Distancia ▸
+  Acercar / Alejar / Distancia normal» (±10 %, el menú se queda abierto); panel → Avatar: «Cercanía en
+  la ventana». En el escritorio, «Tamaño ▸» del clic derecho cambia `escritorio.tamano` (60-160 %, el
+  de siempre). Verificado en el anidado: 70/100/140/200 % con el privado y 100/150/200 % con Lili (al
+  200 % se ve de los muslos para arriba), el menú con clics reales (100 → 110 → 120 %), 0 errores.
   `tests/test_live2d.py` vigila la separación común/motor y el contrato.
 - **Banco de pruebas de la F1** (fuera del repo): el Hyprland anidado **deja de dibujar
   cuando su ventana no está a la vista** en la sesión real (la página avisa «sin frames» y

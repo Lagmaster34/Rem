@@ -115,8 +115,32 @@ window.setEstado = s => { estado = s; };
 
 // Preferencias que valen en cualquier modo (tema, volumen); las del avatar de
 // escritorio las recoge escritorio_ui.js por window.__remPrefs.
+// Distancia de cada modelo en el modo ventana (preferencia avatar.tamanos, {ruta: factor}:
+// 1 = la de siempre, 2 = el doble de cerca). Los dos motores la leen al encuadrar
+// (tamanoModelo() y piesEscena()). La cambian el menú del clic derecho («Distancia ▸») y
+// el panel (pestaña Avatar).
+let _tamanosModelo = {};
+function tamanoModelo() { return _tamanosModelo[MODELO_ACTIVO] ?? 1; }
+// Dónde pisa en la imagen de la ventana ({u, v}), con la distancia elegida: más cerca
+// = pies más abajo (y más grande, eso lo pone cada motor con tamanoModelo()).
+function piesEscena() {
+  const E = CONFIG.escena, f = tamanoModelo(), H = E.horizonte ?? { u: 0.5, v: 0.44 };
+  return { u: H.u + (E.pies.u - H.u) * f, v: H.v + (E.pies.v - H.v) * f };
+}
+function pedirTamanoModelo(factor) {
+  const f = Math.round(clamp(factor, 0.5, 2) * 100) / 100;
+  const tamanos = { ..._tamanosModelo };
+  if (Math.abs(f - 1) < 0.001) delete tamanos[MODELO_ACTIVO]; else tamanos[MODELO_ACTIVO] = f;
+  if (_ws?.readyState === WebSocket.OPEN) _ws.send(JSON.stringify({ tipo: 'prefs_set', seccion: 'avatar', cambios: { tamanos } }));
+}
+
 function aplicarPrefsGenerales(seccion, valores) {
   if (!valores) return;
+  if (seccion === 'avatar' && valores.tamanos) {
+    const antes = tamanoModelo();
+    _tamanosModelo = valores.tamanos;
+    if (tamanoModelo() !== antes) { console.log(`[Tamaño] ${MODELO_ACTIVO}: ${Math.round(tamanoModelo() * 100)} %`); motor.reencuadrar(); }
+  }
   if (seccion === 'apariencia' && valores.tema) document.documentElement.dataset.tema = valores.tema;
   if (seccion === 'apariencia') motor.escena?.aplicar(valores);
   if (seccion === 'voz' && typeof valores.volumen === 'number') _audioEl.volume = _sonidoEl.volume = clamp(valores.volumen, 0, 1);

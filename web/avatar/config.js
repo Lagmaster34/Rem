@@ -80,6 +80,11 @@ const CONFIG = {
     // sin pelo) en fracción del alto de la imagen.
     pies: { u: 0.47, v: 0.885 },
     alturaImagen: 0.50,
+    // Horizonte del cuadro (donde convergen las tablas del suelo, a la altura del
+    // alféizar) y su punto de fuga horizontal. Acercarla o alejarla (Distancia ▸,
+    // preferencia avatar.tamanos) la mueve por el suelo con perspectiva: a f veces el
+    // tamaño, sus pies quedan a f veces la distancia al horizonte (ver piesEscena(), ws.js).
+    horizonte: { u: 0.5, v: 0.44 },
     tobilloSobreSuelo: 0.05,   // el hueso del pie es el tobillo: la suela queda esta fracción de la altura más abajo
     camaraPitchGrados: 7,      // la cámara mira un poco hacia abajo, como la del cuadro
     zoomFondo: 1.03,           // margen para el parallax (el fondo nunca enseña su borde)

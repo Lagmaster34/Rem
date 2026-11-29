@@ -967,6 +967,28 @@ function pintarAvatar(cuerpo) {
   mod.appendChild(fila('modelo', 'vrm', 'Modelo 3D', P.motor === 'vrm' ? 'El que se ve ahora.' : null, selModelo('vrm', 'vrm')));
   mod.appendChild(fila('modelo', 'live2d', 'Modelo Live2D', P.motor === 'live2d' ? 'El que se ve ahora.' : null,
                        selModelo('live2d', 'live2d')));
+  // Cercanía en la ventana del modelo que se ve (avatar.tamanos: {ruta: factor}; cada modelo
+  // guarda la suya). También desde el clic derecho de la ventana, «Distancia ▸».
+  const visible = P.motor === 'live2d' ? P.live2d : P.vrm;
+  const tamanos = estado.prefs.avatar?.tamanos ?? {};
+  const caja = el('span', 'rango');
+  const r = el('input', 'deslizador');
+  Object.assign(r, { type: 'range', min: 0.5, max: 2, step: 0.05, value: tamanos[visible] ?? 1 });
+  r.dataset.foco = 'avatar.tamanos';
+  r.disabled = !estado.conectado;
+  const pctTam = v => `${Math.round(v * 100)} %`;
+  const valorTam = el('span', 'valor-rango', pctTam(Number(r.value)));
+  r.addEventListener('input', () => { valorTam.textContent = pctTam(Number(r.value)); });
+  r.addEventListener('change', () => {
+    const nuevos = { ...tamanos };
+    const v = Math.round(Number(r.value) * 100) / 100;
+    if (Math.abs(v - 1) < 0.001) delete nuevos[visible]; else nuevos[visible] = v;
+    aplicarCambio('avatar', { tamanos: nuevos }, 'tamanos').catch(() => {});
+  });
+  caja.append(r, valorTam);
+  mod.appendChild(fila('avatar', 'tamanos', 'Cercanía en la ventana',
+    'Acerca o aleja al modelo que se ve ahora por el suelo del cuarto (más cerca = más grande y más abajo); '
+    + 'cada modelo guarda la suya. En el escritorio, el tamaño está en la pestaña Escritorio.', caja));
 
   const t = tarjeta(cuerpo, 'Comportamiento en el escritorio', null);
   avisoSoloEscritorio(t);

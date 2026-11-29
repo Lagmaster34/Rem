@@ -251,9 +251,10 @@ function encuadreEscenaVentana() {
   _calcularCover();
   const E = CONFIG.escena;
   const fovRad = camera.fov * Math.PI / 180;
-  const pies = _imagenAPantalla(E.pies.u, E.pies.v);
+  const P = window.piesEscena?.() ?? E.pies;   // con la distancia elegida (ws.js)
+  const pies = _imagenAPantalla(P.u, P.v);
   // Alto que tiene que ocupar (fracción de la pantalla) el tramo head->pies.
-  const fracAlto = E.alturaImagen / _ESC.cover.kv;
+  const fracAlto = E.alturaImagen * (window.tamanoModelo?.() ?? 1) / _ESC.cover.kv;   // tamanoModelo(): ws.js
   const altoVisible = _modeloAlturaCruda / Math.max(0.05, fracAlto);
   const z = altoVisible / (2 * Math.tan(fovRad / 2));
   const pitch = E.camaraPitchGrados * Math.PI / 180;
