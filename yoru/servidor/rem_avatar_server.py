@@ -274,10 +274,13 @@ def _limpiar_audio_viejo():
             pass
 
 
-def enviar_audio(ruta_wav: str, timeline: list) -> bool:
+def enviar_audio(ruta_wav: str, timeline: list, texto: str | None = None) -> bool:
     """Copia `ruta_wav` a tmp_audio/ con un id único y lo anuncia por WebSocket
     junto al timeline de visemes, para que el navegador lo reproduzca y sincronice
     la boca.
+
+    `texto`: lo que dice, tal como se enseña (no la forma para la voz); la
+    ventana lo pinta en una nube cuando ese audio empieza a sonar.
 
     Devuelve True si había al menos un AVATAR conectado (y por tanto se envió a
     todos). Si no hay ninguno — aunque haya otros clientes, p. ej. el panel de
@@ -304,11 +307,14 @@ def enviar_audio(ruta_wav: str, timeline: list) -> bool:
     shutil.copyfile(ruta_wav, destino)
     _marcar_audio_despachado(_duracion_wav(destino, timeline))
 
-    msg = json.dumps({
+    datos = {
         "tipo": "audio",
         "url": f"/tmp_audio/{nombre}",
         "timeline": timeline,
-    })
+    }
+    if texto:
+        datos["texto"] = texto
+    msg = json.dumps(datos)
 
     async def _broadcast():
         with _ws_lock:
@@ -900,7 +906,7 @@ async def _hablar_frase(texto: str, retraso_s: float = 0.0, en_turno: bool = Fal
     # Se vuelve a mirar: la síntesis (si no estaba en caché) da tiempo a que
     # haya empezado una respuesta.
     if r and _motivo_no_decir_frase(en_turno) is None:
-        enviar_audio(*r)
+        enviar_audio(*r, texto=texto)
         print(f"  [Frases] \"{texto}\" con voz", flush=True)
 
 

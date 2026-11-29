@@ -8,6 +8,7 @@
      visible). ?modo=overlay es un alias de escritorio fijado en la esquina. -->
 <script>{ const q = new URLSearchParams(location.search), m = q.get('modo');
   if (m === 'overlay' || m === 'escritorio') document.documentElement.classList.add('escritorio');
+  else document.documentElement.classList.add('escena');   // ventana: escena pintada (web/avatar/ui_ventana.css)
   if (m === 'overlay' || (m === 'escritorio' && q.get('fijo') === '1')) {
     document.documentElement.classList.add('fijado');
     document.documentElement.style.setProperty('--aire-fijo', `${Number(q.get('aire')) || 0}px`);
@@ -68,6 +69,7 @@
 <link rel="stylesheet" href="/web/avatar/temas.css">
 <link rel="stylesheet" href="/web/avatar/panel_chat.css">
 <link rel="stylesheet" href="/web/avatar/escritorio.css">
+<link rel="stylesheet" href="/web/avatar/ui_ventana.css">
 </head>
 <body>
 <!-- El script del avatar vive en web/avatar/ (ver web/avatar/README.md): primero el módulo con
@@ -75,6 +77,7 @@
 <script type="module" src="/web/avatar/dependencias.mjs"></script>
 <script defer src="/web/avatar/config.js"></script>
 <script defer src="/web/avatar/escena.js"></script>
+<script defer src="/web/avatar/escena_ventana.js"></script>
 <script defer src="/web/avatar/modelo.js"></script>
 <script defer src="/web/avatar/cara.js"></script>
 <script defer src="/web/avatar/cuerpo.js"></script>
@@ -84,6 +87,7 @@
 <script defer src="/web/avatar/chat_local.js"></script>
 <script defer src="/web/avatar/panel_chat.js"></script>
 <script defer src="/web/avatar/overlay_ui.js"></script>
+<script defer src="/web/avatar/ui_ventana.js"></script>
 <script defer src="/web/avatar/escritorio_ui.js"></script>
 <script defer src="/web/avatar/menu_ventana.js"></script>
 <script defer src="/web/avatar/ws.js"></script>

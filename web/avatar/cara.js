@@ -122,8 +122,17 @@ function _reportarVoz(reproduciendo) {
   }
 }
 
+// El audio que suena ahora ({url, timeline, texto}): la ventana pinta la nube
+// de su oración al empezar a sonar y la retira cuando acaba (ui_ventana.js).
+let _audioItemActual = null;
+function _terminarItemActual() {
+  if (_audioItemActual) window.__remNubes?.alTerminarAudio(_audioItemActual);
+  _audioItemActual = null;
+}
+
 function _avanzarCola() {
   _audioActivo = false;
+  _terminarItemActual();
   _timeline = [];
   if (_audioPlayQueue.length > 0) {
     _reproducirSiguienteDeCola();
@@ -143,6 +152,10 @@ _audioEl.addEventListener('playing', () => {
   console.log('[Lipsync] evento "playing" ->', _audioEl.src);
   _audioActivo = true;
   estado = 'talking';
+  if (_audioItemActual && !_audioItemActual.sonando) {
+    _audioItemActual.sonando = true;
+    window.__remNubes?.alSonarAudio(_audioItemActual);
+  }
   // Suena de verdad: cierra la medición de latencia del push-to-talk en el
   // servidor (voz_estado se manda antes, al RECIBIR el audio).
   if (_ws && _ws.readyState === WebSocket.OPEN) _ws.send(JSON.stringify({ tipo: 'voz_sonando' }));
@@ -490,9 +503,9 @@ function _escribirVisemes(activos) {
 }
 
 // Encola audio+timeline recibidos por WS; reproduce en orden, nunca solapa frases.
-function encolarAudio(url, timeline) {
+function encolarAudio(url, timeline, texto = '') {
   _reportarVoz(true);
-  _audioPlayQueue.push({ url, timeline });
+  _audioPlayQueue.push({ url, timeline, texto });
   if (!_audioPlaying) _reproducirSiguienteDeCola();
 }
 
@@ -500,6 +513,7 @@ function _reproducirSiguienteDeCola() {
   const siguiente = _audioPlayQueue.shift();
   if (!siguiente) { _audioPlaying = false; return; }
   _audioPlaying = true;
+  _audioItemActual = siguiente;
 
   _timeline    = siguiente.timeline || [];
   _timelineIdx = 0;

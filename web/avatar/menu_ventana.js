@@ -2,7 +2,7 @@
 // escritorio vive en escritorio_ui.js, con más opciones). Script clásico:
 // comparte el ámbito global con el resto de web/avatar/ (ver web/avatar/README.md).
 //
-// Solo sobre la zona 3D: dentro del panel de chat se deja el menú de WebKit
+// Solo sobre la escena: dentro del historial y la burbuja de entrada se deja el menú de WebKit
 // (copiar y pegar). preventDefault() en el evento contextmenu cancela el menú
 // de WebKit; el de la página se monta con las mismas clases que el del
 // escritorio (web/avatar/escritorio.css, que ya se carga en todos los modos).
@@ -71,7 +71,7 @@ function crearMenuVentana() {
   }
 
   document.addEventListener('contextmenu', e => {
-    if (e.target.closest?.('#chat-panel')) return;   // ahí, el de WebKit (copiar/pegar)
+    if (e.target.closest?.('#chat-panel, #vt-entrada')) return;   // ahí, el de WebKit (copiar/pegar)
     e.preventDefault();
     if (e.target.closest?.('#esc-menu')) return;
     abrir(e.clientX, e.clientY);

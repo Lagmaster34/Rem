@@ -98,9 +98,8 @@ setInterval(() => {
 function _frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   if (_modeloCambioPendiente && !hayVozSonando()) cambiarModelo(_modeloCambioPendiente);
-  if (!vrm) { renderer.render(scene, camera); return; }
-
   const t = clock.getElapsedTime();
+  if (!vrm) { if (ES_ESCRITORIO) renderer.render(scene, camera); else dibujarVentana(dt, t); return; }
 
   // Detectar cambio de estado
   if (estado !== prevEstado) {
@@ -171,7 +170,9 @@ function _frame() {
   // puesto ahí (por eso la vía de fallback se aplica ANTES, ver aplicarVisemesPreUpdate).
   aplicarVisemesPostUpdate(dt);
 
-  if (!_renderPausado) renderer.render(scene, camera);
+  // Ventana: interfaz que sigue a la cabeza (nubes) y la escena pintada.
+  if (!ES_ESCRITORIO) { actualizarUiVentana(dt); dibujarVentana(dt, t); }
+  else if (!_renderPausado) renderer.render(scene, camera);
 }
 animate();
 
@@ -183,6 +184,6 @@ window.addEventListener('resize', () => {
   aplicarTamanoRender();
   // anchorX/anchorY son fracciones normalizadas — se preservan solas. Solo hay
   // que recalcular a qué coordenada de mundo corresponden con el nuevo aspect
-  // (y reposicionar el suelo synthwave si está activo).
+  // (en ventana, también dónde cae el suelo del fondo pintado).
   recalcularEncuadre();
 });

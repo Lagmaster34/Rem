@@ -107,13 +107,15 @@ class TurnoHabla:
             log(f"primer audio enviado a los {self.t_primer_audio - self.t_inicio:.2f}s{extra}")
 
 
-async def decir(texto):
+async def decir(texto, mostrar=None):
     """Sintetiza una oración y la manda al avatar (enviar_audio, con fallback
     local a sounddevice si no hay cliente WS conectado). La síntesis corre en
     un hilo aparte (asyncio.to_thread): es CPU bloqueante, y en el loop
     principal frenaría también al productor (el turno de LLM consumiendo el
     siguiente chunk). Devuelve True si el audio se entregó (por WS o local),
-    para que el llamador pueda medir "tiempo hasta el primer audio"."""
+    para que el llamador pueda medir "tiempo hasta el primer audio".
+    `mostrar`: la oración tal como se enseña (texto es la forma para la voz);
+    va con el audio para la nube de diálogo de la ventana."""
     log(f'hablando: "{texto}"')
     t0 = time.perf_counter()
     audio, sr, timeline, con_alineacion = await asyncio.to_thread(sintetizar, texto)
@@ -129,13 +131,13 @@ async def decir(texto):
     try:
         sf.write(ruta, audio, sr, subtype="PCM_16")
 
-        enviado = enviar_audio(ruta, timeline)
+        enviado = enviar_audio(ruta, timeline, mostrar)
         if not enviado:
             log(f"esperando cliente WS conectado (máx {ESPERA_CLIENTE_S:.0f}s)...")
             t_limite = time.time() + ESPERA_CLIENTE_S
             while time.time() < t_limite and not enviado:
                 await asyncio.sleep(0.3)
-                enviado = enviar_audio(ruta, timeline)
+                enviado = enviar_audio(ruta, timeline, mostrar)
 
         if enviado:
             log("enviado por WebSocket — el avatar reproduce por su cuenta")
@@ -174,9 +176,10 @@ async def worker_habla(cola):
         if item is None:
             cola.task_done()
             break
-        oracion, estado = item
+        # (voz, turno) o (voz, turno, texto a enseñar)
+        oracion, estado, *resto = item
         try:
-            entregado = await decir(oracion)
+            entregado = await decir(oracion, resto[0] if resto else None)
             if entregado and estado is not None:
                 estado.marcar_primer_audio()
         except Exception as e:

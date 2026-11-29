@@ -35,7 +35,8 @@ Diferencias con el módulo único que hay que tener presentes al editar:
 |---|---|
 | `dependencias.mjs` | Imports de three, GLTFLoader, three-vrm y three-vrm-animation (vendorizados) |
 | `config.js` | Modo (ventana/escritorio) y `FIJADO` (escritorio fijado en la esquina), `CONFIG` y selección de modelo |
-| `escena.js` | Renderer, escena, estado global, encuadre y suelo synthwave |
+| `escena.js` | Renderer, escena, estado global y encuadre (en ventana lo delega en `escena_ventana.js`) |
+| `escena_ventana.js` | Solo ventana: el cuarto pintado (noche/atardecer por la hora, fundido), Yoru de pie sobre su suelo con sombra de contacto, parallax, luces a juego y el post-procesado (calidad alta/baja) |
 | `modelo.js` | Carga del VRM, cambio de modelo en caliente, helpers de huesos/expresiones |
 | `cara.js` | Expresiones, parpadeo y lipsync |
 | `cuerpo.js` | Mirada, springs, pose procedural, ruido Perlin, peso, saccades, dedos |
@@ -43,9 +44,10 @@ Diferencias con el módulo único que hay que tener presentes al editar:
 | `director.js` | Director de animación: ruleta de reposo, bailes, saludo, emoción |
 | `bucle.js` | `animate()` y resize |
 | `chat_local.js` | Anfitrión del panel de chat en la página del avatar + disparo manual de clips |
-| `panel_chat.js` / `panel_chat.css` | Panel de chat (ventana vieja y `web/rem_chat_ventana.html`); lo que depende del avatar lo da `anfitrionChat()` |
+| `panel_chat.js` / `panel_chat.css` | Panel de chat (el historial de la ventana y `web/rem_chat_ventana.html`); lo que depende del avatar lo da `anfitrionChat()`; devuelve un control para montarlo en otra disposición |
+| `ui_ventana.js` / `ui_ventana.css` | Solo ventana: barra de iconos, burbuja de entrada, historial (Ctrl+H), aviso breve y nubes de diálogo junto a la cabeza |
 | `chat_remoto.js` | Solo `web/rem_chat_ventana.html`: su WebSocket (rol `chat`) y su anfitrión |
-| `overlay_ui.js` | Caja de texto e indicador del escritorio fijado en la esquina (el antiguo modo overlay); en ventana monta el panel de chat |
+| `overlay_ui.js` | Caja de texto e indicador del escritorio fijado en la esquina (el antiguo modo overlay) |
 | `escritorio_ui.js` / `escritorio.css` | Modo escritorio: inclinación al arrastrar, región de clic, reacciones, botones, menú, burbuja y fijar en la esquina |
 | `menu_ventana.js` | Menú del clic derecho de la ventana (cambiar de modo, abrir panel, cerrar) |
 | `temas.css` | Los tres temas (Synthwave, Cristal, Yoru) como tokens `--t-*`; los usan el chat, el escritorio y `web/rem_panel.html` |

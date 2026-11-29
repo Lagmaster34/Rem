@@ -119,6 +119,6 @@ function crearCajaTexto(aPython) {
     },
   };
 }
-// Ventana: el panel de chat de siempre. Escritorio: su interfaz (con esta caja)
-// la monta web/avatar/escritorio_ui.js; el chat completo va en una ventana aparte.
-if (!ES_ESCRITORIO) crearPanelChat();
+// Ventana: su interfaz (barra, burbuja de entrada, historial y nubes) la monta
+// web/avatar/ui_ventana.js. Escritorio: la suya (con esta caja), escritorio_ui.js;
+// el chat completo va en una ventana aparte.

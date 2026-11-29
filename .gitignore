@@ -70,3 +70,8 @@ preferencias.json.tmp
 # Nerumi (no redistribuible), tabla de equivalencias, prototipos. Ver CLAUDE.md,
 # "Nota de traspaso".
 notas_fase2/
+
+# Fondos pintados de la escena del modo ventana (web/avatar/escena_ventana.js):
+# imágenes del usuario, solo locales (ver web/fondos/README.md). Sin ellas, fondo plano.
+web/fondos/*
+!web/fondos/README.md

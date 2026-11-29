@@ -156,6 +156,12 @@ aire_lateral = 90
 # "synthwave" (cian y violeta), "cristal" (gris translúcido) o "yoru" (negro y morado).
 # El panel de control lo pisa (pestaña Apariencia).
 tema = "synthwave"
+# Escena pintada del modo ventana: fondo "auto" (atardecer de 17 a 19 h, noche el
+# resto), "noche" o "atardecer"; y calidad "alta" (post-procesado: contorno,
+# color y papel) o "baja" (sin él). Los dos se cambian también en la ventana
+# (fondo) y en el panel de control (pestaña Apariencia).
+escena = "auto"
+calidad = "alta"
 
 
 [escritorio]

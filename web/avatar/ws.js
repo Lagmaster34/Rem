@@ -35,7 +35,7 @@ let _modelosLista = [];   // modelos_lista del servidor (models/vrm/)
       const d = JSON.parse(e.data);
       if (d.tipo === 'audio') {
         console.log('[Lipsync] mensaje de audio recibido, url=', d.url, '| eventos de timeline:', d.timeline?.length);
-        encolarAudio(d.url, d.timeline);
+        encolarAudio(d.url, d.timeline, typeof d.texto === 'string' ? d.texto : '');
       } else if (d.tipo === 'chat_delta') {
         window.__remChat?.onDelta(d.texto ?? '');
       } else if (d.tipo === 'chat_done') {
@@ -109,6 +109,7 @@ window.setEstado = s => { estado = s; };
 function aplicarPrefsGenerales(seccion, valores) {
   if (!valores) return;
   if (seccion === 'apariencia' && valores.tema) document.documentElement.dataset.tema = valores.tema;
+  if (seccion === 'apariencia' && typeof aplicarPrefsEscena === 'function') aplicarPrefsEscena(valores);
   if (seccion === 'voz' && typeof valores.volumen === 'number') _audioEl.volume = _sonidoEl.volume = clamp(valores.volumen, 0, 1);
   window.__remPrefs?.(seccion, valores);
 }

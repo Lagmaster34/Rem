@@ -1,0 +1,247 @@
+/* web/avatar/ui_ventana.css — interfaz del modo VENTANA (web/avatar/ui_ventana.js):
+   barra de iconos, burbuja de entrada, historial, aviso breve y nubes de diálogo.
+   Solo aplica con <html class="escena"> (la pone web/rem_avatar.html en ventana).
+   Colores propios, cálidos y suaves, para casar con el cuarto pintado; con
+   <html data-escena="atardecer"> se calientan un poco más. El historial y la
+   burbuja siguen usando los tokens del tema (web/avatar/temas.css). */
+
+html.escena {
+  --vt-fuente: "Nunito", "Quicksand", "Varela Round", "Rubik", "M PLUS Rounded 1c", system-ui, sans-serif;
+  --vt-cristal: rgba(30, 22, 44, 0.62);
+  --vt-cristal-borde: rgba(255, 236, 214, 0.16);
+  --vt-icono: #efe3f6;
+  --vt-icono-activo: #ffd9a8;
+  --vt-nube: #fff8ef;
+  --vt-nube-texto: #3a2a48;
+  --vt-nube-sombra: rgba(28, 14, 44, 0.42);
+  --vt-usuario: #e9e0ff;
+  --vt-usuario-texto: #2e2546;
+  --vt-error: #ffe3e3;
+  --vt-error-texto: #6b1f2c;
+  --vt-error-borde: #d9566c;
+}
+html.escena[data-escena="atardecer"] {
+  --vt-cristal: rgba(52, 26, 34, 0.55);
+  --vt-nube: #fff4e6;
+  --vt-nube-texto: #47291f;
+  --vt-nube-sombra: rgba(60, 22, 18, 0.40);
+  --vt-usuario: #ffe6d2;
+  --vt-usuario-texto: #4a2a20;
+}
+
+/* ── Barra de iconos, arriba a la derecha ── */
+#vt-barra {
+  position: fixed; top: 12px; right: 12px; z-index: 30;
+  display: flex; align-items: center; gap: 2px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--vt-cristal);
+  border: 1px solid var(--vt-cristal-borde);
+  box-shadow: 0 6px 22px -8px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(8px);
+  font-family: var(--vt-fuente);
+}
+.vt-sep { width: 1px; height: 20px; margin: 0 3px; background: var(--vt-cristal-borde); }
+.vt-btn {
+  position: relative;
+  appearance: none; border: none; background: transparent;
+  width: 34px; height: 34px; border-radius: 11px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--vt-icono); cursor: pointer;
+  font: inherit; font-size: 12px; font-weight: 800; letter-spacing: 0.02em;
+  transition: background .15s ease, color .15s ease, transform .12s ease;
+}
+.vt-btn:hover { background: rgba(255, 240, 225, 0.12); }
+.vt-btn:active { transform: scale(0.92); }
+.vt-btn:focus-visible { outline: 2px solid var(--vt-icono-activo); outline-offset: 1px; }
+.vt-btn.activo { color: var(--vt-icono-activo); background: rgba(255, 210, 160, 0.16); }
+.vt-btn.apagado { color: rgba(239, 227, 246, 0.5); }
+.vt-modo span {
+  padding: 2px 7px; border-radius: 8px;
+  border: 1.5px solid currentColor; line-height: 1.1;
+}
+.vt-modo.eco { color: var(--vt-icono-activo); }
+
+/* Tooltips (data-tip), debajo del icono. */
+[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute; top: calc(100% + 8px); right: 0;
+  width: max-content; max-width: 260px;
+  padding: 5px 9px; border-radius: 9px;
+  background: rgba(24, 16, 34, 0.94); color: #f6eefb;
+  font: 600 12px/1.35 var(--vt-fuente); letter-spacing: 0; white-space: normal; text-align: left;
+  box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.6);
+  opacity: 0; transform: translateY(-3px); pointer-events: none;
+  transition: opacity .15s ease .35s, transform .15s ease .35s;
+  z-index: 40;
+}
+[data-tip]:hover::after, [data-tip]:focus-visible::after { opacity: 1; transform: none; }
+#vt-entrada [data-tip]::after { top: auto; bottom: calc(100% + 8px); }
+
+/* Lista de modelos (la del panel de siempre, dentro de un desplegable). */
+.vt-pop {
+  position: absolute; top: calc(100% + 8px); right: 0;
+  width: min(380px, calc(100vw - 24px)); max-height: 50vh; overflow: auto;
+  padding: 6px; border-radius: 14px;
+  background: var(--t-flotante); border: 1px solid var(--vt-cristal-borde);
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.6);
+  font-family: var(--vt-fuente); color: var(--t-texto);
+}
+.vt-pop[hidden] { display: none; }
+.vt-pop #chat-modelos { border: none; padding: 0; background: transparent; }
+.vt-pop .modelo-item { font: inherit; font-size: 13px; }
+
+/* ── Aviso breve (modelo cargado, modo...), arriba al centro ── */
+#vt-aviso {
+  position: fixed; top: 14px; left: 50%; z-index: 35;
+  transform: translate(-50%, -8px);
+  max-width: min(520px, calc(100vw - 260px));
+  padding: 7px 14px; border-radius: 999px;
+  background: rgba(24, 16, 34, 0.86); border: 1px solid var(--vt-cristal-borde);
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.6);
+  color: #f6eefb; font: 700 13px/1.3 var(--vt-fuente);
+  opacity: 0; pointer-events: none;
+  transition: opacity .25s ease, transform .25s ease;
+}
+#vt-aviso.visible { opacity: 1; transform: translate(-50%, 0); }
+
+/* ── Burbuja de entrada, abajo a la derecha ── */
+#vt-entrada {
+  position: fixed; right: 16px; bottom: 16px; z-index: 30;
+  display: flex; align-items: center; justify-content: flex-end;
+  font-family: var(--vt-fuente);
+}
+#vt-abrir {
+  position: relative;
+  appearance: none; border: 1px solid var(--vt-cristal-borde);
+  width: 52px; height: 52px; border-radius: 26px 26px 8px 26px;
+  background: var(--vt-cristal); color: var(--vt-icono);
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+  box-shadow: 0 8px 22px -8px rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(8px);
+  transition: transform .18s cubic-bezier(.3, 1.4, .5, 1), background .15s ease;
+}
+#vt-abrir:hover { transform: scale(1.06); background: rgba(52, 38, 72, 0.72); }
+#vt-abrir svg { width: 24px; height: 24px; }
+#vt-entrada.abierta #vt-abrir { display: none; }
+
+html.escena #vt-entrada #chat-inputbar {
+  display: none;
+  width: min(420px, 48vw, calc(100vw - 32px));   /* estrecha: los pies de Yoru quedan a la izquierda */
+  padding: 7px 7px 7px 14px;
+  gap: 6px;
+  border-radius: 24px 24px 8px 24px;
+  border: 1px solid var(--vt-cristal-borde);
+  background: var(--vt-cristal);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.65);
+  transform-origin: bottom right;
+}
+html.escena #vt-entrada.abierta #chat-inputbar { display: flex; animation: vt-abrir-entrada .22s cubic-bezier(.3, 1.3, .5, 1); }
+html.escena #vt-entrada #chat-input {
+  background: transparent; border: none; box-shadow: none;
+  color: #f8f0fb; font: 600 14px var(--vt-fuente);
+}
+html.escena #vt-entrada #chat-input::placeholder { color: rgba(240, 225, 245, 0.55); }
+html.escena #vt-entrada #chat-paleta { font-family: var(--vt-fuente); border-radius: 14px; }
+@keyframes vt-abrir-entrada {
+  from { opacity: 0; transform: scale(0.6, 0.8); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ── Historial: el panel de chat de siempre, flotante y cerrado por defecto ── */
+html.escena #chat-panel.vt-historial {
+  top: 60px; right: 12px; bottom: 84px; height: auto;
+  width: min(420px, calc(100vw - 24px)); min-width: 0;
+  border-radius: 18px;
+  border: 1px solid var(--vt-cristal-borde);
+  background: color-mix(in srgb, var(--t-fondo) 88%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 18px 40px -14px rgba(0, 0, 0, 0.7);
+  font-family: var(--vt-fuente);
+  z-index: 25;
+  opacity: 0; transform: translateX(16px) scale(0.98); pointer-events: none; visibility: hidden;
+  transition: opacity .2s ease, transform .2s ease, visibility 0s linear .2s;
+}
+html.escena #chat-panel.vt-historial.abierto {
+  opacity: 1; transform: none; pointer-events: auto; visibility: visible;
+  transition: opacity .2s ease, transform .2s ease;
+}
+html.escena #chat-panel.vt-historial #chat-header { display: none; }
+html.escena #chat-panel.vt-historial #chat-messages { padding-top: 14px; }
+
+/* ── Nubes de diálogo ── */
+#vt-nubes { position: fixed; inset: 0; pointer-events: none; z-index: 20; }
+#vt-nubes-entrada {
+  position: fixed; right: 18px; bottom: 80px; z-index: 28; pointer-events: none;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+  max-width: min(360px, calc(100vw - 36px));
+}
+.vt-nube { font-family: var(--vt-fuente); }
+#vt-nubes .vt-nube { position: absolute; left: 0; top: 0; will-change: transform; }
+.vt-nube-cuerpo {
+  position: relative;
+  padding: 10px 16px 11px;
+  font-size: 15px; font-weight: 700; line-height: 1.38;
+  overflow-wrap: anywhere;
+  animation: vt-nube-entra .42s cubic-bezier(.34, 1.56, .64, 1) both;
+}
+.vt-nube.saliendo .vt-nube-cuerpo { animation: vt-nube-sale .45s ease forwards; }
+
+/* Yoru: nube blanca cálida, bordes irregulares y "bolitas" de cola hacia la cabeza. */
+.vt-nube.yoru .vt-nube-cuerpo, .vt-nube.pensando .vt-nube-cuerpo {
+  color: var(--vt-nube-texto);
+  background: var(--vt-nube);
+  border-radius: 26px 30px 28px 24px / 24px 28px 26px 30px;
+  box-shadow: 0 8px 20px -6px var(--vt-nube-sombra), inset 0 -3px 0 rgba(120, 80, 140, 0.08);
+}
+/* Bultos de nube por arriba (decorativos). */
+.vt-nube.yoru .vt-nube-cuerpo::before {
+  content: ""; position: absolute; left: 18%; top: -7px; width: 30px; height: 18px;
+  border-radius: 50%; background: var(--vt-nube);
+  box-shadow: 34px 3px 0 -2px var(--vt-nube);
+  z-index: -1;
+}
+/* La cola: dos bolitas que bajan hacia la boca (solo la nube más cercana). */
+.vt-nube.cola-izq .vt-nube-cuerpo::after, .vt-nube.cola-der .vt-nube-cuerpo::after {
+  content: ""; position: absolute; bottom: -4px; width: 13px; height: 13px; border-radius: 50%;
+  background: var(--vt-nube);
+  box-shadow: 0 4px 8px -3px var(--vt-nube-sombra);
+}
+.vt-nube.cola-izq .vt-nube-cuerpo::after { left: -15px; box-shadow: -11px 9px 0 -4px var(--vt-nube), 0 4px 8px -3px var(--vt-nube-sombra); }
+.vt-nube.cola-der .vt-nube-cuerpo::after { right: -15px; box-shadow: 11px 9px 0 -4px var(--vt-nube), 0 4px 8px -3px var(--vt-nube-sombra); }
+
+.vt-nube.pensando .vt-nube-cuerpo {
+  padding: 4px 14px 8px; font-size: 22px; letter-spacing: 0.12em;
+  animation: vt-nube-entra .42s cubic-bezier(.34, 1.56, .64, 1) both, vt-pensando 1.2s ease-in-out .42s infinite;
+}
+
+/* El usuario: más pequeña, lila, junto a la burbuja de entrada. */
+.vt-nube.usuario .vt-nube-cuerpo {
+  font-size: 13px; padding: 7px 13px 8px;
+  color: var(--vt-usuario-texto); background: var(--vt-usuario);
+  border-radius: 20px 20px 6px 20px;
+  box-shadow: 0 6px 14px -6px rgba(20, 10, 40, 0.5);
+}
+/* Errores: rectangular, rosa con borde discontinuo y aviso: no es Yoru hablando. */
+.vt-nube.error .vt-nube-cuerpo {
+  font-size: 13px; font-weight: 700; padding: 8px 13px;
+  color: var(--vt-error-texto); background: var(--vt-error);
+  border: 1.5px dashed var(--vt-error-borde); border-radius: 10px;
+  box-shadow: 0 6px 14px -6px rgba(60, 10, 20, 0.5);
+}
+
+@keyframes vt-nube-entra {
+  0%   { opacity: 0; transform: translateY(8px) scale(0.55); }
+  60%  { opacity: 1; transform: translateY(-2px) scale(1.06); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes vt-nube-sale {
+  to { opacity: 0; transform: translateY(-14px) scale(0.97); }
+}
+@keyframes vt-pensando { 50% { transform: translateY(-3px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .vt-nube-cuerpo, .vt-nube.saliendo .vt-nube-cuerpo, html.escena #vt-entrada.abierta #chat-inputbar { animation-duration: .01s; }
+  .vt-nube.pensando .vt-nube-cuerpo { animation: none; }
+}

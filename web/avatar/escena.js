@@ -1,4 +1,4 @@
-// web/avatar/escena.js — renderer y escena, estado global, encuadre responsivo y suelo synthwave.
+// web/avatar/escena.js — renderer y escena, estado global y encuadre responsivo.
 // Parte del script del avatar que antes vivía entero dentro de web/rem_avatar.html
 // (un solo <script type="module">). Es un script CLÁSICO, no un módulo: todas
 // las partes comparten el ámbito global (los let/const/function de nivel
@@ -10,10 +10,9 @@
 // ═══════════════════════════════════════════════════
 // RENDERER + ESCENA
 // ═══════════════════════════════════════════════════
-// Opaco: la ventana de rem_chat.py no es transparente (a diferencia del
-// overlay eliminado). El color de fondo real lo fija crearSueloSynthwave().
-// En escritorio el canvas es transparente (alpha) para que se vea el escritorio
-// detrás; sin suelo ni fondo de escena (ver crearSueloSynthwave, no se llama).
+// Opaco en ventana: el fondo es el cuarto pintado, que dibuja
+// web/avatar/escena_ventana.js (con el post-procesado). En escritorio el canvas
+// es transparente (alpha) para que se vea el escritorio detrás.
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: ES_TRANSPARENTE });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 if (ES_TRANSPARENTE) renderer.setClearColor(0x000000, 0);
@@ -62,9 +61,6 @@ const scene = new THREE.Scene();
 // Cámara tipo teleobjetivo — plano medio VTuber.
 // Posición/lookAt reales los fija recalcularEncuadre() una vez medido el modelo;
 // esto es solo un placeholder razonable para el primer frame antes de esa carga.
-// far=45: la línea de horizonte del suelo synthwave queda a
-// camera.position.z + CONFIG.suelo.tamano/2 (~27u con los valores por
-// defecto) — con far=20 la cámara la recortaba directo, invisible sin error.
 const camera = new THREE.PerspectiveCamera(CONFIG.camera.fov, window.innerWidth / window.innerHeight, 0.1, 45);
 camera.position.set(0, 0, 1.6);
 camera.lookAt(0, 0, 0);
@@ -72,8 +68,10 @@ camera.lookAt(0, 0, 0);
 // Inspección manual desde la consola del navegador (window.__rem.vrm, .scene, .camera).
 window.__rem = { vrm: null, scene, camera };
 
-// Iluminación tipo estudio de stream
-scene.add(new THREE.AmbientLight(CONFIG.lighting.ambient.color, CONFIG.lighting.ambient.intensity));
+// Iluminación tipo estudio de stream (escritorio). En ventana las mismas cuatro
+// luces toman los valores de la escena pintada (CONFIG.escena.luces), fundidos
+// al cambiar de fondo: ver _aplicarLucesEscena en escena_ventana.js.
+const ambientLight = new THREE.AmbientLight(CONFIG.lighting.ambient.color, CONFIG.lighting.ambient.intensity); scene.add(ambientLight);
 const keyLight  = new THREE.DirectionalLight(CONFIG.lighting.key.color,  CONFIG.lighting.key.intensity);  keyLight.position.set(...CONFIG.lighting.key.pos);   scene.add(keyLight);
 const fillLight = new THREE.DirectionalLight(CONFIG.lighting.fill.color, CONFIG.lighting.fill.intensity); fillLight.position.set(...CONFIG.lighting.fill.pos); scene.add(fillLight);
 const rimLight  = new THREE.DirectionalLight(CONFIG.lighting.rim.color,  CONFIG.lighting.rim.intensity);  rimLight.position.set(...CONFIG.lighting.rim.pos);   scene.add(rimLight);
@@ -101,22 +99,9 @@ let _modeloAnchoLocal = 0;        // solo fijado: ancho del cuerpo con brazos (m
 let _modeloAlturaBox3 = 0;        // guardada solo para el log comparativo
 let _medirHuesosPendiente = false; // se remide con huesos en el frame siguiente a la carga
 let _modeloPositionY = 0;
+let _modeloAlturaCruda = 1.5 / 1.18;  // head a los pies, sin el margen del pelo (encuadre de la ventana)
 
 const worldX = n => (n - 0.5) * _anchoVisible;
-
-// El panel de chat tapa el CONFIG.chat.anchoFrac derecho de la ventana — el
-// área 3D realmente visible es más angosta que window.innerWidth. worldX()
-// de arriba sigue midiendo en fracciones del CANVAS COMPLETO (a propósito:
-// camera.aspect tiene que seguir atado al tamaño real del render, si no la
-// imagen se distorsiona) — esta función devuelve qué fracción del canvas
-// completo ocupa el área 3D visible, para convertir un anchorX pensado
-// "dentro de esa área" (0=su borde izquierdo, 1=su borde derecho, justo
-// donde empieza el panel) a la fracción real del canvas completo que
-// worldX() espera.
-function fraccionAreaVisible3D() {
-  if (ES_TRANSPARENTE) return 1;  // sin panel: toda la superficie es área 3D
-  return 1 - CONFIG.chat.anchoFrac;
-}
 
 // Anclas de encuadre del modo activo: en ventana CONFIG.pet; en escritorio las
 // de CONFIG.escritorio.encuadre, o fijado las de CONFIG.fijo.encuadre (mismos
@@ -140,6 +125,7 @@ function aplicarMedidaEncuadre() {
   _modeloAlturaLocal = medida.altura;
   _modeloCentroLocal = medida.centro;
   _modeloAnchoLocal = medida.ancho ?? 0;
+  _modeloAlturaCruda = medida.alturaCruda ?? medida.altura / 1.18;
   recalcularEncuadre();
   return true;
 }
@@ -233,6 +219,8 @@ function medirMedioCuerpo() {
 }
 
 function recalcularEncuadre() {
+  // Ventana: Yoru de pie sobre el suelo del cuarto pintado, a toda la ventana.
+  if (!ES_ESCRITORIO) { encuadreEscenaVentana(); return; }
   const fovRad = camera.fov * Math.PI / 180;
   const ANCLAS = _anclasEncuadre();
 
@@ -265,10 +253,8 @@ function recalcularEncuadre() {
     : _alturaVisible * (0.5 - ANCLAS.anchorY);
   _modeloPositionY = centroObjetivoMundo - _modeloCentroLocal;
 
-  // La X es fija (sin caminata): CONFIG.pet.anchorX, una fracción del ÁREA 3D
-  // VISIBLE (no del canvas completo) — fraccionAreaVisible3D() la convierte a
-  // fracción de canvas completo antes de pasarla a worldX() (ver esa función).
-  const fracXCanvas = ANCLAS.anchorX * fraccionAreaVisible3D();
+  // La X es fija (sin caminata): ANCLAS.anchorX, fracción de la superficie.
+  const fracXCanvas = ANCLAS.anchorX;
   const posX = worldX(fracXCanvas);
   if (vrm) {
     vrm.scene.position.y = _modeloPositionY;
@@ -287,8 +273,8 @@ function recalcularEncuadre() {
   // cámara->Rem es puramente -Z: vista frontal de verdad.
   //
   // Como el punto que mira la cámara siempre proyecta al centro de la
-  // imagen, esto por sí solo centraría a Rem en el medio del CANVAS
-  // COMPLETO — en modo ventana, debajo del panel de chat. setViewOffset()
+  // imagen, esto por sí solo centraría a Rem en el medio de la superficie;
+  // con un anchorX distinto de 0,5 (escritorio: 0,46). setViewOffset()
   // corrige eso sin volver a rotar la cámara (que reintroduciría el
   // ángulo que se acaba de eliminar): es un corrimiento de "lente
   // descentrado" (el mismo truco que un objetivo tilt-shift o un
@@ -301,66 +287,7 @@ function recalcularEncuadre() {
   camera.setViewOffset(window.innerWidth, window.innerHeight, offsetX, 0, window.innerWidth, window.innerHeight);
   camera.updateProjectionMatrix();
 
-  posicionarSuelo(posX);
-
   console.log(`[Encuadre] z=${camera.position.z.toFixed(3)} anchoVisible=${_anchoVisible.toFixed(3)} `
             + `alturaVisible=${_alturaVisible.toFixed(3)} position.y=${_modeloPositionY.toFixed(3)} `
             + `position.x=${posX.toFixed(3)} (anchorX=${ANCLAS.anchorX}) viewOffsetX=${offsetX.toFixed(1)}px`);
 }
-
-// ═══════════════════════════════════════════════════
-// SUELO DE CUADRÍCULA SYNTHWAVE
-// ═══════════════════════════════════════════════════
-// GridHelper + Fog — nada de reflejos ni post-procesado (la GPU de esta
-// máquina ya anda justa compartiendo VRAM con el LLM local, ver
-// CLAUDE.md). La niebla es lo que da la sensación de perspectiva hacia un
-// horizonte, no geometría extra: las líneas lejanas se funden con
-// colorFondo en vez de dibujarse nítidas hasta el infinito.
-let _grid = null, _horizonte = null;
-
-function crearSueloSynthwave() {
-  const cfg = CONFIG.suelo;
-  _grid = new THREE.GridHelper(cfg.tamano, cfg.divisiones, cfg.colorLinea, cfg.colorLinea);
-  _grid.material.transparent = true;
-  _grid.material.opacity = 0.8;
-  scene.add(_grid);
-
-  // Línea de horizonte: más brillante que el resto de la cuadrícula, en el
-  // borde lejano — refuerza el punto de fuga. fog=false para que no se
-  // apague con la distancia como el resto de la cuadrícula: es justo la
-  // marca de "hasta acá se ve", tiene que quedar siempre legible.
-  const mitad = cfg.tamano / 2;
-  const geomHorizonte = new THREE.BufferGeometry().setFromPoints([
-    new THREE.Vector3(-mitad, 0, -mitad),
-    new THREE.Vector3( mitad, 0, -mitad),
-  ]);
-  const matHorizonte = new THREE.LineBasicMaterial({
-    color: cfg.colorHorizonte, transparent: true, opacity: 0.9, fog: false,
-  });
-  _horizonte = new THREE.Line(geomHorizonte, matHorizonte);
-  scene.add(_horizonte);
-
-  scene.fog = new THREE.Fog(cfg.colorFondo, cfg.nieblaCerca, cfg.nieblaLejos);
-  scene.background = new THREE.Color(cfg.colorFondo);
-  renderer.setClearColor(cfg.colorFondo, 1); // opaca — la ventana no es transparente
-
-  console.log('[Suelo] synthwave creado:', cfg);
-}
-
-// Alinea el suelo con los pies de Rem (Y) y con la cámara (X) — se llama
-// desde recalcularEncuadre() cada vez que cambia _modeloPositionY/posX
-// (carga, remedición por huesos, resize). El punto de fuga de la cuadrícula
-// lo determina el eje óptico REAL de la cámara (camera.position.x, no dónde
-// termina apareciendo Rem en pantalla tras el setViewOffset) — como ahora
-// la cámara mira exactamente a posX (ver recalcularEncuadre()), centrar
-// también el suelo en posX pone el punto de fuga justo detrás de Rem, en
-// vez de en el x=0 fijo de antes (que ya no significa nada particular).
-function posicionarSuelo(posX = 0) {
-  if (!_grid) return;
-  const pieY = _modeloPositionY + (_modeloCentroLocal - _modeloAlturaLocal / 2);
-  _grid.position.set(posX, pieY, 0);
-  if (_horizonte) _horizonte.position.set(posX, pieY, 0);
-}
-
-// Escritorio es transparente y sin suelo: nada de cuadrícula, niebla ni fondo.
-if (!ES_TRANSPARENTE) crearSueloSynthwave();

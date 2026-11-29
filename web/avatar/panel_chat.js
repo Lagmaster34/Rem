@@ -20,18 +20,11 @@
 //
 // Anfitrión: { enviar(obj) -> bool, modelos(), modeloActivo(), pedirModelos(),
 //              baile(), setBaile(on), clips(), dispararClip(id) }
-function crearPanelChat(anf = anfitrionChat()) {
-
-  // Única fuente de verdad para el ancho del panel: CONFIG.chat.anchoFrac.
-  // fraccionAreaVisible3D() (encuadre 3D) lee ese mismo número directo de
-  // CONFIG; el CSS del <head> no puede leer CONFIG (vive en el JS de acá
-  // abajo), así que un custom property es el único puente entre los dos —
-  // fijado acá, antes de crear el panel, para que ambos queden atados al
-  // mismo valor sin poder desincronizarse.
-  // (La ventana de chat aparte no carga config.js: ahí el panel ocupa todo.)
-  if (typeof CONFIG !== 'undefined') {
-    document.documentElement.style.setProperty('--chat-panel-width', `${CONFIG.chat.anchoFrac * 100}%`);
-  }
+// opciones.alEnviar(texto): un mensaje escrito salió hacia Yoru (la ventana lo
+// enseña además en una nube).
+// Devuelve un control para quien monte el panel en otra disposición (la
+// ventana lo usa como historial, con su propia barra: web/avatar/ui_ventana.js).
+function crearPanelChat(anf = anfitrionChat(), opciones = {}) {
 
   const panel = document.createElement('div');
   panel.id = 'chat-panel';
@@ -390,6 +383,7 @@ function crearPanelChat(anf = anfitrionChat()) {
       return;
     }
     agregarBurbuja(texto, 'user');
+    opciones.alEnviar?.(texto);
     $input.value = '';
     esperandoRespuesta = true;
     burbujaRemActual = null;
@@ -443,20 +437,22 @@ function crearPanelChat(anf = anfitrionChat()) {
     $voz.textContent = vozActiva ? '🔊' : '🔇';
     $voz.title = vozActiva ? 'Silenciar voz' : 'Activar voz';
   }
-  $voz.addEventListener('click', () => {
+  function alternarVoz() {
     vozActiva = !vozActiva;
     pintarVoz();
     anf.enviar({ tipo: 'voz', activa: vozActiva });
-  });
+  }
+  $voz.addEventListener('click', alternarVoz);
 
-  $reset.addEventListener('click', () => {
+  function borrar() {
     anf.enviar({ tipo: 'reset' });
     $mensajes.innerHTML = '';
     burbujaRemActual = null;
     esperandoRespuesta = false;
     actualizarInputHabilitado();
     setEstadoUI('', '');
-  });
+  }
+  $reset.addEventListener('click', borrar);
 
   // Llamado desde el WebSocket de la página (web/avatar/ws.js o chat_remoto.js) — traduce los
   // tipos del protocolo de chat a cambios concretos del panel.
@@ -569,4 +565,20 @@ function crearPanelChat(anf = anfitrionChat()) {
 
   cerrarPaleta();   // arranca oculta
   $input.focus();
+
+  return {
+    panel, inputbar: panel.querySelector('#chat-inputbar'), input: $input, listaModelos: $modelos,
+    mensajes: $mensajes,
+    modo: () => modoActivo, voz: () => vozActiva, esperando: () => esperandoRespuesta,
+    cambiarModo(m) { if (m !== modoActivo) anf.enviar({ tipo: 'cambiar_modo', modo: m }); },
+    alternarVoz, borrar,
+    alternarModelos(abrir = $modelos.hidden) {
+      $modelos.hidden = !abrir;
+      $btnModelo.classList.toggle('activo', abrir);
+      if (abrir) { pintarModelos(); anf.pedirModelos(); }
+      return abrir;
+    },
+    alternarBaile() { anf.setBaile(!anf.baile()); },
+    sistema: agregarSistema,
+  };
 }

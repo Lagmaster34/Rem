@@ -1,3 +1,74 @@
+# Escena pintada del modo ventana (2026-11-21, rama `feat/escena-ghibli`)
+
+Rama desde `main` (`875547f`). Rediseño visual del modo **ventana**; el modo escritorio no se toca
+(comprobado: arranca igual, transparente, sin errores). Sin push; el diff se enseña antes de cada
+commit. Pruebas siempre en `tests/entorno_aislado.sh` + Hyprland anidado (`tests/anidado.lua`):
+"archivos reales intactos" al cerrar.
+
+## Qué hay
+
+- **Fondo pintado** (`web/avatar/escena_ventana.js`): `web/fondos/cuarto_noche.jpg` y
+  `cuarto_atardecer.jpg` (los PNG de 3344×1882 que pasó Esteban, a 2560 px y JPEG q88: ~850 KB
+  cada uno; el framebuffer está topado a ~1,6 Mpx). Atardecer de 17 a 19 h, noche el resto,
+  fundido de 2,5 s; botón en la barra (auto → noche → atardecer) y en el panel (Apariencia).
+  Fuera el suelo synthwave.
+- **Yoru de pie en el suelo**: cámara fija con 7° de picado; los pies caen en el punto (0,47, 0,885)
+  de la imagen y el tramo head→pies mide 0,50 del alto de la imagen, en cualquier tamaño de
+  ventana (el fondo va tipo *cover*). Sombra de contacto: halo + núcleo bajo cada pie, se apaga si
+  el pie se levanta. Parallax del fondo con el ratón (≤0,45 %) o deriva lenta si no se mueve.
+- **Luces** a juego (noche: monitores fríos + lámpara cálida; atardecer: sol dorado lateral).
+- **Post-procesado** (calidad alta): contorno suave, líneas interiores, tinte cálido, papel y
+  viñeta, sobre la imagen (no sobre el MToon): vale para los 4 VRM y los futuros. Calidad baja: sin
+  render target ni post. Interruptor en el panel (Apariencia), preferencia `apariencia.calidad`.
+- **Interfaz**: barra de iconos (IA/Eco, modelo, bailar, voz, fondo, historial, borrar), burbuja de
+  entrada que se abre al pulsar o al teclear (micrófono dentro), historial con Ctrl+H, aviso breve al
+  cambiar de modelo/modo.
+- **Nubes**: una por oración, cuando empieza a sonar su audio (el WS `audio` lleva ahora `texto`),
+  máx. 3, se van 4 s tras su audio; sin voz, al llegar el texto. Nube del usuario (2 s), "…"
+  pensando, errores en nube distinta junto a la entrada.
+
+## Decisiones dudosas (se eligió lo conservador)
+
+- **`RUTA_IMAGENES` no venía definida**; las dos imágenes estaban pegadas en la conversación (1 =
+  noche, 2 = atardecer), así que se hicieron las 4 secciones en orden. El fondo plano oscuro
+  provisional quedó como respaldo si faltan los archivos.
+- **Los fondos no se versionan** (`.gitignore`: `web/fondos/*` salvo su README). El repo es público
+  y no consta la licencia de las imágenes (llevan pósters de personajes). Sin ellas, fondo plano.
+- **Parallax**: sin mapa de profundidad, solo se mueve el fondo; el suelo se mueve igual que la
+  pared, así que los pies "resbalan" como mucho ~4 px. Por eso la amplitud es pequeña (0,45 %).
+- **El fondo elegido y la calidad son preferencias del servidor** (`apariencia.escena`,
+  `apariencia.calidad`, base `config.toml [apariencia]`), no `localStorage`: así el panel los ve y
+  sobreviven a reinicios igual que el tema.
+- **Calidad alta por defecto**: cabe (ver VRAM). La ventana dibuja en la iGPU Intel, no en la NVIDIA.
+- **Errores**: nube rosa con borde discontinuo junto a la burbuja de entrada, no junto a la
+  cabeza, para que no parezca algo que dice Yoru.
+- **La confirmación de `apagar_pc`** abre el historial solo (los botones Sí/No viven ahí).
+- **Avisos de sistema** (veredictos del micrófono, respaldo del LLM) van al aviso breve de arriba y
+  al historial; las frases de aviso con voz salen además como nubes (traen `texto`).
+- **Tipografía redondeada sin red**: pila `Nunito, Quicksand, Varela Round, Rubik, …`; en esta
+  máquina solo está Rubik instalada, que es la que se ve.
+- **Escribir al teclear**: cualquier tecla imprimible (sin Ctrl/Alt) abre la burbuja con esa letra.
+  La burbuja se cierra al perder el foco si está vacía y el micrófono no graba; tras enviar, el
+  input vuelve a enfocarse al terminar el turno (sigue abierta mientras se conversa).
+
+## Verificación (2026-11-21, en batería, Hyprland anidado)
+
+Capturas revisadas una a una (en el scratchpad de la sesión, no en el repo): atardecer y noche,
+respuesta larga (3 nubes, la 4.ª desplaza a la primera), historial abierto, burbuja abierta,
+fundido a mitad, nube de error, ventana vertical (866×996) y apaisada (880×495).
+
+- **Pies en el suelo con 4 modelos** (Neru, LS15, Lili, Noir; VRM 0.x y 1.0): los cuatro pisan la
+  misma línea con su sombra, y las nubes quedan a la derecha de la cara sin taparla.
+- **Fallo encontrado y arreglado**: tras reiniciar con la voz apagada, la ventana creía que la voz
+  estaba activa (el panel arranca en `true`) y las nubes esperaban un audio que no llegaba; ahora
+  la preferencia `voz.activa` del `prefs_estado` la sincroniza.
+- **No reproducido**: en una corrida, el turno Eco mandado justo tras cambiar a Lili no pintó
+  nubes (el servidor no lo registró); al repetirlo salió bien. Sin causa encontrada.
+- **VRAM con el respaldo de Ollama forzado** (`REM_GROQ_URL` a un puerto cerrado; carga en frío
+  9,8 s, en batería): **3580 de 4096 MiB, calidad alta y baja igual**; en `nvidia-smi` solo
+  `llama-server` (3572 MiB). La escena no ocupa nada en la NVIDIA: cabe, calidad alta por defecto.
+- Tests: los 6 de `tests/` pasan; `node --check` de todo `web/avatar/` y `py_compile` OK.
+
 # Notas de la sesión 2026-11-19 (rama `mejoras/2026-11-19`)
 
 Sesión sin supervisión. Rama creada desde `main` (`2c07ada`). Commits en la rama, sin push.

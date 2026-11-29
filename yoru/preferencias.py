@@ -169,6 +169,10 @@ def _rango(nombre, minimo, maximo):
 
 
 TEMAS = ("synthwave", "cristal", "yoru")
+# Escena pintada del modo ventana (web/avatar/escena_ventana.js): qué fondo
+# (auto = por la hora) y la calidad del post-procesado.
+ESCENAS = ("auto", "noche", "atardecer")
+CALIDADES = ("alta", "baja")
 # Proveedores del LLM y del STT (pestaña Chat). Mismos valores que
 # yoru.llm.MODOS_LLM / yoru.stt.MODOS_STT (no se importan para no crear ciclos).
 MODOS_LLM = ("groq_respaldo", "ollama", "groq")
@@ -223,6 +227,10 @@ ESQUEMA: dict[str, dict[str, Campo]] = {
     # flotantes, la burbuja y el propio panel (web/avatar/temas.css).
     "apariencia": {
         "tema": Campo(_opcion("Tema", TEMAS), lambda: _toml_opcion("apariencia", "tema", TEMAS, "synthwave")),
+        "escena": Campo(_opcion("Fondo de la ventana", ESCENAS),
+                        lambda: _toml_opcion("apariencia", "escena", ESCENAS, "auto")),
+        "calidad": Campo(_opcion("Calidad de la escena", CALIDADES),
+                         lambda: _toml_opcion("apariencia", "calidad", CALIDADES, "alta")),
     },
     # Pestaña Avatar (además del modelo): comportamiento del avatar de escritorio.
     "avatar": {

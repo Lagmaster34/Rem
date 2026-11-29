@@ -57,32 +57,73 @@ const CONFIG = {
   // z/position.y del modelo ya no son constantes fijas: recalcularEncuadre() las
   // deriva de la altura real medida del modelo (Box3) + estas anclas normalizadas.
   camera:  { fov: 28 },
+  // Modo ventana: el avatar ocupa toda la ventana y se apoya en el suelo del
+  // fondo pintado (ver CONFIG.escena). Lo de abajo solo lo usa el encuadre de
+  // respaldo de escritorio (recalcularEncuadre); la ventana usa CONFIG.escena.
   pet:     {
     anchorY: 0.55,           // altura de reposo, fracción de pantalla (0=arriba, 1=abajo)
-    // anchorX es una fracción del ÁREA 3D VISIBLE (el ancho de la ventana
-    // menos CONFIG.chat.anchoFrac, la parte que no tapa el panel de chat),
-    // no de la ventana completa — ver fraccionAreaVisible3D()/worldX().
-    anchorX: 0.5,            // centrada en su área visible
+    anchorX: 0.5,
     alturaPantalla: 0.65,   // el modelo ocupa esta fracción del alto visible
   },
-  // Ancho del panel de chat, como fracción del ancho total de la ventana —
-  // ÚNICA fuente de verdad: tanto el CSS del panel (var(--chat-panel-width),
-  // fijada desde JS al arrancar, ver crearPanelChat()) como el encuadre 3D
-  // (fraccionAreaVisible3D(), más abajo) leen este mismo número, para que no
-  // puedan desincronizarse.
-  chat: {
-    anchoFrac: 0.5,
+  // Escena pintada del modo ventana (web/avatar/escena_ventana.js): fondo del
+  // cuarto (noche / atardecer), luces a juego, sombra de contacto, parallax y
+  // post-procesado. Las posiciones se dan en fracciones de la IMAGEN (u: 0 =
+  // izquierda; v: 0 = ARRIBA), así sobreviven a cualquier tamaño de ventana.
+  escena: {
+    fondos: {
+      noche:     '/web/fondos/cuarto_noche.jpg',
+      atardecer: '/web/fondos/cuarto_atardecer.jpg',
+    },
+    atardecerDesde: 17, atardecerHasta: 19,   // horas locales [desde, hasta): atardecer; el resto, noche
+    fundidoS: 2.5,                            // fundido entre los dos fondos (y sus luces)
+    // Dónde pisa Yoru en la imagen, y cuánto mide (hueso head a los pies,
+    // sin pelo) en fracción del alto de la imagen.
+    pies: { u: 0.47, v: 0.885 },
+    alturaImagen: 0.50,
+    tobilloSobreSuelo: 0.05,   // el hueso del pie es el tobillo: la suela queda esta fracción de la altura más abajo
+    camaraPitchGrados: 7,      // la cámara mira un poco hacia abajo, como la del cuadro
+    zoomFondo: 1.03,           // margen para el parallax (el fondo nunca enseña su borde)
+    parallax: {
+      amp: 0.0045,             // desplazamiento máximo del fondo, fracción de la imagen
+      derivaAmp: 0.0025,       // sin mover el ratón: deriva lenta
+      derivaPeriodoS: 47,
+      quietoS: 4,              // sin mover el ratón tanto tiempo, pasa a la deriva
+      suavizado: 1.6,          // 1/s
+    },
+    // Sombra de contacto: halo bajo los dos pies (radio, en fracción de la
+    // altura del modelo; achatado = alto/ancho) y núcleo bajo cada pie.
+    sombra: { fuerza: 0.7, radio: 0.2, achatado: 0.24, radioPie: 0.075, fuerzaPie: 0.55, altoDesvanece: 0.18 },
+    // Luces del modelo y color del post-procesado de cada fondo. Noche: luz
+    // fría de los monitores (a la izquierda) + lámpara cálida (derecha). Atardecer: luz dorada lateral (ventana).
+    luces: {
+      noche: {
+        ambient: { color: 0x8c84b4, intensity: 0.85 },
+        key:     { color: 0xaab4ff, intensity: 1.0, pos: [-2.2, 1.6, 1.6] },    // monitores
+        fill:    { color: 0xffae6a, intensity: 1.05, pos: [2.4, 1.2, 0.8] },    // lámpara
+        rim:     { color: 0xb59cff, intensity: 0.55, pos: [0.5, 2.2, -2] },     // luna por la ventana
+        tinte: [0.92, 0.88, 1.08], contorno: [0.10, 0.07, 0.16],
+      },
+      atardecer: {
+        ambient: { color: 0xd39a86, intensity: 0.9 },
+        key:     { color: 0xffb35c, intensity: 1.7, pos: [2.6, 1.2, 0.6] },     // sol de la ventana, lateral
+        fill:    { color: 0x8a6fc0, intensity: 0.45, pos: [-2, 1, 1] },
+        rim:     { color: 0xffd08a, intensity: 0.8, pos: [0.8, 1.8, -2] },
+        tinte: [1.10, 0.96, 0.84], contorno: [0.17, 0.08, 0.05],
+      },
+    },
+    // Post-procesado de calidad alta (preferencia apariencia.calidad).
+    post: { contornoPx: 1.6, lineas: 0.22, tinteMezcla: 0.55, papel: 0.075, vineta: 0.28 },
   },
-  // Suelo de cuadrícula synthwave — ver crearSueloSynthwave().
-  // Nada de reflejos ni post-procesado: GPU justa (ver CLAUDE.md, calibración de VRAM).
-  suelo: {
-    colorLinea:     0x2be8ff,  // cian brillante
-    colorHorizonte: 0x9be8ff,  // línea de horizonte, más clara que el resto de la cuadrícula
-    colorFondo:     0x05000f,  // casi negro con un tinte violeta sutil
-    tamano: 40,       // lado del área cuadriculada, en unidades de mundo
-    divisiones: 40,
-    nieblaCerca: 3.0, // arranca justo detrás de Rem — a ella no la toca
-    nieblaLejos: 16,  // a partir de acá el suelo ya se perdió en el fondo
+  // Nubes de diálogo del modo ventana (web/avatar/ui_ventana.js): una por oración.
+  nubes: {
+    max: 3,                    // a la vez; al entrar otra, la más vieja se desvanece
+    permanenciaS: 4,           // tras terminar su audio
+    sinVozIntervaloS: 0.7,     // voz apagada: separación mínima entre nubes de la misma respuesta
+    sinVozLecturaSPorCaracter: 0.055,   // voz apagada: cuánto se queda (además de permanenciaS)
+    usuarioS: 2,               // la nube pequeña del mensaje del usuario
+    errorS: 6,
+    separacionCaraPx: 18,      // aire entre la cara y la nube
+    anchoMaxPx: 320,
   },
   ws:      { port: 18766, retryDelay: 1500, maxRetries: 10 },
   lighting: {

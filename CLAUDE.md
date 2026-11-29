@@ -13,6 +13,42 @@ de los dos `stop` del PTT arreglada; visemas por nombre real del morph; las pág
 a `web/`, las herramientas a `herramientas/`. **Después (rama `refactor/paquete`) el código pasó al
 paquete `yoru/`**: ver "Paquete yoru/ y lanzadores de la raíz" justo debajo.
 
+## Escena pintada del modo ventana (2026-11-21, rama `feat/escena-ghibli`)
+El modo **ventana** cambió entero de aspecto; el escritorio no se tocó. Detalle, decisiones y
+mediciones en `NOTAS_SESION.md` ("Escena pintada del modo ventana").
+- **Fondo**: el cuarto pintado de `web/fondos/` (`cuarto_noche.jpg`, `cuarto_atardecer.jpg`, **no
+  versionados**: sin ellos, fondo plano oscuro). Atardecer de 17 a 19 h, noche el resto, fundido de
+  2,5 s; botón de la barra y panel (Apariencia) lo fijan: preferencia `apariencia.escena`
+  (`auto|noche|atardecer`, base `config.toml [apariencia]`). Fuera el suelo synthwave (GridHelper,
+  niebla, horizonte, `CONFIG.suelo`, `CONFIG.chat`, `fraccionAreaVisible3D`).
+- **Encuadre** (`encuadreEscenaVentana`, `web/avatar/escena_ventana.js`): cámara fija con 7° de picado; Yoru
+  pisa el punto `CONFIG.escena.pies` de la IMAGEN (u, v con v=0 arriba) y mide `alturaImagen` del
+  alto de la imagen (hueso head a pies); el fondo se escala tipo *cover* y la Y del modelo sale por
+  secante sobre la proyección real. Sombra de contacto (halo + núcleo por pie) dibujada en el shader
+  del fondo, que se apaga al levantar el pie. Parallax del fondo (ratón, o deriva lenta), ≤0,45 %.
+- **Luces** por fondo (`CONFIG.escena.luces`): noche = monitores fríos a la izquierda + lámpara
+  cálida; atardecer = sol dorado lateral. Se funden con el fondo.
+- **Post-procesado** (`apariencia.calidad`, `alta` por defecto): el modelo va a un render target
+  (MSAA 4, half float) y un shader compone fondo + sombra + modelo con contorno (alfa engordado),
+  líneas interiores (Sobel), tinte de la escena, papel procedural y viñeta. No toca el MToon: vale
+  para cualquier VRM. `baja`: fondo + modelo encima, sin render target. **El WebGL va por la iGPU
+  Intel**: ninguna de las dos calidades ocupa VRAM de la NVIDIA (medido con el respaldo de Ollama
+  forzado: 3580 de 4096 MiB, todo `llama-server`, igual en alta y baja).
+- **Interfaz** (`web/avatar/ui_ventana.js`/`.css`): sin panel de la derecha. Barra de iconos arriba a la
+  derecha (IA/Eco, modelo, bailar, voz, fondo, historial, borrar; tooltips `data-tip`), burbuja de
+  entrada abajo a la derecha (se abre al pulsarla o al teclear cualquier letra; micrófono dentro),
+  historial = el panel de chat de siempre flotante (Ctrl+H; cerrado por defecto; se abre solo para
+  confirmar `apagar_pc`), y un aviso breve arriba (modelo cargado, modo, micrófono). `crearPanelChat`
+  devuelve un control y acepta `opciones.alEnviar`; la ventana mueve su `#chat-inputbar` a la burbuja.
+- **Nubes de diálogo**: una por oración, junto a la cabeza (hueso head proyectado; lado con más
+  sitio, sin tapar la cara ni el historial), máx. 3, se van 4 s después de su audio (`CONFIG.nubes`).
+  Salen **cuando empieza a sonar** su audio: el mensaje WS `audio` lleva ahora `texto` (la oración
+  tal como se enseña; `enviar_audio(..., texto)`, la cola de voz admite `(voz, turno, texto)`, y
+  `cara.js` avisa a `window.__remNubes` en `playing`/fin). Con la voz apagada salen al llegar el
+  texto (separadas 0,7 s); con voz pero sin audio en 4 s tras `chat_done`, también. Nube pequeña
+  del usuario junto a la entrada (2 s), nube "…" mientras piensa, y los errores en una nube rosa
+  con borde discontinuo junto a la entrada (no junto a la cabeza).
+
 ## Groq como LLM y STT principal, con respaldo local (2026-11-20, rama `feat/groq`)
 Detalle, mediciones y decisiones en `NOTAS_SESION.md` ("Groq como LLM y STT principal").
 - **Por defecto `groq_respaldo`** en `[llm].provider` y `[stt].provider`: Groq (LLM `qwen/qwen3.8-27b`,
@@ -102,7 +138,7 @@ no basta con copiar la carpeta.
 | LLM | Groq (`qwen/qwen3.8-27b`) con respaldo por turno a Ollama local (Qwen3.5-4B); también solo local, solo Groq o Claude. Ver "Groq como LLM y STT principal" |
 | TTS | Piper (`piper-tts` 1.8, CPU) con la voz de Yoru (`[tts].modelo`, por defecto `models/piper/`). Ver "Voz de Yoru (Piper)" |
 | STT | Whisper large-v3-turbo de Groq con respaldo a `faster-whisper` local (`yoru/stt/`), push-to-talk |
-| GUI | GTK3 + WebKit2 (`rem_chat.py`) — la ventana del avatar con panel de chat, u overlay |
+| GUI | GTK3 + WebKit2 (`rem_chat.py`) — la ventana del avatar sobre el cuarto pintado, o el avatar de escritorio |
 | Avatar 3D | Three.js + `@pixiv/three-vrm` + `@pixiv/three-vrm-animation` en WebGL, vendorizados en `vendor/esm/` |
 | Ventana | GTK3 + WebKit2, `venv/bin/python` (PyGObject/pycairo instalados ahí, ver "El venv sí puede tener GTK" más abajo) |
 
@@ -908,6 +944,7 @@ bien (el listener de `resize` recalcula el encuadre solo, probado en vivo con la
 usuario, no algo para forzar desde el código Python.
 
 ## Suelo de cuadrícula synthwave y fin de la caminata
+> **Histórico (2026-11-21)**: el suelo synthwave se quitó; ver "Escena pintada del modo ventana".
 `crearSueloSynthwave()` arma un `THREE.GridHelper` (líneas cian,
 `CONFIG.suelo.colorLinea`) más una `THREE.Line` de horizonte aparte, más brillante
 (`colorHorizonte`) y con `fog: false` (no se apaga con la distancia — es la marca de "hasta acá se
@@ -1061,6 +1098,7 @@ emoción ahí.
 con clips VRMA" más abajo.)
 
 ## Panel de chat en la ventana de escritorio
+> **Histórico (2026-11-21)**: el panel ya no ocupa la mitad derecha: es el historial flotante (Ctrl+H); ver "Escena pintada del modo ventana".
 `rem_chat.py` ya tenía la ventana y la escena 3D; faltaba el chat en sí. Se agregó como
 HTML/CSS/JS vanilla dentro de `web/rem_avatar.html` (nada de frameworks ni dependencias externas,
 como pide el proyecto) — ocupa la mitad derecha de la ventana, opaca, encima del canvas.
@@ -1321,6 +1359,7 @@ capacidad de primera clase, así que siempre precarga.
    `enviar_estado()`/`procesar_turno()` en su propio proceso (donde no llegarían a nadie).
 
 ## Encuadre 3D consciente del panel de chat
+> **Histórico (2026-11-21)**: sin panel que compensar; la ventana usa `encuadreEscenaVentana` (ver "Escena pintada del modo ventana").
 El panel de chat ocupa la mitad derecha de la ventana, así que Rem hay que centrarla en la mitad
 IZQUIERDA (el área 3D visible), no en el canvas completo.
 

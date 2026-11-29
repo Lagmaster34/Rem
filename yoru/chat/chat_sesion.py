@@ -737,7 +737,7 @@ async def procesar_turno(sesion, texto, memoria_larga, memoria_sistema, *,
                     f"  [Longitud] corte tras {n} oraciones: el resto no se genera", flush=True))
         if cola_habla is not None:
             async for oracion in dividir_en_oraciones(_pasar_por(stream, _on_chunk)):
-                cola_habla.put_nowait((_para_voz(oracion), turno_habla))
+                cola_habla.put_nowait((_para_voz(oracion), turno_habla, oracion))
         else:
             async for chunk in stream:
                 _on_chunk(chunk)
@@ -778,7 +778,7 @@ async def procesar_turno(sesion, texto, memoria_larga, memoria_sistema, *,
             if turno_habla is None:
                 from yoru.voz.habla import TurnoHabla
                 turno_habla = TurnoHabla(t_ref)
-            cola_habla.put_nowait((_para_voz(texto_completo), turno_habla))
+            cola_habla.put_nowait((_para_voz(texto_completo), turno_habla, texto_completo))
 
     # El historial conserva la etiqueta (si el turno no fue una tool): así el
     # modelo ve sus respuestas anteriores en el mismo formato que se le pide.

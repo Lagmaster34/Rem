@@ -899,7 +899,7 @@ function avisoSoloEscritorio(cuerpo) {
 // Muestras fijas para las tarjetas (las mismas de web/avatar/temas.css): se ven
 // los tres temas a la vez, no solo el activo.
 const TEMAS = [
-  ['synthwave', 'Synthwave', 'Cian y violeta, como el suelo de la ventana.', ['#070212', '#0c1c22', '#2be8ff', '#eaf6ff']],
+  ['synthwave', 'Synthwave', 'Cian y violeta, los colores de siempre.', ['#070212', '#0c1c22', '#2be8ff', '#eaf6ff']],
   ['cristal', 'Cristal', 'Gris carbón translúcido con acento azul hielo.', ['#17191e', '#22252c', '#a9cdff', '#eef1f6']],
   ['yoru', 'Yoru', 'Los colores de Yoru: negro y morados.', ['#232027', '#2d2735', '#9458c3', '#7044a3']],
 ];
@@ -926,6 +926,16 @@ function pintarApariencia(cuerpo) {
   cuerpo.appendChild(el('p', 'nota-pie',
     'Opcional: para que el tema Cristal desenfoque lo que hay detrás del menú y los botones del avatar, '
     + 'añade a hyprland.conf la línea de blur de CLAUDE.md («Modo escritorio»).'));
+
+  // Escena pintada del modo ventana (web/avatar/escena_ventana.js).
+  const ap = estado.prefs.apariencia;
+  const t = tarjeta(cuerpo, 'Escena de la ventana', 'El cuarto pintado detrás de Yoru en el modo ventana. Cambia en vivo.');
+  t.appendChild(fila('apariencia', 'escena', 'Fondo', 'Automático: atardecer de 17 a 19 h y noche el resto. También con el botón de la barra de la ventana.',
+    ctlOpciones(ap.escena, [['auto', 'Automático'], ['noche', 'Noche'], ['atardecer', 'Atardecer']],
+                'apariencia.escena', v => aplicarCambio('apariencia', { escena: v }, 'escena').catch(() => {}))));
+  t.appendChild(fila('apariencia', 'calidad', 'Calidad', 'Alta: contorno suave, color cálido y textura de papel sobre el modelo para que case con el fondo. Baja: sin ese post-procesado (más ligero).',
+    ctlOpciones(ap.calidad, [['alta', 'Alta'], ['baja', 'Baja']],
+                'apariencia.calidad', v => aplicarCambio('apariencia', { calidad: v }, 'calidad').catch(() => {}))));
 }
 
 // ═══ Avatar ══════════════════════════════════════════════════════════
