@@ -40,7 +40,8 @@ de ese motor (lista `MOTORES`) en su sitio; si las preferencias piden el otro mo
 `ws.js` recarga la página con él. El contrato está escrito en la cabecera de
 `motor_vrm.js`: qué es cada método (cabeza y cajas del cuerpo en píxeles, emoción y
 cara, baile, gestos, animaciones, cambio de modelo, fondo de la ventana, fin de la
-voz) y qué llama el bucle del motor en cada frame. Regla: **un archivo común nunca
+voz, el toque de un clic con su zona y los gestos que el chat puede pedir:
+`toque`, `gestosChat`, `hacerGesto`) y qué llama el bucle del motor en cada frame. Regla: **un archivo común nunca
 usa un nombre del motor** (`vrm`, `camera`, `getB`, `_mixer`...), solo `motor.*`
 y lo de otros archivos comunes. La voz suena en `voz.js` para los dos motores; cada
 motor mueve su boca leyendo `_calcularEstadoViseme()`.

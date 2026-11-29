@@ -13,7 +13,7 @@ de los dos `stop` del PTT arreglada; visemas por nombre real del morph; las pág
 a `web/`, las herramientas a `herramientas/`. **Después (rama `refactor/paquete`) el código pasó al
 paquete `yoru/`**: ver "Paquete yoru/ y lanzadores de la raíz" justo debajo.
 
-## Live2D: segundo motor del avatar (rama `feat/live2d`, en curso desde 2026-11-28; F0-F6 hechas, sigue F7)
+## Live2D: segundo motor del avatar (rama `feat/live2d`, 2026-11-28/29: TERMINADA, F0-F7; sin juntar con `main`)
 Plan acordado con Esteban, por fases (cada una se commitea al cerrarla):
 F0 librerías y probador · F1 separar la página en común + motor · F2 motor Live2D (carga,
 encuadre, escritorio) · F3 boca con los fonemas de Piper · F4 emociones por frase con una
@@ -142,7 +142,18 @@ ventana y en escritorio.
   Panel → Avatar: Motor (3D/Live2D) + Modelo 3D + Modelo Live2D (cada motor recuerda el suyo).
   `chat_remoto.js` toma el modelo activo según el motor (antes, siempre el VRM). Verificado en el anidado
   con clics reales: menú 3D → el modelo privado (recarga en Live2D), botón ✦ → «Asentir», panel Live2D → 3D (recarga
-  con Lili), selector del chat agrupado; 0 errores. **Siguiente: F7** (cierre de la rama).
+  con Lili), selector del chat agrupado; 0 errores.
+- **F7 hecha** (2026-11-29, cierre): pasada de humo con la app en el anidado (entorno aislado, audio a
+  un sumidero nulo, Eco + un turno IA con el Ollama local), en las cinco combinaciones: Live2D en
+  escritorio, fijado y ventana, y 3D en ventana y escritorio. En cada una: boca con la voz (Live2D: 1,8 y
+  4,6 s de voz, apertura media 0,39-0,43, cerrada el 4-9 %), emoción `excited` (en Live2D con su
+  movimiento de hablar), un gesto a mano y «asiente» por el chat (Live2D lo hace; 3D lo descarta, no
+  sabe asentir). Ventana: nubes, burbuja con el botón ✦ y «Avatar ▸» del clic derecho (Live2D → 3D).
+  0 errores en todas. **VRAM con Ollama cargado: 3590 de 4096 MiB** (como en las etapas anteriores: el
+  avatar no usa la NVIDIA). **Arreglado**: en 3D, «salúdame» por el chat no se veía: la tool corre a
+  mitad del turno y el director cancela el saludo si el estado no es idle ("cancelado (estado
+  thinking)"); `hacerGesto` del 3D espera a que calle (como mucho 20 s). Pendiente fuera de la rama:
+  juntar `feat/live2d` con `main` cuando Esteban diga; las emociones nuevas solo se midieron con Groq.
   `tests/test_live2d.py` vigila la separación común/motor y el contrato.
 - **Banco de pruebas de la F1** (fuera del repo): el Hyprland anidado **deja de dibujar
   cuando su ventana no está a la vista** en la sesión real (la página avisa «sin frames» y

@@ -79,6 +79,8 @@ function _cabezaEnPantalla() {
   return { x, y, r: Math.abs((_vCab2.x + 1) / 2 * W - x) };
 }
 
+const GESTO_CHAT_ESPERA_MS = 20000;
+
 window.motor = {
   tipo: 'vrm',
   visible: () => !!vrm && vrm.scene.visible,
@@ -104,11 +106,22 @@ window.motor = {
   gestoAlAzar() { if (_catalogo && !_bailando) _dispararIdleVrma(); },
   // Para el chat, solo unos pocos: el catálogo entero (189 clips) no cabe en una herramienta.
   gestosChat: () => [{ id: 'saludar', etiqueta: 'Saludar' }, { id: 'bailar', etiqueta: 'Bailar' }],
+  // El chat lo pide en mitad de su turno (la tool se ejecuta antes de que hable), y el
+  // director cancela un saludo en cuanto el estado no es idle: se espera a que termine
+  // de hablar (como mucho GESTO_CHAT_ESPERA_MS) y entonces se hace.
   hacerGesto(id) {
-    if (!_catalogo) return false;
-    if (id === 'saludar') { if (_bailando) return false; _dispararSaludo(); return true; }
-    if (id === 'bailar') { setModoBaile(true); return true; }
-    return false;
+    if (!_catalogo || !['saludar', 'bailar'].includes(id)) return false;
+    const hacer = () => {
+      if (id === 'bailar') setModoBaile(true);
+      else if (!_bailando) _dispararSaludo();
+    };
+    const desde = performance.now();
+    const intentar = () => {
+      if ((estado === 'idle' && !hayVozSonando()) || performance.now() - desde > GESTO_CHAT_ESPERA_MS) hacer();
+      else setTimeout(intentar, 200);
+    };
+    intentar();
+    return true;
   },
   toque() {},   // el 3D reacciona con el vaivén y la cara (escritorio_ui.js) y el clip de la emoción
   catalogoListo: () => _catalogoListo,
