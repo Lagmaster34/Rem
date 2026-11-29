@@ -13,7 +13,7 @@ de los dos `stop` del PTT arreglada; visemas por nombre real del morph; las pág
 a `web/`, las herramientas a `herramientas/`. **Después (rama `refactor/paquete`) el código pasó al
 paquete `yoru/`**: ver "Paquete yoru/ y lanzadores de la raíz" justo debajo.
 
-## Live2D: segundo motor del avatar (rama `feat/live2d`, 2026-11-28/29: TERMINADA, F0-F7; sin juntar con `main`)
+## Live2D: segundo motor del avatar (2026-11-28/29: TERMINADO, F0-F7; rama `feat/live2d` juntada con `main` y subida el 2026-11-29)
 Plan acordado con Esteban, por fases (cada una se commitea al cerrarla):
 F0 librerías y probador · F1 separar la página en común + motor · F2 motor Live2D (carga,
 encuadre, escritorio) · F3 boca con los fonemas de Piper · F4 emociones por frase con una
@@ -152,8 +152,8 @@ ventana y en escritorio.
   0 errores en todas. **VRAM con Ollama cargado: 3590 de 4096 MiB** (como en las etapas anteriores: el
   avatar no usa la NVIDIA). **Arreglado**: en 3D, «salúdame» por el chat no se veía: la tool corre a
   mitad del turno y el director cancela el saludo si el estado no es idle ("cancelado (estado
-  thinking)"); `hacerGesto` del 3D espera a que calle (como mucho 20 s). Pendiente fuera de la rama:
-  juntar `feat/live2d` con `main` cuando Esteban diga; las emociones nuevas solo se midieron con Groq.
+  thinking)"); `hacerGesto` del 3D espera a que calle (como mucho 20 s). Pendiente:
+  las emociones nuevas solo se midieron con Groq.
   `tests/test_live2d.py` vigila la separación común/motor y el contrato.
 - **Banco de pruebas de la F1** (fuera del repo): el Hyprland anidado **deja de dibujar
   cuando su ventana no está a la vista** en la sesión real (la página avisa «sin frames» y
