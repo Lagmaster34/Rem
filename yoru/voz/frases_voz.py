@@ -11,6 +11,11 @@ y de la identidad del modelo Piper (ruta, tamaño, fecha y su .onnx.json), así
 que cambiar una frase o la voz la regenera sola. precargar() las genera en un
 hilo al arrancar, para que suenen al instante.
 
+Cada voz (config.toml [tts.voces]) tiene su caché: la de Yoru en cache_frases/
+y las demás en cache_frases/voces/<id>/, con el convertidor RVC (ruta, tamaño,
+fecha) y los semitonos dentro de la identidad. Cambiar de voz no borra las
+frases de la otra.
+
 Nada de esto llama al LLM: son textos fijos de interfaz.
 """
 import hashlib
@@ -29,6 +34,7 @@ CACHE_DIR = config.ruta_datos("cache_frases")
 
 _lock = threading.Lock()
 _id_modelo = None
+_id_voces: dict = {}
 
 
 def _log(msg):
@@ -77,23 +83,55 @@ def _identidad_modelo() -> str:
     return _id_modelo
 
 
-def _clave(texto_voz: str) -> str:
-    return hashlib.sha256(f"{_identidad_modelo()}|{texto_voz}".encode()).hexdigest()[:24]
+def _identidad_voz(voz_id: str) -> str:
+    """La de Piper para Yoru (la de siempre: no invalida la caché que ya
+    había); para una voz RVC, además su convertidor, el HuBERT y los semitonos."""
+    datos = config.leer_voces().get(voz_id)
+    if not datos or not datos["rvc"]:
+        return _identidad_modelo()
+    if voz_id not in _id_voces:
+        h = hashlib.sha256(_identidad_modelo().encode())
+        for ruta in (datos["rvc"], config.leer_hubert_rvc()):
+            h.update(os.path.abspath(ruta).encode())
+            try:
+                st = os.stat(ruta)
+                h.update(f"{st.st_size}:{int(st.st_mtime)}".encode())
+            except OSError:
+                pass
+        h.update(f"semitonos={datos['semitonos']}".encode())
+        _id_voces[voz_id] = h.hexdigest()[:16]
+    return _id_voces[voz_id]
+
+
+def _dir_cache(voz_id: str) -> str:
+    return CACHE_DIR if voz_id == "yoru" else os.path.join(CACHE_DIR, "voces", voz_id)
+
+
+def _voz_efectiva(voz_id=None) -> str:
+    from yoru.voz import habla
+    return habla._datos_voz(voz_id or habla.voz_actual())[0]
+
+
+def _clave(texto_voz: str, voz_id: str = "yoru") -> str:
+    return hashlib.sha256(f"{_identidad_voz(voz_id)}|{texto_voz}".encode()).hexdigest()[:24]
 
 
 def _hablable(texto_voz: str) -> bool:
     return any(c.isalpha() for c in texto_voz)
 
 
-def obtener(texto: str):
+def obtener(texto: str, voz_id: str | None = None):
     """(ruta_wav, timeline) de `texto`, de la caché o sintetizándolo ahora.
-    None si el texto no tiene nada que decir ("…")."""
+    None si el texto no tiene nada que decir ("…"). `voz_id`: None = la
+    elegida en el panel."""
     voz = _texto_voz(texto)
     if not _hablable(voz):
         return None
-    clave = _clave(voz)
-    wav = os.path.join(CACHE_DIR, f"{clave}.wav")
-    meta = os.path.join(CACHE_DIR, f"{clave}.json")
+    voz_id = _voz_efectiva(voz_id)
+    carpeta = _dir_cache(voz_id)
+    clave = _clave(voz, voz_id)
+    wav = os.path.join(carpeta, f"{clave}.wav")
+    meta = os.path.join(carpeta, f"{clave}.json")
     with _lock:
         if os.path.exists(wav) and os.path.exists(meta):
             try:
@@ -103,10 +141,10 @@ def obtener(texto: str):
                 pass
         from yoru.voz import habla
         t0 = time.perf_counter()
-        audio, sr, timeline, _alin = habla.sintetizar(voz)
+        audio, sr, timeline, _alin = habla.sintetizar(voz, voz=voz_id)
         if len(audio) == 0:
             return None
-        os.makedirs(CACHE_DIR, exist_ok=True)
+        os.makedirs(carpeta, exist_ok=True)
         sf.write(wav, np.asarray(audio), sr, subtype="PCM_16")
         with open(meta + ".tmp", "w", encoding="utf-8") as f:
             json.dump({"texto": texto, "voz": voz, "timeline": timeline}, f, ensure_ascii=False)
@@ -115,24 +153,28 @@ def obtener(texto: str):
         return wav, timeline
 
 
-def precargar():
-    """Genera las que falten y borra de la caché las que ya no corresponden a
-    ninguna frase (texto cambiado o voz cambiada). Para un hilo de fondo."""
+def precargar(voz_id: str | None = None):
+    """Genera las que falten de la voz (None = la elegida) y borra de su
+    caché las que ya no corresponden a ninguna frase (texto cambiado o la
+    voz cambiada). Para un hilo de fondo."""
     t0 = time.perf_counter()
+    voz_id = _voz_efectiva(voz_id)
+    carpeta = _dir_cache(voz_id)
     vigentes = set()
     for t in sorted(textos()):
         try:
-            r = obtener(t)
+            r = obtener(t, voz_id)
         except Exception as e:
             _log(f'no se pudo generar "{t}" ({type(e).__name__}: {e})')
             continue
         if r:
             vigentes.add(os.path.splitext(os.path.basename(r[0]))[0])
     borradas = 0
-    if os.path.isdir(CACHE_DIR):
-        for nombre in os.listdir(CACHE_DIR):
-            if os.path.splitext(nombre)[0].split(".")[0] not in vigentes:
-                os.remove(os.path.join(CACHE_DIR, nombre))
+    if os.path.isdir(carpeta):
+        for nombre in os.listdir(carpeta):
+            ruta = os.path.join(carpeta, nombre)
+            if os.path.isfile(ruta) and os.path.splitext(nombre)[0].split(".")[0] not in vigentes:
+                os.remove(ruta)
                 borradas += 1
-    _log(f"{len(vigentes)} frases listas en {time.perf_counter() - t0:.1f}s"
+    _log(f"{len(vigentes)} frases ({voz_id}) listas en {time.perf_counter() - t0:.1f}s"
          + (f" ({borradas} archivos viejos borrados)" if borradas else ""))

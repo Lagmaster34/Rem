@@ -326,6 +326,8 @@ function _accionEscritorio(acc, arg) {
     _esc.vozActiva = activa;   // el servidor lo confirma con voz_actual
     // Apagada: solo texto (el servidor ya no la dice). Encendida: se dice.
     _decir(_frase(activa ? 'vozOn' : 'vozOff'), 2000, activa);
+  } else if (acc === 'voz_modelo') {
+    elegirVoz(arg);
   } else if (acc === 'modo') {
     _enviarWS({ tipo: 'cambiar_modo', modo: _esc.modo === 'eco' ? 'ia' : 'eco' });
   } else if (acc === 'bailar') {
@@ -362,6 +364,7 @@ function _itemsMenu() {
     { accion: 'chat', texto: 'Chat', icono: _ICONOS.chat },
     { accion: 'modo', texto: _esc.modo === 'eco' ? 'Modo: Eco (pasar a IA)' : 'Modo: IA (pasar a Eco)', icono: _ICONOS.chip },
     { accion: 'voz', texto: _esc.vozActiva ? 'Silenciar la voz' : 'Activar la voz', icono: _esc.vozActiva ? _ICONOS.vozOff : _ICONOS.vozOn },
+    ...(_vocesLista.length > 1 ? [{ sub: 'voces', texto: `Voz: ${nombreVoz()}`, icono: _ICONOS.vozOn }] : []),
     { accion: 'bailar', texto: motor.bailando() ? 'Dejar de bailar' : 'Bailar', icono: _ICONOS.nota },
     { sub: 'modelos', texto: 'Avatar', icono: _ICONOS.modelo },
     { sub: 'gestos', texto: 'Gesto', icono: _ICONOS.mano },
@@ -392,6 +395,8 @@ function _itemsSubmenu(sub) {
     }
     return items;
   }
+  if (sub === 'voces') return _vocesLista.map(v =>
+    ({ accion: 'voz_modelo', arg: v.id, texto: v.nombre, actual: v.id === _vozModelo, desactivado: v.id === _vozModelo }));
   if (sub === 'gestos') return [{ accion: 'saludar', texto: 'Saludar' }, { accion: 'gesto', texto: 'Un gesto al azar' }];
   if (sub === 'posicion') return [{ accion: 'posicion_inicial', texto: 'Volver a la esquina inicial' }];
   if (sub === 'tamano') {
@@ -531,7 +536,7 @@ function crearEscritorioUI() {
   window.__remPrefs = (seccion, v) => {
     if (seccion === 'avatar') _prefsAvatar = { ..._prefsAvatar, ...v };
     else if (seccion === 'escritorio') _prefsEscritorio = { ..._prefsEscritorio, ...v };
-    else if (seccion === 'voz' && typeof v.activa === 'boolean') _esc.vozActiva = v.activa;
+    else if (seccion === 'voz') { if (typeof v.activa === 'boolean') _esc.vozActiva = v.activa; }
     else return;
     if (_esc.menuAbierto) _pintarMenu(_menuSub);
   };

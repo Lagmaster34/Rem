@@ -60,31 +60,80 @@ def _obtener_voz():
     return _voz
 
 
-def sintetizar(texto):
+def voz_actual() -> str:
+    """Id de la voz elegida (preferencia voz.modelo; "yoru" si falla algo)."""
+    try:
+        from yoru import preferencias
+        return preferencias.obtener("voz")["modelo"]
+    except Exception:
+        return "yoru"
+
+
+def _datos_voz(voz_id):
+    """La entrada de config.leer_voces() de esa voz, o la de Yoru si no está
+    o le faltan archivos (nunca se queda sin voz)."""
+    voces = config.leer_voces()
+    d = voces.get(voz_id)
+    if d is None or not d["disponible"]:
+        if voz_id != "yoru":
+            log(f"voz {voz_id!r} no disponible: hablo con la de Yoru")
+        return "yoru", voces["yoru"]
+    return voz_id, d
+
+
+def sintetizar(texto, voz=None):
     """Texto -> (audio int16, sample_rate, timeline, con_alineacion). Bloqueante
     (CPU): desde el loop de asyncio, llamarlo con asyncio.to_thread(). El
-    sample rate sale del .onnx.json del modelo (vía AudioChunk), no está fijo."""
+    sample rate sale del .onnx.json del modelo (vía AudioChunk), no está fijo.
+    `voz`: id de config.toml [tts.voces] (None = la elegida en el panel). Una
+    voz con `rvc` pasa el audio de Piper por el convertidor (rvc.py): sale a
+    48 kHz con la misma duración, así que el timeline vale igual."""
+    voz_id, datos = _datos_voz(voz or voz_actual())
     with _voz_lock:
-        voz = _obtener_voz()
-        chunks = list(voz.synthesize(texto, include_alignments=True))
+        piper = _obtener_voz()
+        chunks = list(piper.synthesize(texto, include_alignments=True))
     if not chunks:
-        return np.zeros(0, dtype=np.int16), voz.config.sample_rate, [], True
+        return np.zeros(0, dtype=np.int16), piper.config.sample_rate, [], True
     audio = np.concatenate([c.audio_int16_array for c in chunks])
+    sr = chunks[0].sample_rate
     timeline, con_alineacion = lipsync.construir_timeline(chunks)
-    return audio, chunks[0].sample_rate, timeline, con_alineacion
+    if datos["rvc"]:
+        from yoru.voz import rvc
+        t0 = time.perf_counter()
+        audio = rvc.convertir(audio, sr, config.leer_hubert_rvc(), datos["rvc"], datos["semitonos"])
+        log(f"conversión a {datos['nombre']}: {time.perf_counter() - t0:.2f}s "
+            f"para {len(audio) / rvc.SR_SALIDA:.2f}s de audio")
+        sr = rvc.SR_SALIDA
+    return audio, sr, timeline, con_alineacion
+
+
+def precargar_voz(voz=None):
+    """Deja lista la conversión de una voz RVC (carga los ONNX y hace una
+    conversión de calentamiento). No hace nada con la de Yoru."""
+    voz_id, datos = _datos_voz(voz or voz_actual())
+    if not datos["rvc"]:
+        return
+    try:
+        t0 = time.perf_counter()
+        sintetizar("Hola.", voz=voz_id)
+        log(f"voz {datos['nombre']} lista en {time.perf_counter() - t0:.2f}s")
+    except Exception as e:
+        log(f"precarga de la voz {datos['nombre']} falló, no bloqueante ({type(e).__name__}: {e})")
 
 
 def precargar_tts():
     """Carga la voz y hace una síntesis de calentamiento descartada, en un
     hilo de fondo lanzado al arrancar (rem_chat.py y bench_chat.py standalone)
     — para que el primer turno no pague la carga del modelo ni la primera
-    pasada de onnxruntime en frío."""
+    pasada de onnxruntime en frío. Con una voz RVC elegida, también su
+    convertidor."""
     try:
         t0 = time.perf_counter()
-        sintetizar("Hola.")
+        sintetizar("Hola.", voz="yoru")
         log(f"calentamiento de la voz listo en {time.perf_counter() - t0:.2f}s")
     except Exception as e:
         log(f"precarga de la voz falló, no bloqueante ({e})")
+    precargar_voz()
 
 
 class TurnoHabla:
@@ -121,7 +170,7 @@ async def decir(texto, mostrar=None):
     audio, sr, timeline, con_alineacion = await asyncio.to_thread(sintetizar, texto)
     dt = time.perf_counter() - t0
     dur = len(audio) / sr if sr else 0.0
-    log(f"síntesis Piper: {dt:.3f}s para {dur:.2f}s de audio ({sr} Hz"
+    log(f"síntesis: {dt:.3f}s para {dur:.2f}s de audio ({sr} Hz"
         f"{'' if con_alineacion else ', lipsync SIN alineación: reparto parejo'})")
     if len(audio) == 0:
         return False

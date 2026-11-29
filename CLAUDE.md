@@ -3,6 +3,7 @@
 ## ⚠ Fase 2 en curso: ver "Nota de traspaso — fase 2" al final (estado y PENDIENTES en orden) y `notas_fase2/README.md`
 Etapas 2, 4 y 5 hechas y commiteadas (2026-11-06): modo escritorio, ajustes y temas, micrófono.
 Pendientes 1 y 3 de la nota hechos (2026-11-07 y 2026-11-10); el 2 queda sin decidir (falta grabar con la voz de Esteban); lo siguiente es el 4 (opcional) o el 5.
+**2026-11-29**: segunda voz, **Megumin**, con un convertidor RVC en ONNX (sin torch): ver "Segunda voz: Megumin".
 **2026-11-10**: el modo overlay se fusionó con el de escritorio («Fijar en la esquina», en vivo) y
 hay un solo lanzador, «Yoru», que abre el último modo; menú del clic derecho en todos los modos. Ver "Lanzador Yoru y
 escritorio fijado" al final. Las secciones "Modo overlay: …" de abajo son historia salvo donde se dice.
@@ -666,6 +667,38 @@ del sistema no tiene ningún rol especial en el proyecto (ver "El venv sí puede
   voz suena igual, pero el timeline cae al reparto parejo.
 - **La ventana del avatar no aparece**: verificar `webkit2gtk-4.1` instalado; correr `venv/bin/python rem_chat.py` en una terminal y mirar `rem_chat.log` (consola del frontend volcada ahí). Inspector remoto en `http://127.0.0.1:9222`.
 - **Error de audio**: verificar que PipeWire esté corriendo (`systemctl --user status pipewire`).
+
+## Segunda voz: Megumin (RVC en ONNX, sin torch) — 2026-11-29, rama `feat/voz-megumin`
+Pedido de Esteban: tener dos voces sin reinstalar RVC (torch, fairseq). El zip de Hugging Face
+(`Kuma6/Megumin`) era un **RVC v2** (`.pth` 48 kHz con tono + `.index`); Claude chat lo exportó a
+ONNX junto con el `hubert_base.pt` oficial (archivos y entradas en `models/README.md`, "rvc/").
+- **Cómo suena Megumin**: Piper (la voz de Yoru) dice la frase → `yoru/voz/rvc.py` la remuestrea a
+  16 kHz, saca los rasgos con el HuBERT ONNX, el tono con **YIN propio en numpy** (`tono_yin`, sin
+  pyworld/librosa/RMVPE: la voz de Piper es limpia), y el generador ONNX devuelve 48 kHz con la
+  **misma duración**: el timeline del lipsync de Piper vale tal cual. Todo con el onnxruntime y
+  numpy que ya estaban (CPU; el onnxruntime del venv no trae CUDA). Sin el `.index`: con un índice
+  japonés empeora el español. Tono: **+0 semitonos** (elegido de oído entre 0/+4/+8; Yoru ya está
+  en ~340 Hz).
+- **Elegir la voz**: preferencia `voz.modelo` (base `config.toml [tts].voz`, "yoru"); las voces en
+  `[tts.voces.<id>]` (`nombre`, `rvc`, `semitonos`) y el HuBERT en `[tts].hubert`. Una voz sin sus
+  archivos no se ofrece ni valida (`config.leer_voces()` → `disponible`). Panel → Voz (desplegable),
+  clic derecho → «Voz: X ▸» en escritorio y ventana (solo con más de una voz). El servidor manda
+  `voces` en `prefs_estado`; al cambiar (`_al_cambiar_voz`) precarga el convertidor y las frases
+  fijas de esa voz en un hilo. `habla.sintetizar(texto, voz=None)` usa la elegida;
+  `precargar_tts()` calienta Piper y, si toca, el convertidor.
+- **Frases fijas**: cada voz su caché (`cache_frases/` Yoru, con la identidad de siempre, así que la
+  caché vieja sigue valiendo; `cache_frases/voces/<id>/` las demás, con el convertidor y los
+  semitonos en la identidad). Cambiar de voz no borra las de la otra.
+- **`config.leer_voces()` cachea `[tts]` por mtime** (`_seccion_tts`): se consulta en cada frase y
+  tomlkit tarda ~35 ms por lectura (sin caché, releer 36 frases ya guardadas tardaba 5,5 s).
+- **Medido** (CPU, con la app real abierta en paralelo): conversión ≈ 0,9 s fijos + ~0,45× la
+  duración (1,4 s de audio en 1,5 s; 5,6 s en 3,4 s). La primera frase de cada respuesta suena
+  ~1-2,5 s más tarde; las siguientes se convierten mientras suena la anterior. Carga de los dos
+  ONNX ~1,1 s; RAM ~1,3 GB más; 0 en la NVIDIA. Las 36 frases fijas de Megumin: 83 s la primera
+  vez (en segundo plano). Verificado contra PyTorch (HuBERT dif. máx. 6e-4; la salida tan parecida
+  a la de PyTorch como la del exportador; el NSF mete ruido aleatorio). `tests/test_voces.py`.
+- **Pendiente**: prueba con la app entera en el anidado (la real estaba abierta) y medir el primer
+  audio de punta a punta con Megumin.
 
 ## Voz de Yoru (Piper): sin edge-tts ni RVC, 100% local
 

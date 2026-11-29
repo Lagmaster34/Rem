@@ -477,13 +477,42 @@ def set_voz_chat_activa(activa: bool) -> None:
 def _iniciar_voz_desde_prefs():
     """Al levantar el servidor: la voz arranca como quedó guardada, y cada cambio
     de la sección "voz" (WS `voz`, panel) la aplica."""
-    global _chat_voz_activa
+    global _chat_voz_activa, _voz_modelo_visto
     from yoru import preferencias
     try:
-        _chat_voz_activa = bool(preferencias.obtener("voz")["activa"])
+        prefs_voz = preferencias.obtener("voz")
+        _chat_voz_activa = bool(prefs_voz["activa"])
+        _voz_modelo_visto = prefs_voz["modelo"]
     except Exception as e:
         logger.warning("[Prefs] no se pudo leer la voz guardada (%s)", e)
-    preferencias.al_cambiar("voz", lambda v: set_voz_chat_activa(v["activa"]))
+    preferencias.al_cambiar("voz", _al_cambiar_voz)
+
+
+_voz_modelo_visto = None   # última voz (voz.modelo) aplicada
+
+
+def _al_cambiar_voz(v):
+    """Oyente de la sección "voz" (corre en un hilo aparte). Con otra voz
+    elegida, la siguiente frase ya sale con ella; en un hilo de fondo se
+    carga su convertidor y se generan sus frases fijas."""
+    global _voz_modelo_visto
+    set_voz_chat_activa(v["activa"])
+    if v["modelo"] != _voz_modelo_visto:
+        _voz_modelo_visto = v["modelo"]
+        logger.info("[Voz] voz elegida: %s", v["modelo"])
+
+        def preparar(voz_id=v["modelo"]):
+            from yoru.voz import frases_voz, habla
+            habla.precargar_voz(voz_id)
+            frases_voz.precargar(voz_id)
+        threading.Thread(target=preparar, daemon=True, name="voz-precarga").start()
+
+
+def voces_disponibles() -> list:
+    """[{id, nombre}] de las voces con sus archivos (panel, menús)."""
+    from yoru import config as _config
+    return [{"id": vid, "nombre": d["nombre"]}
+            for vid, d in _config.leer_voces().items() if d["disponible"]]
 
 
 _ultimo_llm: dict | None = None   # quién respondió el último turno (panel, chat)
@@ -1431,7 +1460,7 @@ async def _enviar_prefs_estado(websocket):
     # modo (ventana|escritorio): el panel avisa de lo que solo se nota en escritorio.
     await websocket.send(json.dumps({"tipo": "prefs_estado", "prefs": preferencias.todas(),
                                      "propias": preferencias.propias(), "modo": _modo_actual,
-                                     "llm": _info_llm()}))
+                                     "llm": _info_llm(), "voces": voces_disponibles()}))
 
 
 async def _aplicar_prefs(websocket, seccion, cambios, peticion_id=None):

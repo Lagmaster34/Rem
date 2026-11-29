@@ -96,6 +96,60 @@ def leer_modelo_tts() -> str:
     return ruta if os.path.isabs(ruta) else os.path.join(BASE_DIR, ruta)
 
 
+def _ruta_abs(ruta: str) -> str:
+    ruta = str(ruta).strip()
+    return ruta if os.path.isabs(ruta) else os.path.join(BASE_DIR, ruta)
+
+
+_tts_cache = (None, None)   # (mtime de config.toml, su sección [tts] como dict)
+
+
+def _seccion_tts() -> dict:
+    """[tts] de config.toml, releído solo si el archivo cambió: se consulta en
+    cada frase (qué voz habla) y tomlkit tarda ~35 ms por lectura."""
+    global _tts_cache
+    try:
+        mtime = os.path.getmtime(TOML_PATH)
+    except OSError:
+        mtime = None
+    if _tts_cache[0] != mtime or _tts_cache[1] is None:
+        _tts_cache = (mtime, leer_config_toml().get("tts", {}).unwrap()
+                      if mtime is not None else {})
+    return _tts_cache[1]
+
+
+def leer_hubert_rvc() -> str:
+    """Ruta absoluta del extractor HuBERT en ONNX que comparten las voces RVC
+    (config.toml [tts].hubert)."""
+    return _ruta_abs(_seccion_tts().get("hubert", "models/rvc/hubert_base_v2_layer12.onnx"))
+
+
+def leer_voces() -> dict:
+    """{id: {nombre, rvc, semitonos, disponible}} de config.toml [tts.voces].
+    `rvc` es la ruta absoluta del generador ONNX o None (Piper tal cual).
+    `disponible`: están sus archivos (una voz RVC necesita también el HuBERT).
+    Siempre hay una "yoru" (Piper sola), aunque config.toml no la declare."""
+    tts = _seccion_tts()
+    voces = {"yoru": {"nombre": "Yoru", "rvc": None, "semitonos": 0.0, "disponible": True}}
+    hubert_ok = os.path.isfile(leer_hubert_rvc())
+    for vid, d in dict(tts.get("voces", {})).items():
+        vid = str(vid)
+        rvc = _ruta_abs(d["rvc"]) if d.get("rvc") else None
+        try:
+            semitonos = float(d.get("semitonos", 0))
+        except (TypeError, ValueError):
+            semitonos = 0.0
+        voces[vid] = {"nombre": str(d.get("nombre", vid)), "rvc": rvc, "semitonos": semitonos,
+                      "disponible": rvc is None or (hubert_ok and os.path.isfile(rvc))}
+    return voces
+
+
+def voz_por_defecto() -> str:
+    """config.toml [tts].voz si existe y está disponible; si no, "yoru"."""
+    vid = str(_seccion_tts().get("voz", "yoru")).strip()
+    return vid if leer_voces().get(vid, {}).get("disponible") else "yoru"
+
+
 MODOS_APP = ("ventana", "escritorio")
 
 

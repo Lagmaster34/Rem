@@ -101,6 +101,23 @@ max_tokens = 1024
 # modelos de voz no se versionan (ver .gitignore).
 modelo = "models/piper/model.onnx"
 
+# Voces de Yoru (se elige en el panel → Voz y en el clic derecho → Voz ▸;
+# preferencia voz.modelo). Todas empiezan por el Piper de arriba; las que
+# llevan `rvc` le cambian el timbre con un convertidor RVC v2 en ONNX
+# (yoru/voz/rvc.py, CPU, sin torch). `semitonos` sube o baja el tono antes de
+# convertir. Una voz cuyos archivos no están no se ofrece. Los modelos RVC
+# (models/rvc/) son solo locales, como los de Piper.
+voz = "yoru"
+hubert = "models/rvc/hubert_base_v2_layer12.onnx"
+
+[tts.voces.yoru]
+nombre = "Yoru"
+
+[tts.voces.megumin]
+nombre = "Megumin"
+rvc = "models/rvc/megumin/Megumin_v2_48k.onnx"
+semitonos = 0
+
 
 [avatar]
 # Modelo VRM con el que arranca el avatar — ruta relativa a la raíz del

@@ -173,6 +173,15 @@ def _opcion(nombre, opciones):
     return validar
 
 
+def _validar_voz(v):
+    voces = config.leer_voces()
+    if not isinstance(v, str) or v not in voces:
+        raise PreferenciaInvalida(f"Voz: {v!r} no existe ({', '.join(voces)})")
+    if not voces[v]["disponible"]:
+        raise PreferenciaInvalida(f"Voz: faltan los archivos de {voces[v]['nombre']}")
+    return v
+
+
 def _rango(nombre, minimo, maximo):
     return lambda v: _numero(v, nombre, minimo, maximo)
 
@@ -290,6 +299,9 @@ ESQUEMA: dict[str, dict[str, Campo]] = {
     "voz": {
         "activa": Campo(_bool_campo("Voz activa"), lambda: True),
         "volumen": Campo(_rango("Volumen", 0, 1), lambda: 1.0),
+        # Qué voz habla: "yoru" (Piper) o una con convertidor RVC
+        # (config.toml [tts.voces]). Se aplica en la siguiente frase.
+        "modelo": Campo(_validar_voz, config.voz_por_defecto),
     },
     # Pestaña Micrófono (etapa 5): el resto de la voz de entrada (umbrales,
     # tiempos, frases inventadas) está en config.toml [stt.voz].

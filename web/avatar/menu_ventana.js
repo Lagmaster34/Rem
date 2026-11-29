@@ -15,7 +15,7 @@ function crearMenuVentana() {
   raiz.innerHTML = '<div id="esc-menu" class="esc-ui" hidden></div>';
   document.body.appendChild(raiz);
   const menu = raiz.querySelector('#esc-menu');
-  let subAbierto = null;   // 'modo' | 'avatar' | null
+  let subAbierto = null;   // 'modo' | 'avatar' | 'voz' | null
 
   const enviar = obj => {
     if (_ws?.readyState === WebSocket.OPEN) { _ws.send(JSON.stringify({ tipo: 'app', ...obj })); return true; }
@@ -66,6 +66,23 @@ function crearMenuVentana() {
     av.insertAdjacentHTML('beforeend', '<span class="esc-flecha">›</span>');
     menu.appendChild(av);
     if (subAbierto === 'avatar') pintarAvatar();
+    // Voz ▸ Yoru / Megumin… (solo si hay más de una con sus archivos).
+    if (_vocesLista.length > 1) {
+      const vz = boton('esc-item' + (subAbierto === 'voz' ? ' abierto' : ''), `Voz: ${nombreVoz()}`, () => {
+        subAbierto = subAbierto === 'voz' ? null : 'voz'; pintar(); colocar();
+      });
+      vz.insertAdjacentHTML('beforeend', '<span class="esc-flecha">›</span>');
+      menu.appendChild(vz);
+      if (subAbierto === 'voz') {
+        const lista = document.createElement('div');
+        lista.className = 'esc-sub';
+        for (const v of _vocesLista) {
+          const actual = v.id === _vozModelo;
+          lista.appendChild(boton('esc-item esc-subitem' + (actual ? ' actual' : ''), v.nombre, () => { cerrar(); elegirVoz(v.id); }, actual));
+        }
+        menu.appendChild(lista);
+      }
+    }
     // Lugar y distancia: abre la tarjeta de las dos barras (ui_ventana.js), que mueve
     // a Yoru de lado y la acerca o aleja en directo.
     menu.appendChild(boton('esc-item', `Lugar y distancia… (${Math.round(tamanoModelo() * 100)} %)`, () => {

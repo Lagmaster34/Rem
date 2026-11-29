@@ -299,6 +299,7 @@ const estado = {
   modo: null,      // 'ventana' | 'escritorio' (de prefs_estado)
   catalogo: null,  // Animaciones/catalogo.json, o {error} si no se pudo leer
   llm: null,       // {provider, modelo, stt, ultimo} (prefs_estado / llm_info / llm_turno)
+  voces: [],       // [{id, nombre}] voces con sus archivos (prefs_estado)
   modoChat: null,  // 'ia' | 'eco' (modo_actual)
   modelos: [],     // modelos_lista
   baile: null,     // modo baile del avatar (info_avatar), null = desconocido
@@ -470,6 +471,7 @@ function recibir(d) {
     estado.propias = d.propias || {};
     estado.modo = d.modo ?? null;
     estado.llm = d.llm ?? null;
+    estado.voces = Array.isArray(d.voces) ? d.voces : [];
     aplicarTema();
     pintar(pestanaActiva());
   } else if (d.tipo === 'prefs_actualizadas') {
@@ -1063,6 +1065,10 @@ function pintarVoz(cuerpo) {
                      ctlBool('voz', 'activa', 'Voz activa')));
   t.appendChild(fila('voz', 'volumen', 'Volumen', 'De la voz en el avatar (no el del sistema).',
                      ctlRango('voz', 'volumen', 0, 1, 0.05, v => `${Math.round(v * 100)} %`)));
+  if (estado.voces.length > 1)
+    t.appendChild(fila('voz', 'modelo', 'Voz',
+      'Todas leen con la voz de Yoru; las demás le cambian el timbre (convertidor RVC). La primera frase de cada respuesta tarda un poco más con ellas.',
+      ctlSelect('voz', 'modelo', estado.voces.map(v => [v.id, v.nombre]))));
 }
 
 // ═══ Micrófono ═══════════════════════════════════════════════════════

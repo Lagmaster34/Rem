@@ -14,6 +14,16 @@
 let _wsRetries = 0;
 let _ws = null;
 let _modelosLista = [];   // modelos_lista del servidor: los VRM y los Live2D, cada uno con su motor
+let _vocesLista = [];     // voces con sus archivos ([{id, nombre}], de prefs_estado): Yoru, Megumin…
+let _vozModelo = null;    // la voz elegida (preferencia voz.modelo)
+
+// Elegir la voz que habla (menús del clic derecho): se guarda en preferencias y
+// la siguiente frase ya sale con ella.
+function elegirVoz(id) {
+  if (id && id !== _vozModelo && _ws?.readyState === WebSocket.OPEN)
+    _ws.send(JSON.stringify({ tipo: 'prefs_set', seccion: 'voz', cambios: { modelo: id } }));
+}
+function nombreVoz(id = _vozModelo) { return _vocesLista.find(v => v.id === id)?.nombre ?? id ?? '—'; }
 
 (function conectar() {
   if (_wsRetries >= CONFIG.ws.maxRetries) {
@@ -56,6 +66,7 @@ let _modelosLista = [];   // modelos_lista del servidor: los VRM y los Live2D, c
       } else if (d.tipo === 'error') {
         window.__remChat?.onError(d.mensaje ?? 'error desconocido', String(d.frase ?? ''));
       } else if (d.tipo === 'prefs_estado') {
+        _vocesLista = Array.isArray(d.voces) ? d.voces : [];
         for (const [sec, v] of Object.entries(d.prefs ?? {})) aplicarPrefsGenerales(sec, v);
         motor.prefsAnim(d.prefs?.animaciones);
         if (d.prefs?.modelo) aplicarPrefsModelo(d.prefs.modelo);
@@ -173,6 +184,7 @@ function aplicarPrefsGenerales(seccion, valores) {
   if (seccion === 'apariencia' && valores.tema) document.documentElement.dataset.tema = valores.tema;
   if (seccion === 'apariencia') motor.escena?.aplicar(valores);
   if (seccion === 'voz' && typeof valores.volumen === 'number') _audioEl.volume = _sonidoEl.volume = clamp(valores.volumen, 0, 1);
+  if (seccion === 'voz' && typeof valores.modelo === 'string') _vozModelo = valores.modelo;
   window.__remPrefs?.(seccion, valores);
 }
 
