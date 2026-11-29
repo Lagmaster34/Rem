@@ -13,7 +13,7 @@ de los dos `stop` del PTT arreglada; visemas por nombre real del morph; las pág
 a `web/`, las herramientas a `herramientas/`. **Después (rama `refactor/paquete`) el código pasó al
 paquete `yoru/`**: ver "Paquete yoru/ y lanzadores de la raíz" justo debajo.
 
-## Live2D: segundo motor del avatar (rama `feat/live2d`, en curso desde 2026-11-28; F0-F4 hechas, sigue F5)
+## Live2D: segundo motor del avatar (rama `feat/live2d`, en curso desde 2026-11-28; F0-F4 y F5a hechas, sigue F5b)
 Plan acordado con Esteban, por fases (cada una se commitea al cerrarla):
 F0 librerías y probador · F1 separar la página en común + motor · F2 motor Live2D (carga,
 encuadre, escritorio) · F3 boca con los fonemas de Piper · F4 emociones por frase con una
@@ -75,6 +75,25 @@ ventana y en escritorio.
   Esteban y banco de 2-3 corridas antes. Cara por parámetros: en Mao apenas se nota (cejas bajo
   el flequillo, sin `ParamMouthForm`; por eso su ficha usa expresiones) y en Shizuku/Cyrene el
   reposo (bostezo, columpio) no dejó calibrarla fina: revisar si se usa con un modelo nuevo.
+- **F5a hecha** (2026-11-29): movimientos con ficha (`yoru.json` → `movimientos`): hablar (y por
+  emoción), escuchar (estado `listening` del push-to-talk), saludo (también al abrir), toques por zona
+  y gestos. Sin ficha, por el nombre del grupo (`CONFIG.live2d.movimientos.patrones`). La librería
+  reproduce cada movimiento UNA vez (ignora `Meta.Loop`) y vuelve sola al reposo; con prioridad FORCE
+  el nuevo entra fundiéndose. `_l2dMovimientos` decide cada frame hablar/escuchar/reposo
+  (`finHablaS` 0,7 s de margen entre frases; al callar, reposo forzado: los de hablar duran 30-60 s).
+  Gestos = el resto de movimientos, en `motor.clips()` (paleta `/animaciones`, «Gesto ▸», `debug_clip`
+  por id o etiqueta); las entradas sin archivo que solo ponen una expresión (cyrene) son gestos de
+  expresión de `gestoExpresionS` 5 s. **Contrato nuevo `motor.toque(x, y, nivel)`** (escritorio_ui.js
+  tras clasificar el clic; el 3D no hace nada). Zonas: `HitAreas` del model3.json por la caja de su
+  malla (no `hitTest()` de la librería: guarda por Name y mao las tiene vacías, se pisaban) o, sin
+  ellas, el círculo de la cara medida. **Arreglado (venía de la F2)**: la región de clic de shizuku era
+  solo la boca (4 cajas): al dibujar en la imagen intermedia el eje Y va al revés y las mallas con
+  culling se descartaban; ahora se dibuja sin culling (37 cajas, los clics llegan). Verificado con
+  clics reales (`vptr`) en el anidado: el privado (hablar normal/triste por emoción, escuchar,
+  saludo al abrir, «Negar» por nombre, 3 clics → molesta → niega), mao (HitAreaHead/Body), shizuku
+  («Tap» en el cuerpo), cyrene (gafas de sol 5 s y vuelve), y el 3D sin cambios. Fichas (locales): el
+  privado, mao (toques con su grupo sin nombre) y cyrene (nombres en castellano de sus 16 gestos).
+  **Falta F5b**: el chat pidiendo gestos (catálogo → tool, idea de Anime-Agent); toca tools y prompt.
   `tests/test_live2d.py` vigila la separación común/motor y el contrato.
 - **Banco de pruebas de la F1** (fuera del repo): el Hyprland anidado **deja de dibujar
   cuando su ventana no está a la vista** en la sesión real (la página avisa «sin frames» y

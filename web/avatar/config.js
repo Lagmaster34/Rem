@@ -317,6 +317,29 @@ const CONFIG = {
         'vrc.v_ou': -0.55, 'vrc.v_oh': -0.35,
       },
     },
+    // Movimientos del modelo (F5). La ficha (yoru.json → "movimientos") dice qué grupo
+    // usar al hablar (y por emoción), al escuchar el push-to-talk, al saludar y al
+    // tocarla; sin ficha se adivina por el nombre del grupo (patrones). Un movimiento
+    // se escribe "Grupo" (uno al azar del grupo) o "Grupo:Nombre" (el Name del
+    // model3.json o el archivo sin .motion3.json). Los que no son de reposo, hablar ni
+    // escuchar son GESTOS: el menú «Gesto ▸» y /animaciones del chat (etiquetas: nombre
+    // legible por palabra del nombre). finHablaS: tras callarse, cuánto se espera antes
+    // de volver al reposo (entre dos frases de la misma respuesta hay un hueco).
+    movimientos: {
+      finHablaS: 0.7,
+      gestoExpresionS: 5,   // un gesto que solo pone una expresión (gafas de sol...) dura esto
+      patrones: {
+        hablar: /^(speak|talk)(ing)?[\s_-]*(normal|idle)?$/i,
+        hablarPorEmocion: { happy: /^(speak|talk).*(happy|joy)/i, sad: /^(speak|talk).*sad/i,
+                            angry: /^(speak|talk).*(angry|anger)/i, surprised: /^(speak|talk).*surpri/i },
+        escuchar: /listen/i,
+        saludo: /hello|wave|greet|salud/i,
+        tocarCabeza: /head|pat/i,
+        tocarCuerpo: /tap|touch|poke|body/i,
+      },
+      etiquetas: { yes: 'Asentir', no: 'Negar', rest: 'Descansar', reposo: 'Descansar', wink: 'Guiño',
+                   tap: 'Toque', flick: 'Gesto', flickup: 'Gesto hacia arriba', shy: 'Timidez' },
+    },
     // Emociones (las del chat, [FELIZ]... -> happy|sad|angry|surprised, y las caras
     // breves del escritorio). Cada una es, por orden: lo que diga la ficha (yoru.json
     // → "emociones": {"happy": "NombreExpresion" | ["a", "b"] | "parametros" | null}),

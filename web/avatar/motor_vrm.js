@@ -22,6 +22,8 @@
 //   caraActual()              {nombre, hasta} o null
 //   bailando() / setBaile(on) modo baile
 //   saludar() / gestoAlAzar() gestos del menú
+//   toque(x, y, nivel)        clic en el avatar (escritorio), ya con su cara y su frase puestas:
+//                             el movimiento del sitio tocado; nivel leve|molesta|enojada
 //   catalogoListo()           promesa: ya se sabe qué animaciones hay
 //   clips()                   animaciones disponibles para la paleta /animaciones y el chat
 //   resolverClip(nombre)      id de una animación a partir de un nombre, o null
@@ -97,6 +99,7 @@ window.motor = {
   setBaile: on => setModoBaile(on),
   saludar() { if (_catalogo && !_bailando) _dispararSaludo(); },
   gestoAlAzar() { if (_catalogo && !_bailando) _dispararIdleVrma(); },
+  toque() {},   // el 3D reacciona con el vaivén y la cara (escritorio_ui.js) y el clip de la emoción
   catalogoListo: () => _catalogoListo,
   clips: () => clipsDisponibles(),
   resolverClip: nombre => resolverClip(nombre),

@@ -41,6 +41,24 @@ boca y rubor), `{"expresion": "x", "parametros": true}` (las dos) o `null` (nada
 
 Sin ficha, se busca una expresión cuyo nombre la delate ("Happy", "Sad", "开心眼"…) y,
 si no hay, la cara genérica. Lo elegido sale en el log `[Live2D] OK | … | emociones …`.
+**Movimientos** (`"movimientos"`): qué grupo de movimientos usa al hablar (y por
+emoción), al escuchar el push-to-talk, al saludar y al tocarla (cabeza, cuerpo, y
+`molesta` tras varios clics). Un movimiento es `"Grupo"` (uno al azar del grupo) o
+`"Grupo:Nombre"`; también vale una lista. `etiquetas` da nombre legible a los gestos:
+
+```json
+{ "movimientos": { "hablar": "SpeakNormal", "hablarPorEmocion": { "happy": ["SpeakHappy"] },
+    "escuchar": "Listening", "saludo": "Yes", "toques": { "cabeza": "Tap", "molesta": "No" },
+    "etiquetas": { ":special_01": "Magia" } } }
+```
+
+Sin ficha se adivina por el nombre del grupo (Speak…/Talk…, Listen…, Tap…; las zonas
+de toque del modelo, si trae `HitAreas`). Todo lo demás que no sea de reposo, hablar ni
+escuchar es un **gesto**: sale en el menú «Gesto ▸» y en `/animaciones` del chat. Las
+entradas del formato extendido del visor que solo ponen una expresión (sin archivo de
+movimiento) son gestos de expresión de 5 s. Lo elegido sale en el log
+`[Live2D] OK | … | movimientos …`.
+
 Para ver qué es cada expresión de un modelo con nombres genéricos (`exp_01`…), con Yoru
 abierta en Live2D: `bench_chat.py` → `clip exp:exp_01` la pone tal cual (`clip exp:`
 la quita), y `clip param:ParamBrowLY=1` fija un parámetro (`clip param:` los suelta).

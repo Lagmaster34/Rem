@@ -201,12 +201,15 @@ function _reaccionarClic(x, y) {
     motor.emocion('angry');                  // cara + su clip (con su enfriamiento)
     motor.cara('angry', _esc.enojoHasta);
     _decir(_frase('enojada'), 3500, true);
+    motor.toque(x, y, 'enojada');
   } else if (n >= C.molestaDesde) {
     _caraUnRato('angry', 1800);
     _decir(_frase('molesta'), undefined, true);
+    motor.toque(x, y, 'molesta');
   } else {
     _caraUnRato(_azar(['surprised', 'happy']), 1300);
     if (Math.random() < 0.45) _decir(_frase('leve'), undefined, true);
+    motor.toque(x, y, 'leve');
   }
 }
 
