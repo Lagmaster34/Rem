@@ -13,7 +13,7 @@ de los dos `stop` del PTT arreglada; visemas por nombre real del morph; las pág
 a `web/`, las herramientas a `herramientas/`. **Después (rama `refactor/paquete`) el código pasó al
 paquete `yoru/`**: ver "Paquete yoru/ y lanzadores de la raíz" justo debajo.
 
-## Live2D: segundo motor del avatar (rama `feat/live2d`, en curso desde 2026-11-28)
+## Live2D: segundo motor del avatar (rama `feat/live2d`, en curso desde 2026-11-28; F0-F3 hechas, sigue F4)
 Plan acordado con Esteban, por fases (cada una se commitea al cerrarla):
 F0 librerías y probador · F1 separar la página en común + motor · F2 motor Live2D (carga,
 encuadre, escritorio) · F3 boca con los fonemas de Piper · F4 emociones por frase con una
@@ -41,7 +41,21 @@ ventana y en escritorio.
   zonas transparentes y daba cajas macizas). Verificado con cuatro modelos (mao, cyrene, shizuku
   y uno privado) en ventana y escritorio (voz, nubes, arrastre 21,8°, clic, menú, fijar/soltar; 0 errores, 60 fps),
   el 3D igual que su referencia y el cambio de motor 3D → Live2D → 3D. Lo que el Live2D aún no
-  hace (boca, emociones, gestos) es F3-F5; el menú del modelo sigue listando solo VRM (F6).
+  hace (emociones, gestos) es F4-F5; el menú del modelo sigue listando solo VRM (F6).
+- **F3 hecha** (2026-11-29): la boca del Live2D sale del MISMO timeline de visemas que el 3D
+  (`_calcularEstadoViseme()` de `voz.js`), sin tocar Python. `_l2dPrepararBoca` elige al cargar:
+  modelos con vocales (≥3 de `ParamA/I/U/E/O`, p. ej. mao) → cada vocal con `viseme_vrm`/`peso_vrm`;
+  si no, `ParamMouthOpenY` (o el grupo `LipSync`) = `apertura` y `ParamMouthForm` = la del modelo +
+  `formaPorVisema` (i/e estiran, o/u redondean). Se escribe en `beforeModelUpdate` mezclado con lo
+  que pone el movimiento (`fundidoS` 0,12 s), la forma SUMADA a la de la expresión; p/b/m y silencio
+  cierran. Números en `CONFIG.live2d.boca`; la ficha (`yoru.json` → `boca`) puede pisar
+  multiplicadores e ids. **Cada fonema mantiene su forma y solo pasa al siguiente en el último 35 %**
+  (`transicion`): repartiéndolo en toda su duración (como los morphs del 3D) la boca no se cerraba
+  nunca (0 % de frames cerrada → 9-13 % con «Hola, a ver esa boca: amigo, uva, iglesia.», ×2, mao y
+  cyrene). Log por frase: `[Live2D] boca: N s de voz, apertura media, máx, cerrada el N %`.
+  Verificado (anidado + headless, entorno aislado, audio a un sumidero nulo, Eco): los cuatro modelos
+  resuelven su boca, capturas con a/i/cerrada en mao y shizuku, 0 errores. Shizuku abre la boca en
+  su reposo (bostezo del propio movimiento): no es la voz.
   `tests/test_live2d.py` vigila la separación común/motor y el contrato.
 - **Banco de pruebas de la F1** (fuera del repo): el Hyprland anidado **deja de dibujar
   cuando su ventana no está a la vista** en la sesión real (la página avisa «sin frames» y

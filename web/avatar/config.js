@@ -300,6 +300,23 @@ const CONFIG = {
     // Inclinación al arrastrar: además de girar la figura, el cuerpo se ladea
     // (ParamBodyAngleZ, en grados por radián de inclinación).
     ladeoCuerpo: 25,
+    // Boca con el timeline de visemas de Piper (el mismo que el 3D, voz.js). Dos tipos
+    // de modelo: con parámetros de vocal (ParamA/I/U/E/O, p. ej. mao) cada vocal sale
+    // de viseme_vrm/peso_vrm; si no, ParamMouthOpenY = apertura × abre y ParamMouthForm
+    // = la forma del modelo + formaPorVisema × forma (i/e estiran, o/u redondean).
+    // transicion: el último tramo de cada fonema (fracción de su duración) en el que
+    // la boca va hacia el siguiente; el resto lo mantiene.
+    // suavizado: velocidad de cada parámetro hacia su objetivo (1/s, exponencial);
+    // fundidoS: lo que tarda la boca en pasar del movimiento del modelo a la voz y
+    // vuelta. La ficha (yoru.json → "boca") puede pisar abre/forma/vocal y los ids.
+    boca: {
+      abre: 1, forma: 1, vocal: 1, transicion: 0.35, suavizado: 22, fundidoS: 0.12,
+      formaPorVisema: {
+        'vrc.v_ih': 0.55, 'vrc.v_e': 0.35, 'vrc.v_ch': 0.3, 'vrc.v_ss': 0.25, 'vrc.v_dd': 0.15,
+        'vrc.v_nn': 0.1, 'vrc.v_th': 0.15, 'vrc.v_rr': 0.1, 'vrc.v_ff': 0.1,
+        'vrc.v_ou': -0.55, 'vrc.v_oh': -0.35,
+      },
+    },
   },
 
   fijo: {

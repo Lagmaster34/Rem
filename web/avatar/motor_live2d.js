@@ -7,14 +7,16 @@
 // ficha, si existe, es models/live2d/<carpeta>/yoru.json (solo local, como el modelo):
 //   { "titulo": "Mao", "reposo": "Idle",
 //     "figura": {"x":..,"y":..,"w":..,"h":..}, "cara": {"x":..,"y":..,"r":..},
-//     "corte": 0.5, "ventana": {"escala": 1} }
+//     "corte": 0.5, "ventana": {"escala": 1},
+//     "boca": {"abre": 1, "forma": 1, "vocal": 1, "abrir": "ParamMouthOpenY",
+//              "formaId": "ParamMouthForm", "vocales": {"aa": "ParamA", ...}} }
 // Todo es opcional: la figura (lo que se dibuja en reposo) y la cara (los vértices
 // que se mueven al cerrar los ojos) se MIDEN al cargar; figura/cara de la ficha, en
 // px del lienzo original del modelo, pisan lo medido; corte = dónde corta el medio
 // cuerpo del escritorio fijado (fracción del alto de la figura, desde arriba).
 //
-// Fases que faltan (ver CLAUDE.md, "Live2D"): F3 la boca con los fonemas de Piper,
-// F4 emociones y estados, F5 toques y gestos.
+// La boca sale del timeline de visemas de Piper, como en el 3D (F3, ver "BOCA").
+// Fases que faltan (ver CLAUDE.md, "Live2D"): F4 emociones y estados, F5 toques y gestos.
 "use strict";
 
 const _l2d = {
@@ -32,6 +34,11 @@ const _l2d = {
   pausado: false,
   ratonVentana: null, ratonT: -1e9,   // para la mirada en la ventana
   mira: { x: 0, y: 0 },
+  // Boca: ids resueltos (abrir, forma, vocales {aa: id...}), multiplicadores, los
+  // valores suavizados que se escriben, el peso de la voz (0 = la boca del modelo,
+  // 1 = la del timeline) y unas cifras por frase para el log.
+  boca: { abrir: null, forma: null, vocales: {}, k: null, v: { abre: 0, forma: 0 }, voc: {}, peso: 0,
+          frase: null },
 };
 
 // ═══════════════════════════════════════════════════
@@ -112,6 +119,7 @@ function _l2dPreparar(m, ms) {
   if (reposo) im.motionManager.groups.idle = reposo;
 
   _l2dMedir();
+  const boca = _l2dPrepararBoca(json);
   im.on('beforeModelUpdate', _l2dAntesDeActualizar);
   _l2d.listo = true;
   _l2dEncuadrar();
@@ -121,7 +129,7 @@ function _l2dPreparar(m, ms) {
   console.log(`[Live2D] OK | ${_l2d.carpeta} en ${ms} ms | figura ${f.w.toFixed(0)}x${f.h.toFixed(0)} px `
     + `| cara (${c.x.toFixed(0)}, ${c.y.toFixed(0)}) r=${c.r.toFixed(0)} ${_l2d.carasMedida ? 'medida por los ojos' : 'estimada'} `
     + `| parpadeo ${_l2d.parpadeoPropio ? 'propio' : im.eyeBlink ? 'del modelo' : 'ninguno'} `
-    + `| reposo ${reposo ?? '—'} | ${expr} expresiones | grupos: ${grupos.join(', ') || '—'}`);
+    + `| boca ${boca} | reposo ${reposo ?? '—'} | ${expr} expresiones | grupos: ${grupos.join(', ') || '—'}`);
   // Para que el panel y el chat sepan qué hay (mismo aviso que modelo_cargado del 3D).
   window.__remChat?.onModeloCargado?.(MODELO_ACTIVO, _l2d.ficha.titulo ?? _l2d.carpeta, '');
 }
@@ -185,6 +193,97 @@ function _l2dMedir() {
   }
   // Sin ojos medibles: arriba de la figura, centrada.
   _l2d.cara = F.cara ?? cara ?? { x: _l2d.figura.x + _l2d.figura.w / 2, y: _l2d.figura.y + _l2d.figura.h * 0.16, r: _l2d.figura.w * 0.18 };
+}
+
+// ═══════════════════════════════════════════════════
+// BOCA: el timeline de visemas de Piper (F3)
+// ═══════════════════════════════════════════════════
+// El timeline es el mismo que mueve el 3D ({t, viseme, apertura, viseme_vrm,
+// peso_vrm}, de yoru/voz/lipsync.py) y _calcularEstadoViseme() (voz.js, común) dice
+// cada frame qué evento toca y cuánto se mezcla con el siguiente.
+const _L2D_VOCALES = { aa: ['ParamA', 'PARAM_A'], ih: ['ParamI', 'PARAM_I'], ou: ['ParamU', 'PARAM_U'],
+                       ee: ['ParamE', 'PARAM_E'], oh: ['ParamO', 'PARAM_O'] };
+
+// Resuelve qué parámetros mueve la boca. Devuelve un texto para el log de carga.
+function _l2dPrepararBoca(json) {
+  const B = _l2d.ficha.boca ?? {}, b = _l2d.boca, C = CONFIG.live2d.boca;
+  const valido = id => (_l2dTieneParam(id) ? id : null);
+  for (const [k, ids] of Object.entries(_L2D_VOCALES)) {
+    const id = B.vocales ? valido(B.vocales[k]) : _l2dPrimerParam(...ids);
+    if (id) b.vocales[k] = id;
+  }
+  // Con menos de tres vocales no es un modelo «de vocales» (un ParamA suelto puede ser otra cosa).
+  if (!B.vocales && Object.keys(b.vocales).length < 3) b.vocales = {};
+  const vocalIds = new Set(Object.values(b.vocales));
+  const lipSync = ((json.Groups ?? []).find(g => g.Name === 'LipSync')?.Ids ?? []).filter(_l2dTieneParam);
+  // Con vocales, la apertura ya la dan ellas: abrir solo si la ficha lo pide.
+  b.abrir = B.abrir !== undefined ? valido(B.abrir)
+    : vocalIds.size ? null
+    : lipSync.find(id => !vocalIds.has(id)) ?? _l2dPrimerParam('ParamMouthOpenY', 'PARAM_MOUTH_OPEN_Y');
+  b.forma = B.formaId !== undefined ? valido(B.formaId) : _l2dPrimerParam('ParamMouthForm', 'PARAM_MOUTH_FORM');
+  b.k = { abre: B.abre ?? C.abre, forma: B.forma ?? C.forma, vocal: B.vocal ?? C.vocal };
+  for (const k of Object.keys(b.vocales)) b.voc[k] = 0;
+  const partes = [];
+  if (vocalIds.size) partes.push(`vocales ${Object.entries(b.vocales).map(([k, id]) => `${k}=${id}`).join(' ')}`);
+  if (b.abrir) partes.push(`abrir ${b.abrir}`);
+  if (b.forma) partes.push(`forma ${b.forma}`);
+  return partes.join(' + ') || 'ninguna (el modelo no tiene parámetros de boca conocidos)';
+}
+
+// Cada frame: los objetivos del timeline, suavizados.
+function _l2dBoca(dt) {
+  const b = _l2d.boca, C = CONFIG.live2d.boca;
+  const est = _calcularEstadoViseme();
+  let abre = 0, forma = 0;
+  const voc = {};
+  for (const k of Object.keys(b.vocales)) voc[k] = 0;
+  if (est) {
+    const sumar = (ev, p) => {
+      if (p <= 0) return;
+      // p/b/m y el silencio cierran la boca del todo (en el 3D, el visema pp no mueve nada).
+      const cerrada = ev.viseme === 'vrc.v_pp' || ev.viseme === 'vrc.v_sil';
+      abre += (cerrada ? 0 : ev.apertura ?? 0) * p;
+      forma += (C.formaPorVisema[ev.viseme] ?? 0) * p;
+      if (ev.viseme_vrm && ev.viseme_vrm in voc) voc[ev.viseme_vrm] += (ev.peso_vrm ?? 0) * p;
+    };
+    // Cada fonema mantiene su forma y solo pasa al siguiente en el último tramo
+    // (transicion, fracción de su duración): repartido en toda la duración, la boca
+    // nunca llegaba a cerrarse en una m ni en una coma.
+    const al = clamp((est.alpha - (1 - C.transicion)) / C.transicion, 0, 1);
+    sumar(est.actual, 1 - al);
+    if (est.siguiente !== est.actual) sumar(est.siguiente, al);
+  }
+  const a = 1 - Math.exp(-dt * C.suavizado);
+  b.v.abre += (clamp(abre * b.k.abre, 0, 1) - b.v.abre) * a;
+  b.v.forma += (forma * b.k.forma - b.v.forma) * a;
+  for (const k in voc) b.voc[k] += (clamp(voc[k] * b.k.vocal, 0, 1) - b.voc[k]) * a;
+  const objetivoPeso = est ? 1 : 0;
+  b.peso = objetivoPeso > b.peso ? Math.min(1, b.peso + dt / C.fundidoS) : Math.max(0, b.peso - dt / C.fundidoS);
+
+  // Cifras por frase (de que suena a que se calla), para el log.
+  if (est) {
+    const f = b.frase ??= { t: 0, n: 0, suma: 0, max: 0, cerrada: 0 };
+    const v = b.abrir || !Object.keys(b.voc).length ? b.v.abre : Math.max(0, ...Object.values(b.voc));
+    f.t += dt; f.n++; f.suma += v; f.max = Math.max(f.max, v);
+    if (v < 0.05) f.cerrada++;
+  } else if (b.frase && b.peso === 0) {
+    const f = b.frase;
+    console.log(`[Live2D] boca: ${f.t.toFixed(1)} s de voz, apertura media ${(f.suma / f.n).toFixed(2)}, `
+      + `máx ${f.max.toFixed(2)}, cerrada el ${Math.round(100 * f.cerrada / f.n)} % de los frames`);
+    b.frase = null;
+  }
+}
+
+// Dentro de beforeModelUpdate: lo que ya puso el modelo (movimiento, expresión) se
+// mezcla con la voz según b.peso. La forma se SUMA a la del modelo (si la expresión
+// sonríe, sigue sonriendo al hablar); abrir y las vocales se reemplazan.
+function _l2dEscribirBoca(core) {
+  const b = _l2d.boca, w = b.peso;
+  if (w <= 0) return;
+  const mezclar = (id, v) => core.setParameterValueById(id, core.getParameterValueById(id) * (1 - w) + v * w);
+  if (b.abrir) mezclar(b.abrir, b.v.abre);
+  for (const k in b.vocales) mezclar(b.vocales[k], b.voc[k]);
+  if (b.forma) core.setParameterValueById(b.forma, clamp(core.getParameterValueById(b.forma) + b.v.forma * w, -1, 1));
 }
 
 // ═══════════════════════════════════════════════════
@@ -389,9 +488,10 @@ function _l2dAplicarInclinacion() {
 }
 
 // Justo antes de que el núcleo recalcule el modelo (ya aplicados movimiento, expresión,
-// mirada, respiración y física): parpadeo propio y ladeo del cuerpo al arrastrar.
+// mirada, respiración y física): parpadeo propio, boca y ladeo del cuerpo al arrastrar.
 function _l2dAntesDeActualizar() {
   const core = _l2d.modelo.internalModel.coreModel;
+  _l2dEscribirBoca(core);
   if (_l2d.parpadeoPropio) {
     for (const id of [_l2d.param.ojoI, _l2d.param.ojoD]) {
       if (id) core.setParameterValueById(id, core.getParameterValueById(id) * _l2d.parp.v);
@@ -407,6 +507,7 @@ function _l2dFrame() {
   const dt = Math.min(_l2d.app.ticker.deltaMS / 1000, 0.05);
   if (_l2d.parpadeoPropio) _l2dParpadeo(dt);
   _l2dMirada(dt);
+  _l2dBoca(dt);
   if (ES_ESCRITORIO) {
     actualizarEscritorioFisica(dt);    // la inclinación, en números (escritorio_ui.js, común)
     _l2dAplicarInclinacion();          // ... aplicada a la figura
