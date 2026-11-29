@@ -17,11 +17,14 @@
 //   dibujoPausado()           ¿está pausado? (vigilancia.js no avisa «sin frames» entonces)
 //   diagnostico()             texto para el latido «[Bucle] vivo» (vigilancia.js)
 //   alCambiarFijado()         se fijó/soltó en la esquina (FIJADO ya cambió): reencuadrar
-//   emocion(nombre)           emoción de una respuesta (happy|sad|angry|surprised): cara + animación
+//   emocion(nombre)           emoción de una respuesta (happy|sad|angry|surprised|embarrassed|unimpressed|
+//                             confused|excited|love, ver chat_sesion.EMOCIONES): cara + animación
 //   cara(nombre, hasta)       solo la cara, hasta performance.now() = hasta (Infinity = hasta que se cambie)
 //   caraActual()              {nombre, hasta} o null
 //   bailando() / setBaile(on) modo baile
 //   saludar() / gestoAlAzar() gestos del menú
+//   gestosChat()              [{id, etiqueta}]: los gestos que el chat puede pedir (herramienta hacer_gesto)
+//   hacerGesto(id)            hace uno de esos; true si arrancó
 //   toque(x, y, nivel)        clic en el avatar (escritorio), ya con su cara y su frase puestas:
 //                             el movimiento del sitio tocado; nivel leve|molesta|enojada
 //   catalogoListo()           promesa: ya se sabe qué animaciones hay
@@ -99,6 +102,14 @@ window.motor = {
   setBaile: on => setModoBaile(on),
   saludar() { if (_catalogo && !_bailando) _dispararSaludo(); },
   gestoAlAzar() { if (_catalogo && !_bailando) _dispararIdleVrma(); },
+  // Para el chat, solo unos pocos: el catálogo entero (189 clips) no cabe en una herramienta.
+  gestosChat: () => [{ id: 'saludar', etiqueta: 'Saludar' }, { id: 'bailar', etiqueta: 'Bailar' }],
+  hacerGesto(id) {
+    if (!_catalogo) return false;
+    if (id === 'saludar') { if (_bailando) return false; _dispararSaludo(); return true; }
+    if (id === 'bailar') { setModoBaile(true); return true; }
+    return false;
+  },
   toque() {},   // el 3D reacciona con el vaivén y la cara (escritorio_ui.js) y el clip de la emoción
   catalogoListo: () => _catalogoListo,
   clips: () => clipsDisponibles(),

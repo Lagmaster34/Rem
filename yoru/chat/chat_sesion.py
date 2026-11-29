@@ -119,7 +119,8 @@ class SesionChat:
 
 # ── Emoción de la respuesta ─────────────────────────────────────────────
 # El modelo abre la respuesta con una etiqueta [FELIZ]/[TRISTE]/[ENOJADA]/
-# [SORPRENDIDA] cuando hay una emoción clara (regla EMOCIÓN de personalidad.py
+# [SORPRENDIDA]/[AVERGONZADA]/[INDIFERENTE]/[CONFUNDIDA]/[EMOCIONADA]/[ENAMORADA]
+# cuando hay una emoción clara (regla EMOCIÓN de personalidad.py
 # y los ejemplos de tono). Se quita del texto ANTES de que llegue al chat y a
 # la voz (si no, Piper la leería en voz alta) y se avisa por on_emocion(). Idea
 # tomada del sistema de animación de Nerumi (etiqueta al inicio, sin
@@ -129,6 +130,11 @@ EMOCIONES = {
     "TRISTE": "sad", "SAD": "sad",
     "ENOJADA": "angry", "ENOJADO": "angry", "BRAVA": "angry", "ANGRY": "angry",
     "SORPRENDIDA": "surprised", "SORPRENDIDO": "surprised", "SURPRISED": "surprised",
+    "AVERGONZADA": "embarrassed", "AVERGONZADO": "embarrassed", "SONROJADA": "embarrassed",
+    "INDIFERENTE": "unimpressed", "ABURRIDA": "unimpressed", "ABURRIDO": "unimpressed",
+    "CONFUNDIDA": "confused", "CONFUNDIDO": "confused", "CONFUSA": "confused",
+    "EMOCIONADA": "excited", "EMOCIONADO": "excited", "ENTUSIASMADA": "excited",
+    "ENAMORADA": "love", "ENAMORADO": "love",
 }
 # Cualquier palabra entre corchetes al inicio se trata como etiqueta y se
 # quita (también una desconocida, p. ej. [NEUTRAL] o [PENSATIVA]: leerla en
@@ -557,9 +563,41 @@ def detectar_modo_serio(texto_usuario: str, cfg: dict) -> tuple[str, str] | None
     return None
 
 
+_RAIZ_VERBO_GESTO = {"asiente": "asent", "asienta": "asent", "niega": "neg", "niegue": "neg",
+                     "guina": "guin", "guiname": "guin", "guinale": "guin", "sonrie": "sonr", "sonriete": "sonr"}
+_RE_GESTO_PARA_OTRO = re.compile(r"\bsaluda\w*\s+a\s+(?!mi\s+(?:misma|mismo)\b)\w+|\bde\s+mi\s+parte\b")
+
+
 def _tool_pertinente(call, texto_usuario: str) -> bool:
-    """¿El mensaje del usuario de verdad pide esta tool? Hoy solo se filtra
-    abrir_programa (la única con falsos positivos medidos); el resto pasa."""
+    """¿El mensaje del usuario de verdad pide esta tool? Se filtran
+    abrir_programa (falsos positivos medidos) y hacer_gesto (el mensaje tiene que
+    nombrar un gesto: si las tools se ofrecieron por "abre", no vale un gesto);
+    el resto pasa."""
+    if call.name == "hacer_gesto":
+        # Nombrar un gesto ("las gafas de sol están carísimas") basta para OFRECER la
+        # tool, no para aceptarla: hace falta una orden de config.toml (ponte, saluda,
+        # asiente, haz un gesto...) o el verbo con que empieza la etiqueta del gesto
+        # ("dibuja" para "Dibujar un corazón"), y no dirigida a otro ("saluda a mi mamá de mi
+        # parte"). Medido con el 4B local (2026-11-29): sin esto, 4 de 12 frases que no
+        # pedían gesto lo hacían, justo esas dos ×2.
+        t = personalidad._normalizar(texto_usuario)
+        if _RE_GESTO_PARA_OTRO.search(t):
+            return False
+        etiqueta = personalidad._normalizar(str((call.arguments or {}).get("gesto", "")))
+        from yoru.chat import acciones
+        verbo = acciones.raiz_verbo(etiqueta.split()[0]) if etiqueta.split() else None
+        es_orden = personalidad.palabra_clave(texto_usuario, config.leer_disparadores_gestos()) is not None \
+            or (verbo is not None and re.search(r"\b" + re.escape(verbo), t) is not None)
+        if not es_orden:
+            return False
+        # Y el gesto elegido tiene que ser el pedido: con un modelo sin "Asentir",
+        # "asiente" acababa en "Mover el pincel". Vale "haz un gesto" (cualquiera) o
+        # una palabra del mensaje que lleve a la etiqueta del gesto (por su raíz, o
+        # por _RAIZ_VERBO_GESTO si el verbo cambia: asiente -> asent).
+        if re.search(r"\bgesto", t):
+            return True
+        raices = [_RAIZ_VERBO_GESTO.get(w, w[:5]) for w in re.findall(r"[a-z]{4,}", t)]
+        return any(re.search(r"\b" + re.escape(r), etiqueta) for r in raices)
     if call.name != "abrir_programa":
         return True
     t = personalidad._normalizar(texto_usuario)
@@ -613,7 +651,7 @@ async def procesar_turno(sesion, texto, memoria_larga, memoria_sistema, *,
     propagar sin atrapar, para que el llamador libere el turno.
 
     `on_emocion(emocion)` (opcional): la emoción de la etiqueta con que abre la
-    respuesta ("happy"/"sad"/"angry"/"surprised", ver EMOCIONES), una vez por
+    respuesta ("happy", "sad", "embarrassed"..., ver EMOCIONES), una vez por
     turno y solo si la hay. La etiqueta nunca llega a on_delta ni a la voz.
 
     Devuelve (texto_completo, done_chunk, turno_habla) — turno_habla es la
@@ -630,7 +668,11 @@ async def procesar_turno(sesion, texto, memoria_larga, memoria_sistema, *,
     # pide_herramientas()). Ir y venir entre con/sin tools cambia el bloque
     # system de la plantilla y rompe la caché del prefijo — medido, ver CLAUDE.md.
     if tools:
-        disparo = pide_herramientas(texto, config.leer_disparadores_herramientas())
+        disparadores = config.leer_disparadores_herramientas()
+        if any(t.name == "hacer_gesto" for t in tools):
+            from yoru.chat import acciones
+            disparadores = disparadores + acciones.palabras_gesto(config.leer_disparadores_gestos())
+        disparo = pide_herramientas(texto, disparadores)
         print(f"  [Tools] {'sí, por ' + repr(disparo) if disparo else 'no (sin intención clara)'}",
               flush=True)
         if not disparo:

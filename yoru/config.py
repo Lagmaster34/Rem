@@ -210,6 +210,13 @@ def leer_disparadores_herramientas() -> list[str]:
     return [str(x) for x in cfg.get("disparadores", DISPARADORES_HERRAMIENTAS_DEFAULT)]
 
 
+def leer_disparadores_gestos() -> list[str]:
+    """[herramientas].disparadores_gestos de config.toml: palabras que ofrecen la
+    tool hacer_gesto (y con ella las demás). Ver acciones.palabras_gesto()."""
+    cfg = leer_config_toml().get("herramientas", {})
+    return [str(x) for x in cfg.get("disparadores_gestos", [])]
+
+
 def leer_config_modo_serio() -> dict:
     """[modo_serio] de config.toml (ver chat_sesion.detectar_modo_serio()):
     `categorias` {nombre: [disparadores]} en el orden del archivo (la primera

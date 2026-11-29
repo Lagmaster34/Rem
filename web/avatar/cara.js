@@ -37,7 +37,7 @@ function _caraObjetivo() {
   const obj = { ...(EXPR_PROFILES[estado] ?? EXPR_PROFILES.idle) };
   const encima = cara => { for (const [k, v] of Object.entries(cara)) obj[k] = Math.max(obj[k] ?? 0, v); };
   const E = CONFIG.expresiones;
-  if (_emocion) encima({ [_emocion.nombre]: E.emocionPeso[_emocion.nombre] ?? 0.8 });
+  if (_emocion) encima(E.emocionCara[_emocion.nombre] ?? { [_emocion.nombre]: E.emocionPeso[_emocion.nombre] ?? 0.8 });
   else if (_caraGesto && estado === 'idle') encima(_caraGesto);
   else if (_bailando) encima({ happy: E.bailePeso });
   return obj;

@@ -317,7 +317,7 @@ function _l2dEscribirBoca(core) {
 // "Happy", "开心眼"...), así que la ficha dice cuál es cada emoción; sin ficha, se
 // busca por el nombre (CONFIG.live2d.emociones.nombres) y, si no hay ninguna, la cara
 // por parámetros (cejas, ojos, boca, rubor) que sirve para cualquier modelo.
-const _L2D_EMOCIONES = ['happy', 'sad', 'angry', 'surprised'];
+const _L2D_EMOCIONES = ['happy', 'sad', 'angry', 'surprised', 'embarrassed', 'unimpressed', 'confused', 'excited', 'love'];
 
 function _l2dPrepararEmociones() {
   const E = CONFIG.live2d.emociones, e = _l2d.emo, F = _l2d.ficha.emociones ?? {};
@@ -464,9 +464,9 @@ function _l2dPrepararMovimientos(json) {
   const buscar = re => { const g = grupos.find(n => n !== mv.reposo && re.test(n)); return g != null ? [{ grupo: g }] : null; };
   const de = (clave, auto) => (F[clave] !== undefined ? _l2dRefsMov(F[clave], `ficha ${clave}`) : auto);
   mv.hablar = de('hablar', buscar(P.hablar));
-  for (const [emo, re] of Object.entries(P.hablarPorEmocion)) {
-    const f = F.hablarPorEmocion?.[emo];
-    mv.hablarPorEmocion[emo] = f !== undefined ? _l2dRefsMov(f, `ficha hablarPorEmocion.${emo}`) : buscar(re);
+  for (const emo of new Set([...Object.keys(P.hablarPorEmocion), ...Object.keys(F.hablarPorEmocion ?? {})])) {
+    const f = F.hablarPorEmocion?.[emo], re = P.hablarPorEmocion[emo];
+    mv.hablarPorEmocion[emo] = f !== undefined ? _l2dRefsMov(f, `ficha hablarPorEmocion.${emo}`) : re ? buscar(re) : null;
   }
   mv.escuchar = de('escuchar', buscar(P.escuchar));
   // Gestos: todo movimiento que no sea de reposo, hablar ni escuchar, uno por uno.
@@ -905,6 +905,11 @@ window.motor = {
     if (g.length) _l2dLanzarGesto(g[Math.floor(Math.random() * g.length)], 'gesto al azar');
   },
   toque: (x, y, nivel) => _l2dToque(x, y, nivel),
+  gestosChat: () => _l2d.mov.gestos.map(g => ({ id: g.id, etiqueta: g.etiqueta })),
+  hacerGesto(id) {
+    const g = _l2d.mov.gestos.find(x => x.id === id);
+    return !!g && _l2dLanzarGesto(g, 'pedido por el chat');
+  },
   catalogoListo: () => _l2d.listoPromesa,
   clips: () => _l2d.mov.gestos.map(g => ({ nombre: g.id, etiqueta: g.etiqueta, giraCuerpo: false,
                                             categoria: 'gestos', grupo: 'Gestos del modelo' })),

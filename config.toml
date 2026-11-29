@@ -288,6 +288,13 @@ disparadores = [
     "apaga*", "shutdown",
     "archivo*", "carpeta*", "encuentra*", "encontrar", "localiza*",
 ]
+# Gestos del avatar (herramienta hacer_gesto, solo con un avatar conectado):
+# además de estas, las palabras de las etiquetas de los gestos del modelo
+# cargado ("gafas", "columpio"...; acciones.palabras_gesto()).
+disparadores_gestos = [
+    "gesto*", "saluda*", "asiente", "asentir", "niega", "negar", "baila*",
+    "guina*", "guino", "sonrie*", "sonreir", "descansa*", "ponte", "hazte",
+]
 
 
 [modo_serio]

@@ -71,6 +71,20 @@ def test_etiqueta_emocion_al_inicio():
     assert etiquetas == ("TRISTE",) and quitados == ()
 
 
+def test_etiquetas_nuevas_de_emocion():
+    # Las de la F4 del Live2D (2026-11-29): la más larga, INDIFERENTE, cabe en
+    # _RE_ETIQUETA, y todas van a una emoción que entienden los dos motores.
+    from yoru.chat.chat_sesion import EMOCIONES
+    out, etiquetas, quitados, _ = _unico("[INDIFERENTE] …Qué emocionante. Un hola mundo.")
+    assert out == "…Qué emocionante. Un hola mundo.", out
+    assert etiquetas == ("INDIFERENTE",) and quitados == ()
+    for tag, emo in {"AVERGONZADA": "embarrassed", "INDIFERENTE": "unimpressed", "CONFUNDIDA": "confused",
+                     "EMOCIONADA": "excited", "ENAMORADA": "love"}.items():
+        assert EMOCIONES[tag] == emo, tag
+    from yoru.servidor.rem_avatar_server import EMOCIONES_VALIDAS
+    assert set(EMOCIONES.values()) <= EMOCIONES_VALIDAS, set(EMOCIONES.values()) - EMOCIONES_VALIDAS
+
+
 def test_etiqueta_a_mitad_de_texto():
     out, etiquetas, quitados, _ = _unico("…Eso duele. [TRISTE] Aquí estoy.")
     assert out == "…Eso duele. Aquí estoy.", out

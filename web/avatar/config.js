@@ -331,7 +331,8 @@ const CONFIG = {
       patrones: {
         hablar: /^(speak|talk)(ing)?[\s_-]*(normal|idle)?$/i,
         hablarPorEmocion: { happy: /^(speak|talk).*(happy|joy)/i, sad: /^(speak|talk).*sad/i,
-                            angry: /^(speak|talk).*(angry|anger)/i, surprised: /^(speak|talk).*surpri/i },
+                            angry: /^(speak|talk).*(angry|anger)/i, surprised: /^(speak|talk).*surpri/i,
+                            embarrassed: /^(speak|talk).*(shy|embarrass)/i },
         escuchar: /listen/i,
         saludo: /hello|wave|greet|salud/i,
         tocarCabeza: /head|pat/i,
@@ -340,7 +341,8 @@ const CONFIG = {
       etiquetas: { yes: 'Asentir', no: 'Negar', rest: 'Descansar', reposo: 'Descansar', wink: 'Guiño',
                    tap: 'Toque', flick: 'Gesto', flickup: 'Gesto hacia arriba', shy: 'Timidez' },
     },
-    // Emociones (las del chat, [FELIZ]... -> happy|sad|angry|surprised, y las caras
+    // Emociones (las del chat, [FELIZ]... -> happy|sad|angry|surprised|embarrassed|
+    // unimpressed|confused|excited|love, ver chat_sesion.EMOCIONES, y las caras
     // breves del escritorio). Cada una es, por orden: lo que diga la ficha (yoru.json
     // → "emociones": {"happy": "NombreExpresion" | ["a", "b"] | "parametros" | null}),
     // una expresión del modelo cuyo nombre la delate (nombres), o la cara por
@@ -354,6 +356,11 @@ const CONFIG = {
         sad: ['sad', 'sorrow', 'cry', '悲', '哭', '伤心'],
         angry: ['angry', 'anger', 'mad', '怒', '生气'],
         surprised: ['surprised', 'surprise', 'shock', '惊'],
+        embarrassed: ['embarrass', 'shy', 'blush', '害羞', '脸红'],
+        unimpressed: ['unimpress', 'bored', 'meh', 'indiferen', '无语'],
+        confused: ['confus', 'dizzy', 'spiral', '问号', '圈圈', '晕'],
+        excited: ['excite', 'star', 'heart', 'sparkle', '星星', '闪耀'],
+        love: ['love', 'heart', '爱'],
       },
       // Cara por parámetros: cuánto se SUMA a lo que pone el modelo (ojoAbre multiplica).
       caras: {
@@ -361,6 +368,11 @@ const CONFIG = {
         sad:       { bocaForma: -0.8, cejaY: -0.6, cejaAngulo: -0.6, ojoAbre: 0.85 },
         angry:     { bocaForma: -0.5, cejaY: -0.7, cejaAngulo: 0.8, ojoAbre: 0.8 },
         surprised: { bocaForma: -0.2, cejaY: 0.9, ojoAbre: 1.2, bocaAbre: 0.35 },
+        embarrassed: { rubor: 1, bocaForma: 0.3, cejaY: -0.3, ojoAbre: 0.85 },
+        unimpressed: { bocaForma: -0.3, cejaY: -0.2, ojoAbre: 0.65 },
+        confused:  { bocaForma: -0.4, cejaY: 0.3, cejaAngulo: -0.5 },
+        excited:   { ojoSonrisa: 0.4, bocaForma: 1, cejaY: 0.6, rubor: 0.4, ojoAbre: 1.1 },
+        love:      { ojoSonrisa: 0.6, bocaForma: 0.8, cejaY: 0.2, rubor: 1 },
       },
       // Ids de cada pieza (Cubism 3+ y Cubism 2), las dos mitades de la cara.
       ids: {
@@ -501,6 +513,14 @@ const CONFIG = {
   expresiones: {
     supresionHabla: 0,
     emocionPeso: { happy: 0.9, sad: 0.85, angry: 0.8, surprised: 0.9 }, // cara de una emoción del chat
+    // Emociones sin expresión propia en VRM: una mezcla de las que sí hay.
+    emocionCara: {
+      embarrassed: { happy: 0.45, relaxed: 0.35 },
+      unimpressed: { relaxed: 0.7 },
+      confused:    { surprised: 0.45, sad: 0.3 },
+      excited:     { happy: 1.0, surprised: 0.35 },
+      love:        { happy: 0.75, relaxed: 0.45 },
+    },
     gestoPeso: 0.6,     // cara de un gesto de reposo con "expresion" en el catálogo
     bailePeso: 0.45,    // happy suave mientras baila (el "vibing" de Nerumi)
   },

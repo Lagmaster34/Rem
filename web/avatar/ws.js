@@ -29,6 +29,11 @@ let _modelosLista = [];   // modelos_lista del servidor (models/vrm/)
     // Preferencias del panel (repertorio de animaciones): llegan en prefs_estado.
     _ws.send(JSON.stringify({ tipo: 'prefs_get' }));
     _ws.send(JSON.stringify({ tipo: 'modelos_get' }));
+    // Los gestos que el chat puede pedir (herramienta hacer_gesto del servidor).
+    const ws = _ws;
+    motor.catalogoListo().then(() => {
+      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ tipo: 'gestos_avatar', gestos: motor.gestosChat() }));
+    });
     _wsRetries = 0;
   };
   _ws.onmessage = e => {
@@ -67,6 +72,9 @@ let _modelosLista = [];   // modelos_lista del servidor (models/vrm/)
         motor.emocion(String(d.emocion ?? ''));
       } else if (d.tipo === 'debug_clip') {
         motor.clipDebug(String(d.nombre ?? ''));
+      } else if (d.tipo === 'gesto') {
+        // El chat pidió un gesto (herramienta hacer_gesto).
+        console.log(`[Gesto] del chat: ${d.id} -> ${motor.hacerGesto(String(d.id ?? '')) ? 'hecho' : 'no se pudo'}`);
       } else if (d.tipo === 'ptt_estado') {
         // Escuchando: estado local 'listening' (pose atenta; corta el baile).
         if (d.estado === 'escuchando' || d.estado === 'transcribiendo') { if (estado === 'idle') estado = 'listening'; }

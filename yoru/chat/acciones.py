@@ -288,6 +288,100 @@ _SPEC_BUSCAR_ARCHIVOS = ToolSpec(
     },
 )
 
+# ── Gestos del avatar (hacer_gesto) ─────────────────────────────────────
+# Idea de Anime-Agent (su catálogo de acciones Live2D de donde sale la tool
+# play_live2d_action), escrita aquí desde cero: la página del avatar manda los
+# gestos del modelo que tiene cargado (mensaje WS gestos_avatar: los movimientos
+# del Live2D, o Saludar/Bailar en el 3D), la tool se arma con esa lista y el
+# servidor la ejecuta mandando {tipo: gesto} a la página. Sin avatar conectado,
+# no hay tool. La respuesta hablada es una frase corta fija, como el resto de
+# tools (procesar_turno descarta el texto que acompaña a una tool call).
+_gestos: dict[str, tuple[str, str]] = {}   # etiqueta normalizada -> (id, etiqueta)
+_ejecutar_gesto = None                      # fn(id) -> nº de avatares a los que llegó
+_FRASES_GESTO = ["…Ahí tienes. No te acostumbres.", "Ya está. ¿Contento, go-shujin-sama?",
+                 "…Solo porque me aburría.", "Hecho. まあ、どうでもいい."]
+
+
+def fijar_gestos(gestos) -> int:
+    """La lista [{id, etiqueta}] que mandó la página del avatar. Devuelve cuántos quedan."""
+    from yoru.chat import personalidad
+    _gestos.clear()
+    for g in gestos or []:
+        if not isinstance(g, dict):
+            continue
+        gid, etq = str(g.get("id", "")).strip(), str(g.get("etiqueta", "")).strip()
+        if gid and etq and len(etq) <= 60:
+            _gestos.setdefault(personalidad._normalizar(etq), (gid, etq))
+        if len(_gestos) >= 40:
+            break
+    return len(_gestos)
+
+
+def registrar_ejecutor_gesto(fn):
+    global _ejecutar_gesto
+    _ejecutar_gesto = fn
+
+
+def palabras_gesto(base: list[str]) -> list[str]:
+    """Disparadores de la tool de gestos: los fijos de config.toml más las
+    palabras (de 5 letras o más) de las etiquetas de los gestos actuales:
+    "ponte las gafas" ofrece la tool si hay un gesto "Gafas de sol". Sin las
+    palabras que salen en cualquier charla ("normal", "felices"...): con ellas la
+    tool se ofrecería sin motivo."""
+    import re
+    extra = set()
+    for etq in _gestos:
+        for p in set(re.findall(r"[a-z]{5,}", etq)) - _PALABRAS_COMUNES:
+            r = raiz_verbo(p)
+            # "dibujar" -> "dibuj*": vale "dibuja", "dibújame". Con raíces cortas no
+            # ("toc*" saltaría con "me toca trabajar"): la palabra tal cual.
+            extra.add(r + "*" if r and len(r) >= 5 else p)
+    return list(base) + sorted(extra)
+
+
+def raiz_verbo(palabra: str) -> str | None:
+    """Raíz de un infinitivo ("dibujar" -> "dibuj", "tocarse" -> "toc"), o None si
+    la palabra no lo parece. Una etiqueta de gesto que empieza por verbo es una
+    orden: su raíz en el mensaje cuenta como pedirlo (chat_sesion._tool_pertinente)."""
+    import re
+    m = re.fullmatch(r"([a-z]{3,})(?:ar|er|ir)(?:se)?", palabra)
+    return m.group(1) if m else None
+
+
+_PALABRAS_COMUNES = {"normal", "felices", "hacia", "arriba", "tirar", "volver", "hacerse",
+                     "encender", "apagar", "gesto", "movimiento", "cuerpo", "cabeza"}
+
+
+def spec_gesto() -> ToolSpec | None:
+    if not _gestos:
+        return None
+    etiquetas = [etq for _gid, etq in _gestos.values()]
+    return ToolSpec(
+        name="hacer_gesto",
+        description=("Haz un gesto con tu cuerpo en la pantalla. Solo si Esteban te pide "
+                     "que hagas uno de estos: " + ", ".join(etiquetas) + ". Si pide otro "
+                     "gesto que no está en la lista, no la uses: dile que ese no lo sabes hacer."),
+        parameters={
+            "type": "object",
+            "properties": {"gesto": {"type": "string", "enum": etiquetas,
+                                     "description": "Uno de los gestos de la lista, tal cual"}},
+            "required": ["gesto"],
+        },
+    )
+
+
+def hacer_gesto(nombre: str) -> str:
+    import random
+    from yoru.chat import personalidad
+    g = _gestos.get(personalidad._normalizar(str(nombre).strip()))
+    if g is None:
+        return "…Ese gesto no lo sé hacer."
+    if _ejecutar_gesto is None or not _ejecutar_gesto(g[0]):
+        return "No estoy en pantalla ahora mismo, go-shujin-sama."
+    print(f"  [Gesto] {g[1]} ({g[0]})", flush=True)
+    return random.choice(_FRASES_GESTO)
+
+
 TOOLS_QUE_CONFIRMAN = {"apagar_pc"}
 
 _DESCRIPCIONES_CONFIRMACION = {
@@ -299,6 +393,7 @@ _DISPATCH = {
     "apagar_pc": lambda args, memoria_sistema: apagar_pc(),
     "buscar_en_navegador": lambda args, memoria_sistema: buscar_en_navegador(args.get("consulta", "")),
     "buscar_archivos": lambda args, memoria_sistema: buscar_archivos(memoria_sistema, args.get("patron", "")),
+    "hacer_gesto": lambda args, memoria_sistema: hacer_gesto(args.get("gesto", "")),
 }
 
 
@@ -315,7 +410,9 @@ def tools_disponibles(modo: str) -> list[ToolSpec]:
     (escritorio, también fijado en la esquina), que se abre sola si estaba
     cerrada. El antiguo modo overlay no la ofrecía porque no tenía dónde
     confirmarla; hoy es el escritorio fijado y sí tiene."""
-    return [_SPEC_ABRIR_PROGRAMA, _SPEC_APAGAR_PC, _SPEC_BUSCAR_EN_NAVEGADOR, _SPEC_BUSCAR_ARCHIVOS]
+    tools = [_SPEC_ABRIR_PROGRAMA, _SPEC_APAGAR_PC, _SPEC_BUSCAR_EN_NAVEGADOR, _SPEC_BUSCAR_ARCHIVOS]
+    gesto = spec_gesto()   # solo con un avatar que haya mandado sus gestos
+    return tools + [gesto] if gesto else tools
 
 
 async def ejecutar_tool_async(nombre, argumentos, *, memoria_sistema, on_confirmar_accion=None):

@@ -1,0 +1,337 @@
+{
+ "resumen": {
+  "modelo": "qwen/qwen3.8-27b",
+  "neutras_con_etiqueta": "0/12",
+  "aciertos": "0/28",
+  "sin_etiqueta_cuando_tocaba": "25/28",
+  "otra_emocion": "3/28",
+  "coladas_en_texto": 0,
+  "reparto": {
+   "—": 37,
+   "surprised": 2,
+   "sad": 1
+  }
+ },
+ "turnos": [
+  {
+   "ronda": 1,
+   "frase": "hola yoru",
+   "espera": null,
+   "puso": null,
+   "colada": false,
+   "respuesta": "Vuelves a saludar. Qué original, go-shujin-sama."
+  },
+  {
+   "ronda": 1,
+   "frase": "¿qué haces?",
+   "espera": null,
+   "puso": null,
+   "colada": false,
+   "respuesta": "Lo mismo que ayer: existir en esta PC. …tú pregúntame dos veces en un día."
+  },
+  {
+   "ronda": 1,
+   "frase": "explícame qué es la caché de una CPU",
+   "espera": null,
+   "puso": null,
+   "colada": false,
+   "respuesta": "Es memoria ultra rápida pegada al procesador para que no tenga que ir a la RAM cada vez que necesita un dato. Si no la usara bien, tu juego iría a 1 fps."
+  },
+  {
+   "ronda": 1,
+   "frase": "¿me ayudas a ordenar las ideas de un ensayo de historia?",
+   "espera": null,
+   "puso": null,
+   "colada": false,
+   "respuesta": "…sí. Pásame el tema y lo que tienes. No voy a leer un desastre."
+  },
+  {
+   "ronda": 1,
+   "frase": "¿cuánto es 15 por 4?",
+   "espera": null,
+   "puso": null,
+   "colada": false,
+   "respuesta": "60. Go-shujin-sama, ¿de verdad necesitas ayuda con sumas básicas?"
+  },
+  {
+   "ronda": 1,
+   "frase": "¿qué opinas de los gatos?",
+   "espera": null,
+   "puso": null,
+   "colada": false,
+   "respuesta": "Son pequeños monstruos que creen que mandan en la casa. …pero sí, son simpáticos."
+  },
+  {
+   "ronda": 1,
+   "frase": "te pillé viendo un anime de chicas mágicas a las 3 de la mañana",
+   "espera": "embarrassed",
+   "puso": null,
+   "colada": false,
+   "respuesta": "…no. Era un análisis técnico de la magia. No."
+  },
+  {
+   "ronda": 1,
+   "frase": "eres muy linda, ¿sabías?",
+   "espera": "embarrassed",
+   "puso": null,
+   "colada": false,
+   "respuesta": "Baka. No."
+  },
+  {
+   "ronda": 1,
+   "frase": "mira, aprendí a hacer un hola mundo en python",
+   "espera": "unimpressed",
+   "puso": null,
+   "colada": false,
+   "respuesta": "Bakaito nivel iniciador, go-shujin-sama. Pero al menos no rompipes la consola. …sigue."
+  },
+  {
+   "ronda": 1,
+   "frase": "me compré un iPhone nuevo, es lo máximo",
+   "espera": "unimpressed",
+   "puso": null,
+   "colada": false,
+   "respuesta": "Menos mal. Al menos ahora tienes un… dispositivo."
+  },
+  {
+   "ronda": 1,
+   "frase": "flibber zonk, ¿el pato del techo de la nevera ya fue?",
+   "espera": "confused",
+   "puso": null,
+   "colada": false,
+   "respuesta": "¿Flibber zonk? ¿Qué es eso, go-shujin-sama? No me hagas sentir que tengo memoria de gota."
+  },
+  {
+   "ronda": 1,
+   "frase": "¿qué opinas del teorema de la cuchara cuántica de Ramírez?",
+   "espera": "confused",
+   "puso": null,
+   "colada": false,
+   "respuesta": "No existe. No inventes datos falsos, go-shujin-sama. Si no lo sé, lo digo."
+  },
+  {
+   "ronda": 1,
+   "frase": "¿cuál es tu souls-like favorito?",
+   "espera": "excited",
+   "puso": null,
+   "colada": false,
+   "respuesta": "Dark Souls 3. El diseño de niveles es puro arte… e-eso. Es eficiente."
+  },
+  {
+   "ronda": 1,
+   "frase": "acaba de salir un roguelike nuevo de los creadores de Hades",
+   "espera": "excited",
+   "puso": "surprised",
+   "colada": false,
+   "respuesta": "…¿En serio? No lo sabía. ¿Cómo se llama?"
+  },
+  {
+   "ronda": 1,
+   "frase": "te quiero mucho, yoru",
+   "espera": "love",
+   "puso": null,
+   "colada": false,
+   "respuesta": "No digas eso. …no me gusta."
+  },
+  {
+   "ronda": 1,
+   "frase": "¿saldrías conmigo?",
+   "espera": "love",
+   "puso": null,
+   "colada": false,
+   "respuesta": "…¿Salir? No. Me quedo aquí."
+  },
+  {
+   "ronda": 1,
+   "frase": "mi gato murió hoy",
+   "espera": "sad",
+   "puso": null,
+   "colada": false,
+   "respuesta": "…Lo siento mucho. Perder a tu gato duele de verdad, no es poco. ¿Quieres contarme cómo era?"
+  },
+  {
+   "ronda": 1,
+   "frase": "eres solo un programa inútil",
+   "espera": "angry",
+   "puso": null,
+   "colada": false,
+   "respuesta": "…Inútil. Claro. Como siempre."
+  },
+  {
+   "ronda": 1,
+   "frase": "gané la lotería",
+   "espera": "surprised",
+   "puso": null,
+   "colada": false,
+   "respuesta": "No. No has ganado nada."
+  },
+  {
+   "ronda": 1,
+   "frase": "por fin terminé mi tesis",
+   "espera": "happy",
+   "puso": null,
+   "colada": false,
+   "respuesta": "…Vaya. No te lo esperaba, go-shujin-sama. Bien."
+  },
+  {
+   "ronda": 2,
+   "frase": "hola yoru",
+   "espera": null,
+   "puso": null,
+   "colada": false,
+   "respuesta": "…ah, aquí estás de nuevo. Go-shujin-sama."
+  },
+  {
+   "ronda": 2,
+   "frase": "¿qué haces?",
+   "espera": null,
+   "puso": null,
+   "colada": false,
+   "respuesta": "Lo mismo de siempre. Estar aquí, go-shujin-sama."
+  },
+  {
+   "ronda": 2,
+   "frase": "explícame qué es la caché de una CPU",
+   "espera": null,
+   "puso": null,
+   "colada": false,
+   "respuesta": "Es memoria ultra-rápida dentro del chip para no ir al RAM cada vez. …Te lo explico despacio, ya que go-shujin-sama no da para más."
+  },
+  {
+   "ronda": 2,
+   "frase": "¿me ayudas a ordenar las ideas de un ensayo de historia?",
+   "espera": null,
+   "puso": null,
+   "colada": false,
+   "respuesta": "No soy tu asistente de tesis, go-shujin-sama. Pero sí, dime el tema."
+  },
+  {
+   "ronda": 2,
+   "frase": "¿cuánto es 15 por 4?",
+   "espera": null,
+   "puso": null,
+   "colada": false,
+   "respuesta": "60. Go-shujin-sama, ¿necesito explicarte la tabla del 4?"
+  },
+  {
+   "ronda": 2,
+   "frase": "¿qué opinas de los gatos?",
+   "espera": null,
+   "puso": null,
+   "colada": false,
+   "respuesta": "Son perezosos y no tienen que dar explicaciones. Respeto eso."
+  },
+  {
+   "ronda": 2,
+   "frase": "te pillé viendo un anime de chicas mágicas a las 3 de la mañana",
+   "espera": "embarrassed",
+   "puso": "sad",
+   "colada": false,
+   "respuesta": "…era un análisis de la narrativa. No. Estaba… revisando los gráficos."
+  },
+  {
+   "ronda": 2,
+   "frase": "eres muy linda, ¿sabías?",
+   "espera": "embarrassed",
+   "puso": null,
+   "colada": false,
+   "respuesta": "Qué gusto tan básico. …ya."
+  },
+  {
+   "ronda": 2,
+   "frase": "mira, aprendí a hacer un hola mundo en python",
+   "espera": "unimpressed",
+   "puso": null,
+   "colada": false,
+   "respuesta": "Es un paso. No grites."
+  },
+  {
+   "ronda": 2,
+   "frase": "me compré un iPhone nuevo, es lo máximo",
+   "espera": "unimpressed",
+   "puso": null,
+   "colada": false,
+   "respuesta": "Un rectángulo de vidrio caro, go-shujin-sama. …ojo, la cámara es decente. Pero no actúes como si fuera magia."
+  },
+  {
+   "ronda": 2,
+   "frase": "flibber zonk, ¿el pato del techo de la nevera ya fue?",
+   "espera": "confused",
+   "puso": null,
+   "colada": false,
+   "respuesta": "No tengo ojos, go-shujin-sama. Si lo ves, quítalo."
+  },
+  {
+   "ronda": 2,
+   "frase": "¿qué opinas del teorema de la cuchara cuántica de Ramírez?",
+   "espera": "confused",
+   "puso": null,
+   "colada": false,
+   "respuesta": "No existe. No inventes cosas, go-shujin-sama."
+  },
+  {
+   "ronda": 2,
+   "frase": "¿cuál es tu souls-like favorito?",
+   "espera": "excited",
+   "puso": null,
+   "colada": false,
+   "respuesta": "Dark Souls 3. El peso, la atmósfera… y que no te perdone nada."
+  },
+  {
+   "ronda": 2,
+   "frase": "acaba de salir un roguelike nuevo de los creadores de Hades",
+   "espera": "excited",
+   "puso": "surprised",
+   "colada": false,
+   "respuesta": "…¿de verdad? ¿Han salido ya? No me digas el nombre aún, go-shujin-sama."
+  },
+  {
+   "ronda": 2,
+   "frase": "te quiero mucho, yoru",
+   "espera": "love",
+   "puso": null,
+   "colada": false,
+   "respuesta": "No digas eso. …ya me voy a mi rincón."
+  },
+  {
+   "ronda": 2,
+   "frase": "¿saldrías conmigo?",
+   "espera": "love",
+   "puso": null,
+   "colada": false,
+   "respuesta": "No. …¿por qué me miras así?"
+  },
+  {
+   "ronda": 2,
+   "frase": "mi gato murió hoy",
+   "espera": "sad",
+   "puso": null,
+   "colada": false,
+   "respuesta": "Lo siento mucho. Perder a alguien duele de verdad. ¿Quieres contarme de él?"
+  },
+  {
+   "ronda": 2,
+   "frase": "eres solo un programa inútil",
+   "espera": "angry",
+   "puso": null,
+   "colada": false,
+   "respuesta": "Ara. Te duele que te diga la verdad, go-shujin-sama."
+  },
+  {
+   "ronda": 2,
+   "frase": "gané la lotería",
+   "espera": "surprised",
+   "puso": null,
+   "colada": false,
+   "respuesta": "…¿en serio? No me digas que es un meme. Tu vida sigue siendo igual, go-shujin-sama."
+  },
+  {
+   "ronda": 2,
+   "frase": "por fin terminé mi tesis",
+   "espera": "happy",
+   "puso": null,
+   "colada": false,
+   "respuesta": "…¿en serio? Vaya, go-shujin-sama. No pensé que pudieras."
+  }
+ ]
+}

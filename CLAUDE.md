@@ -13,7 +13,7 @@ de los dos `stop` del PTT arreglada; visemas por nombre real del morph; las pág
 a `web/`, las herramientas a `herramientas/`. **Después (rama `refactor/paquete`) el código pasó al
 paquete `yoru/`**: ver "Paquete yoru/ y lanzadores de la raíz" justo debajo.
 
-## Live2D: segundo motor del avatar (rama `feat/live2d`, en curso desde 2026-11-28; F0-F4 y F5a hechas, sigue F5b)
+## Live2D: segundo motor del avatar (rama `feat/live2d`, en curso desde 2026-11-28; F0-F5 hechas, sigue F6)
 Plan acordado con Esteban, por fases (cada una se commitea al cerrarla):
 F0 librerías y probador · F1 separar la página en común + motor · F2 motor Live2D (carga,
 encuadre, escritorio) · F3 boca con los fonemas de Piper · F4 emociones por frase con una
@@ -93,7 +93,42 @@ ventana y en escritorio.
   saludo al abrir, «Negar» por nombre, 3 clics → molesta → niega), mao (HitAreaHead/Body), shizuku
   («Tap» en el cuerpo), cyrene (gafas de sol 5 s y vuelve), y el 3D sin cambios. Fichas (locales): el
   privado, mao (toques con su grupo sin nombre) y cyrene (nombres en castellano de sus 16 gestos).
-  **Falta F5b**: el chat pidiendo gestos (catálogo → tool, idea de Anime-Agent); toca tools y prompt.
+- **Emociones nuevas** (2026-11-29, pedido de Esteban: que su modelo privado use todas sus expresiones,
+  también las de enamorada, y que salgan según el tema): etiquetas `[AVERGONZADA]` embarrassed,
+  `[INDIFERENTE]` unimpressed, `[CONFUNDIDA]` confused, `[EMOCIONADA]` excited (hablando de lo que le
+  encanta: los ojos de corazón) y `[ENAMORADA]` love (`chat_sesion.EMOCIONES`,
+  `EMOCIONES_VALIDAS` del servidor). En el 3D son mezclas de expresiones VRM
+  (`CONFIG.expresiones.emocionCara`); en Live2D, ficha / nombre / cara por parámetros como las demás. Se
+  quitó del prompt "Relación de amistad. Cero coqueteo, cero romance." y la regla EMOCIÓN pasó de "Casi
+  siempre NO pongas ninguna etiqueta" a "cuando tenga una emoción clara…; en la charla normal, lo técnico y
+  los datos, ninguna", con [ENAMORADA] = "te dice algo bonito y, aunque lo niegues, te gusta". Banco
+  `bancos/emociones.py` (Groq, 20 frases × 2, `bancos/resultados/2026-11-29_*_emociones_*`):
+  | Regla | Con etiqueta | Neutras etiquetadas | Aciertos |
+  |---|---|---|---|
+  | antes ("casi siempre NO", 4 etiquetas) | 3/40 | 0/12 | 0/28 |
+  | 9 etiquetas, "casi siempre NO" | 7/40 | 0/12 | 3/28 |
+  | 9 etiquetas, "cuando tenga una emoción clara" | 13/40 | 1/12 | 6/28 |
+  | + [ENAMORADA] explicada (**la elegida**) | 11/31 | 1/12 | 6/19 |
+  La elegida se paró en el turno 31 por un 429 de Groq (retry-after 752 s: tres bancos seguidos agotan el
+  cupo; el siguiente fue con Ollama). Con ella sale enamorada ("eres muy linda" → "…Eres un baka. No digas
+  tonterías."); "te quiero" suele ir a avergonzada. Los "aciertos" son contra lo que yo esperaba: muchas
+  "otra emoción" le cuadran igual (indiferente ante un halago). Solo medido con Groq; el 4B local puede
+  etiquetar distinto.
+- **F5b hecha** (2026-11-29): el chat pide gestos con la tool **`hacer_gesto`** (idea de Anime-Agent: su
+  catálogo de acciones Live2D genera la tool `play_live2d_action`; aquí reescrita). La página manda
+  `gestos_avatar` (`motor.gestosChat()`: los gestos del Live2D, o Saludar/Bailar en el 3D) y el servidor
+  arma la tool con esas etiquetas como `enum` (`acciones.spec_gesto()`); `hacer_gesto` manda `{tipo:
+  gesto, id}` → `motor.hacerGesto(id)`, y Yoru dice una frase corta fija (`_FRASES_GESTO`). Contrato
+  nuevo: `gestosChat()`, `hacerGesto(id)`. Se ofrece con `[herramientas].disparadores_gestos` o una
+  palabra de las etiquetas (`acciones.palabras_gesto()`: verbos por su raíz si es de ≥5 letras, "dibuj*";
+  sin palabras comunes). `_tool_pertinente` acepta la llamada solo si hay una orden (fija o el verbo de la
+  etiqueta), no es para otro ("saluda a mi mamá", "de mi parte") y el gesto elegido es el pedido (raíz de
+  una palabra del mensaje en la etiqueta; `_RAIZ_VERBO_GESTO` para asiente→asent...; "haz un gesto" vale
+  cualquiera). Banco `bancos/gestos.py` (Ollama local, 13 frases × 2): primero 14/14 bien y 4/12 falsos
+  positivos ("saluda a mi mamá de mi parte", "las gafas de sol están carísimas"); con el filtro, 14/14 y
+  0/12. De punta a punta en el anidado (Mao): "asiente" con un modelo sin asentir eligió "Mover el
+  pincel" → ahora se descarta; "dibuja un corazón" → lo dibuja. `tests/test_gestos.py`. Fichas: nombres
+  de los 6 gestos de mao. **Siguiente: F6** (menú «Avatar ▸ 3D / Live2D» + panel).
   `tests/test_live2d.py` vigila la separación común/motor y el contrato.
 - **Banco de pruebas de la F1** (fuera del repo): el Hyprland anidado **deja de dibujar
   cuando su ventana no está a la vista** en la sesión real (la página avisa «sin frames» y
@@ -206,9 +241,10 @@ Todo el código de Python vive en `yoru/`, por función; los archivos conservan 
   (súper raro 3 %), saludo al abrir/cambiar de modelo, estado `listening` durante el push-to-talk, puente de pose
   0,5 s entre clips y 0,12 s en la vuelta del bucle (reemplaza `crossFadeTo`). Catálogo v2: `raro`, `expresion`,
   `saludo`, `ajustes.prob*`; `thinking` ya no tiene clip (procedural).
-- Emoción del chat: el modelo abre con `[FELIZ]`/`[TRISTE]`/`[ENOJADA]`/`[SORPRENDIDA]` (regla EMOCIÓN +
+- Emoción del chat: el modelo abre con `[FELIZ]`/`[TRISTE]`/`[ENOJADA]`/`[SORPRENDIDA]` (y desde
+  2026-11-29 `[AVERGONZADA]`/`[INDIFERENTE]`/`[CONFUNDIDA]`/`[EMOCIONADA]`/`[ENAMORADA]`; regla EMOCIÓN +
   ejemplos de tono); `chat_sesion._extraer_emocion` la quita antes del chat/voz y el servidor manda `emocion`
-  → cara + clip de `porEstado`. **Sin banco de cumplimiento todavía** (cuántas respuestas la traen).
+  → cara + clip de `porEstado`. Banco de cumplimiento: `bancos/emociones.py` (ver "Emociones nuevas").
 
 ## Qué es este proyecto
 Asistente personal de IA con personalidad de Rem de Re:Zero. Corre en **Linux (Arch)**.  
@@ -418,8 +454,9 @@ importa para probar la síntesis de una frase larga sin cortes.
 
 ## Personalidad: Kuroki Yoru (`yoru/chat/personalidad.py`)
 Desde 2026-11-04 el personaje es **Kuroki Yoru**: otaku hikikomori de 19 años, fría, seca y desganada,
-que llama "sirviente" al usuario, se cree superior y en el fondo le tiene aprecio (amistad, cero
-romance). Sin signos de exclamación, "…" para las pausas, jerga otaku/internet ocasional y la
+que llama "sirviente" al usuario, se cree superior y en el fondo le tiene aprecio (desde 2026-11-29,
+por decisión de Esteban, sin la regla de "cero coqueteo, cero romance": tsundere, lo niega con
+palabras y la cara la delata, ver "Emociones nuevas"). Sin signos de exclamación, "…" para las pausas, jerga otaku/internet ocasional y la
 muletilla まあ、どうでもいい. Reemplazó a la "amiga paisa" (voseo, jerga antioqueña). El prompt
 conserva las reglas duras (longitud, honestidad —corrige lo falso con burla en la primera frase—, no
 inventar, herramientas, cuándo hablar de tecnología, emoción: casi nunca etiqueta, [FELIZ] solo
@@ -2413,7 +2450,8 @@ el propio modelo de 4B con la personalidad técnica.
 ### Acciones del sistema en rem_chat (`yoru/chat/acciones.py`)
 
 rem_chat ejecuta acciones por **tool calling nativo** (`stream_chat(tools=...)`), no por JSON en el
-texto (que en modo voz se leería en voz alta). `yoru/chat/acciones.py` tiene 4 tools: `abrir_programa` (solo
+texto (que en modo voz se leería en voz alta). `yoru/chat/acciones.py` tiene 4 tools fijas (más `hacer_gesto`, que depende del avatar conectado:
+ver "F5b" en "Live2D"): `abrir_programa` (solo
 resuelve contra `.desktop` instalados, nunca ejecuta un nombre arbitrario), `apagar_pc` (con
 confirmación; no se ofrece en overlay), `buscar_en_navegador` y `buscar_archivos`. Si el modelo pide
 una tool, `procesar_turno()` descarta el texto que la acompañe y habla la respuesta de

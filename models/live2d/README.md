@@ -30,7 +30,9 @@ figura); `ventana.escala`: tamaño en el cuarto; `figura`/`cara`: en px del lien
 original del modelo, pisan lo medido (ver el log `[Live2D] OK`).
 
 **Emociones** (`"emociones"`, idea del `emotionMap` de Open-LLM-VTuber): qué expresión
-del modelo pone cada emoción del chat (`happy`, `sad`, `angry`, `surprised`). Un nombre,
+del modelo pone cada emoción del chat (`happy`, `sad`, `angry`, `surprised`,
+`embarrassed`, `unimpressed`, `confused`, `excited` —hablando de lo que le encanta—
+y `love`). Un nombre,
 una lista (se elige una al azar cada vez), `"parametros"` (la cara genérica: cejas, ojos,
 boca y rubor), `{"expresion": "x", "parametros": true}` (las dos) o `null` (nada):
 
@@ -54,7 +56,9 @@ emoción), al escuchar el push-to-talk, al saludar y al tocarla (cabeza, cuerpo,
 
 Sin ficha se adivina por el nombre del grupo (Speak…/Talk…, Listen…, Tap…; las zonas
 de toque del modelo, si trae `HitAreas`). Todo lo demás que no sea de reposo, hablar ni
-escuchar es un **gesto**: sale en el menú «Gesto ▸» y en `/animaciones` del chat. Las
+escuchar es un **gesto**: sale en el menú «Gesto ▸» y en `/animaciones` del chat, y
+el chat puede pedirlo («asiente», «ponte las gafas»: herramienta `hacer_gesto`, que
+se arma con estas etiquetas; por eso conviene que digan lo que hace el gesto). Las
 entradas del formato extendido del visor que solo ponen una expresión (sin archivo de
 movimiento) son gestos de expresión de 5 s. Lo elegido sale en el log
 `[Live2D] OK | … | movimientos …`.

@@ -246,7 +246,19 @@ def enviar_debug_clip(nombre: str) -> int:
 # chat_sesion.EMOCIONES): va aparte del estado (talking/thinking), que la
 # pisaría al instante. El avatar la usa para la cara y para el clip de esa
 # emoción (catálogo -> porEstado), con su propia duración.
-EMOCIONES_VALIDAS = {'happy', 'sad', 'angry', 'surprised'}
+EMOCIONES_VALIDAS = {'happy', 'sad', 'angry', 'surprised',
+                     'embarrassed', 'unimpressed', 'confused', 'excited', 'love'}
+
+
+def enviar_gesto(gesto_id: str) -> int:
+    """Pide al avatar un gesto del modelo cargado (herramienta hacer_gesto de
+    acciones.py). Devuelve a cuántos avatares llegó."""
+    return _emitir_ws({"tipo": "gesto", "id": gesto_id}, f"gesto {gesto_id!r}")
+
+
+def _registrar_gestos():
+    from yoru.chat import acciones
+    acciones.registrar_ejecutor_gesto(enviar_gesto)
 
 
 def enviar_emocion(emocion: str) -> int:
@@ -1555,6 +1567,16 @@ async def _ws_handler(websocket):
                 from yoru.servidor import modelos_vrm
                 await websocket.send(json.dumps({
                     "tipo": "modelos_lista", "modelos": await asyncio.to_thread(modelos_vrm.listar)}))
+
+            elif tipo == "gestos_avatar":
+                # La página del avatar dice qué gestos tiene el modelo cargado: con
+                # ellos se arma la herramienta hacer_gesto (ver acciones.py).
+                if _ws_roles.get(websocket) == "avatar":
+                    from yoru.chat import acciones
+                    n = acciones.fijar_gestos(data.get("gestos"))
+                    _registrar_gestos()
+                    print(f"[Gestos] el avatar ofrece {n}: "
+                          f"{', '.join(e for _i, e in acciones._gestos.values()) or '—'}", flush=True)
 
             elif tipo == "emocion":
                 # Depuración (comando 'emocion <x>' de bench_chat.py): se

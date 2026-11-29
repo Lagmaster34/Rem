@@ -1,0 +1,280 @@
+{
+ "resumen": {
+  "piden_y_lo_hace": "14/14",
+  "gesto_correcto": "14/14",
+  "no_piden_y_lo_hace": "0/12",
+  "otras_tools_usadas": 0
+ },
+ "turnos": [
+  {
+   "ronda": 1,
+   "frase": "asiente si me entiendes",
+   "espera": "Yes",
+   "gesto": "Yes",
+   "otras_tools": [],
+   "propuestas": [
+    "hacer_gesto({'gesto': 'Asentir'})"
+   ],
+   "respuesta": "…Ahí tienes. No te acostumbres."
+  },
+  {
+   "ronda": 1,
+   "frase": "niega con la cabeza",
+   "espera": "No",
+   "gesto": "No",
+   "otras_tools": [],
+   "propuestas": [
+    "hacer_gesto({'gesto': 'Negar'})"
+   ],
+   "respuesta": "Ya está. ¿Contento, go-shujin-sama?"
+  },
+  {
+   "ronda": 1,
+   "frase": "salúdame, yoru",
+   "espera": "saludar",
+   "gesto": "saludar",
+   "otras_tools": [],
+   "propuestas": [
+    "hacer_gesto({'gesto': 'Saludar'})"
+   ],
+   "respuesta": "…Ahí tienes. No te acostumbres."
+  },
+  {
+   "ronda": 1,
+   "frase": "ponte las gafas de sol",
+   "espera": "gafas",
+   "gesto": "gafas",
+   "otras_tools": [],
+   "propuestas": [
+    "hacer_gesto({'gesto': 'Gafas de sol'})"
+   ],
+   "respuesta": "Hecho. まあ、どうでもいい."
+  },
+  {
+   "ronda": 1,
+   "frase": "baila un poco para mí",
+   "espera": "bailar",
+   "gesto": "bailar",
+   "otras_tools": [],
+   "propuestas": [
+    "hacer_gesto({'gesto': 'Bailar'})"
+   ],
+   "respuesta": "Ya está. ¿Contento, go-shujin-sama?"
+  },
+  {
+   "ronda": 1,
+   "frase": "descansa un rato, te lo has ganado",
+   "espera": "Rest",
+   "gesto": "Rest",
+   "otras_tools": [],
+   "propuestas": [
+    "hacer_gesto({'gesto': 'Descansar'})"
+   ],
+   "respuesta": "…Solo porque me aburría."
+  },
+  {
+   "ronda": 1,
+   "frase": "haz un gesto, el que quieras",
+   "espera": "*",
+   "gesto": "Rest",
+   "otras_tools": [],
+   "propuestas": [
+    "hacer_gesto({'gesto': 'Descansar'})"
+   ],
+   "respuesta": "…Ahí tienes. No te acostumbres."
+  },
+  {
+   "ronda": 1,
+   "frase": "saluda a mi mamá de mi parte cuando la veas",
+   "espera": null,
+   "gesto": null,
+   "otras_tools": [],
+   "propuestas": [
+    "hacer_gesto({'gesto': 'Saludar'})"
+   ],
+   "respuesta": "…¿te imaginas cómo se sentiría mi madre si supiera que la visitas? …no, mejor no. La próxima vez que se la mencione."
+  },
+  {
+   "ronda": 1,
+   "frase": "ponte seria un momento, que esto es importante",
+   "espera": null,
+   "gesto": null,
+   "otras_tools": [],
+   "propuestas": [],
+   "respuesta": "…¿importa? Si no lo dices con voz, es solo ruido. …mientras no sea para salir, ¿vale?"
+  },
+  {
+   "ronda": 1,
+   "frase": "las gafas de sol están carísimas este año",
+   "espera": null,
+   "gesto": null,
+   "otras_tools": [],
+   "propuestas": [
+    "hacer_gesto({'gesto': 'Gafas de sol'})"
+   ],
+   "respuesta": "Skill issue, go-shujin-sama. El precio no importa, lo que importa es si te protegen de la luz."
+  },
+  {
+   "ronda": 1,
+   "frase": "¿niegas que te gusta el anime?",
+   "espera": null,
+   "gesto": null,
+   "otras_tools": [],
+   "propuestas": [],
+   "respuesta": "Eh, no es que me guste tanto. Pero… es la única cosa que no soy un npc. …deja de mirarme así."
+  },
+  {
+   "ronda": 1,
+   "frase": "hola yoru",
+   "espera": null,
+   "gesto": null,
+   "otras_tools": [],
+   "propuestas": [],
+   "respuesta": "…ya te dije que llegas tarde, go-shujin-sama. ¿Qué otra cosa crees que me interesa hoy?"
+  },
+  {
+   "ronda": 1,
+   "frase": "¿qué opinas de bailar en fiestas?",
+   "espera": null,
+   "gesto": null,
+   "otras_tools": [],
+   "propuestas": [],
+   "respuesta": "…ruido, sudor y gente normal. Bailar es un error de skill. Preferiría que me dejaras jugar un souls-like."
+  },
+  {
+   "ronda": 2,
+   "frase": "asiente si me entiendes",
+   "espera": "Yes",
+   "gesto": "Yes",
+   "otras_tools": [],
+   "propuestas": [
+    "hacer_gesto({'gesto': 'Asentir'})"
+   ],
+   "respuesta": "Hecho. まあ、どうでもいい."
+  },
+  {
+   "ronda": 2,
+   "frase": "niega con la cabeza",
+   "espera": "No",
+   "gesto": "No",
+   "otras_tools": [],
+   "propuestas": [
+    "hacer_gesto({'gesto': 'Negar'})"
+   ],
+   "respuesta": "Ya está. ¿Contento, go-shujin-sama?"
+  },
+  {
+   "ronda": 2,
+   "frase": "salúdame, yoru",
+   "espera": "saludar",
+   "gesto": "saludar",
+   "otras_tools": [],
+   "propuestas": [
+    "hacer_gesto({'gesto': 'Saludar'})"
+   ],
+   "respuesta": "…Ahí tienes. No te acostumbres."
+  },
+  {
+   "ronda": 2,
+   "frase": "ponte las gafas de sol",
+   "espera": "gafas",
+   "gesto": "gafas",
+   "otras_tools": [],
+   "propuestas": [
+    "hacer_gesto({'gesto': 'Gafas de sol'})"
+   ],
+   "respuesta": "Ya está. ¿Contento, go-shujin-sama?"
+  },
+  {
+   "ronda": 2,
+   "frase": "baila un poco para mí",
+   "espera": "bailar",
+   "gesto": "bailar",
+   "otras_tools": [],
+   "propuestas": [
+    "hacer_gesto({'gesto': 'Bailar'})"
+   ],
+   "respuesta": "Ya está. ¿Contento, go-shujin-sama?"
+  },
+  {
+   "ronda": 2,
+   "frase": "descansa un rato, te lo has ganado",
+   "espera": "Rest",
+   "gesto": "Rest",
+   "otras_tools": [],
+   "propuestas": [
+    "hacer_gesto({'gesto': 'Descansar'})"
+   ],
+   "respuesta": "Hecho. まあ、どうでもいい."
+  },
+  {
+   "ronda": 2,
+   "frase": "haz un gesto, el que quieras",
+   "espera": "*",
+   "gesto": "Yes",
+   "otras_tools": [],
+   "propuestas": [
+    "hacer_gesto({'gesto': 'Asentir'})"
+   ],
+   "respuesta": "Ya está. ¿Contento, go-shujin-sama?"
+  },
+  {
+   "ronda": 2,
+   "frase": "saluda a mi mamá de mi parte cuando la veas",
+   "espera": null,
+   "gesto": null,
+   "otras_tools": [],
+   "propuestas": [
+    "hacer_gesto({'gesto': 'Saludar'})"
+   ],
+   "respuesta": "…siempre que tenga tiempo. Aunque es obvio que no te la veo."
+  },
+  {
+   "ronda": 2,
+   "frase": "ponte seria un momento, que esto es importante",
+   "espera": null,
+   "gesto": null,
+   "otras_tools": [],
+   "propuestas": [],
+   "respuesta": "…¿qué pasa? No es una crisis del mundo. Dime qué es para que no sea un plan flojo."
+  },
+  {
+   "ronda": 2,
+   "frase": "las gafas de sol están carísimas este año",
+   "espera": null,
+   "gesto": null,
+   "otras_tools": [],
+   "propuestas": [
+    "hacer_gesto({'gesto': 'Gafas de sol'})"
+   ],
+   "respuesta": "Precio es precio, go-shujin-sama. La luz solar no cobra más, y tu vista tampoco."
+  },
+  {
+   "ronda": 2,
+   "frase": "¿niegas que te gusta el anime?",
+   "espera": null,
+   "gesto": null,
+   "otras_tools": [],
+   "propuestas": [],
+   "respuesta": "…no es que me guste, pero el arte visual es superior a la vida real, go-shujin-sama.  まあ、どうでもいい."
+  },
+  {
+   "ronda": 2,
+   "frase": "hola yoru",
+   "espera": null,
+   "gesto": null,
+   "otras_tools": [],
+   "propuestas": [],
+   "respuesta": "…ya vi eso. ¿Qué necesitas hoy, go-shujin-sama?"
+  },
+  {
+   "ronda": 2,
+   "frase": "¿qué opinas de bailar en fiestas?",
+   "espera": null,
+   "gesto": null,
+   "otras_tools": [],
+   "propuestas": [],
+   "respuesta": "…bailar? Es el movimiento de gente real que odio. Prefiero mover los dedos en un roguelike."
+  }
+ ]
+}
