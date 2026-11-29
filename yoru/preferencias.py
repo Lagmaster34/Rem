@@ -45,8 +45,17 @@ def _validar_vrm(v):
     """Ruta relativa a la raíz del proyecto, a un .vrm que exista y no se salga
     de ella (el HTTP sirve BASE_DIR entero, pero esta ruta además se escribe en
     disco y se le pasa al avatar: nada de '..' ni rutas absolutas)."""
-    if not isinstance(v, str) or not v.lower().endswith(".vrm") or os.path.isabs(v):
-        raise PreferenciaInvalida(f"modelo inválido: {v!r} (ruta relativa a un .vrm)")
+    return _validar_ruta_modelo(v, ".vrm")
+
+
+def _validar_live2d(v):
+    """Como _validar_vrm, para el .model3.json de un modelo Live2D (models/live2d/)."""
+    return _validar_ruta_modelo(v, ".model3.json")
+
+
+def _validar_ruta_modelo(v, extension):
+    if not isinstance(v, str) or not v.lower().endswith(extension) or os.path.isabs(v):
+        raise PreferenciaInvalida(f"modelo inválido: {v!r} (ruta relativa a un {extension})")
     real = os.path.realpath(os.path.join(config.BASE_DIR, v))
     if os.path.commonpath([real, config.BASE_DIR]) != config.BASE_DIR:
         raise PreferenciaInvalida(f"modelo fuera del proyecto: {v!r}")
@@ -207,8 +216,14 @@ ESQUEMA: dict[str, dict[str, Campo]] = {
     "app": {
         "modo": Campo(_opcion("Modo", config.MODOS_APP), _toml_modo_app),
     },
+    # El avatar: con qué motor se dibuja (vrm = 3D, live2d) y el modelo de cada uno.
+    # Base: config.toml [avatar] (motor, modelo, modelo_live2d).
     "modelo": {
         "vrm": Campo(_validar_vrm, lambda: _toml("avatar", "modelo", "models/vrm/neru.vrm")),
+        "motor": Campo(_opcion("Motor del avatar", config.MOTORES_AVATAR),
+                       lambda: _toml_opcion("avatar", "motor", config.MOTORES_AVATAR, "vrm")),
+        "live2d": Campo(_validar_live2d, lambda: _toml("avatar", "modelo_live2d",
+                                                       "models/live2d/mao_pro/mao_pro.model3.json")),
     },
     # Las cuatro primeras son EXCEPCIONES al catálogo ({} = todo como dice
     # catalogo.json); las dos últimas tienen su default en catalogo.json ->

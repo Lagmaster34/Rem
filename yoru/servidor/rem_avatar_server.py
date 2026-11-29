@@ -350,8 +350,11 @@ def url_avatar(modo: str = "ventana", fijo: bool = False, aire: int = 0) -> str:
     from yoru import config as _config
     import urllib.parse
     from yoru.chat import personalidad as _personalidad
-    modelo = _config.leer_modelo_avatar()
-    params = {"modo": modo, "modelo": modelo, "personaje": _personalidad.NOMBRE_PERSONAJE}
+    # Motor del avatar (vrm = 3D, live2d): la página carga los scripts de ese
+    # motor (ver web/rem_avatar.html) y ?modelo= es el modelo de ESE motor.
+    motor = _config.leer_motor_avatar()
+    modelo = _config.leer_modelo_live2d() if motor == "live2d" else _config.leer_modelo_avatar()
+    params = {"modo": modo, "motor": motor, "modelo": modelo, "personaje": _personalidad.NOMBRE_PERSONAJE}
     if fijo:
         params["fijo"] = "1"   # escritorio fijado en la esquina (ver escritorio.py)
         params["aire"] = str(int(aire))   # px transparentes a cada lado del cuadro de Yoru

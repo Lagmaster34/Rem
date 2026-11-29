@@ -13,7 +13,21 @@ licencias de terceros que no permiten redistribuirlos aquí.
 | `cyrene/` | Cyrene (昔涟, *Honkai: Star Rail*) | Repo Anime-Agent (`assets/models/cyrene`) | Autor: 是依七哒 (<https://space.bilibili.com/457683484>). Permiso de uso en proyectos de fans con crédito, sin uso comercial; el personaje es de HoYoverse. Ver su `MODEL_LICENSE.md` |
 
 Para ponerlos en otra máquina: copiar cada carpeta tal cual aquí (por ejemplo,
-`models/live2d/mao_pro/mao_pro.model3.json`).
+`models/live2d/mao_pro/mao_pro.model3.json`). Puede haber más modelos privados en
+esta carpeta: no se listan aquí (este README es público) y nunca se suben.
+
+**Ficha** (opcional): `models/live2d/<carpeta>/yoru.json`, local como el modelo. El
+motor mide solo la figura y la cara, así que normalmente basta con el título:
+
+```json
+{ "titulo": "Mao", "reposo": "Idle", "corte": 0.5, "ventana": { "escala": 1 },
+  "figura": { "x": 0, "y": 0, "w": 4000, "h": 7000 }, "cara": { "x": 2000, "y": 1500, "r": 900 } }
+```
+
+`reposo`: grupo de movimientos de reposo (si no, "Idle" o el primero que lo parezca);
+`corte`: dónde corta el medio cuerpo del escritorio fijado (fracción del alto de la
+figura); `ventana.escala`: tamaño en el cuarto; `figura`/`cara`: en px del lienzo
+original del modelo, pisan lo medido (ver el log `[Live2D] OK`).
 
 **Mayúsculas en las rutas.** Linux distingue mayúsculas: el `model3.json` de
 mao_pro pide `expressions/…`, y la copia descargada traía la carpeta como

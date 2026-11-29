@@ -1,0 +1,475 @@
+// web/avatar/motor_live2d.js — el MOTOR Live2D (pixi.js + pixi-live2d-display).
+// Script CLÁSICO del motor Live2D (ver web/avatar/README.md, "Motores del avatar").
+// Cumple el mismo contrato window.motor que el 3D (está escrito en la cabecera de
+// motor_vrm.js); la interfaz, el chat y la voz son los mismos.
+//
+// El modelo es el de ?modelo= (un .model3.json de models/live2d/<carpeta>/). Su
+// ficha, si existe, es models/live2d/<carpeta>/yoru.json (solo local, como el modelo):
+//   { "titulo": "Mao", "reposo": "Idle",
+//     "figura": {"x":..,"y":..,"w":..,"h":..}, "cara": {"x":..,"y":..,"r":..},
+//     "corte": 0.5, "ventana": {"escala": 1} }
+// Todo es opcional: la figura (lo que se dibuja en reposo) y la cara (los vértices
+// que se mueven al cerrar los ojos) se MIDEN al cargar; figura/cara de la ficha, en
+// px del lienzo original del modelo, pisan lo medido; corte = dónde corta el medio
+// cuerpo del escritorio fijado (fracción del alto de la figura, desde arriba).
+//
+// Fases que faltan (ver CLAUDE.md, "Live2D"): F3 la boca con los fonemas de Piper,
+// F4 emociones y estados, F5 toques y gestos.
+"use strict";
+
+const _l2d = {
+  app: null, modelo: null, cuerpo: null, listo: false,
+  carpeta: MODELO_ACTIVO.replace(/^models\/live2d\//, '').split('/')[0],
+  ficha: {},
+  figura: null,          // {x, y, w, h} en px del lienzo original del modelo (en reposo)
+  cara: null,            // {x, y, r} idem
+  carasMedida: false,    // la cara salió de los ojos (si no, es una estimación)
+  param: {},             // ids resueltos: ojoI, ojoD, cuerpoZ
+  parpadeoPropio: false,
+  parp: { t: 3, fase: 'espera', v: 1, doble: false },
+  pivote: null,          // {x, y} px de pantalla del punto agarrado
+  emocion: null,         // {nombre, hasta} (la cara llega en la F4)
+  pausado: false,
+  ratonVentana: null, ratonT: -1e9,   // para la mirada en la ventana
+  mira: { x: 0, y: 0 },
+};
+
+// ═══════════════════════════════════════════════════
+// LIENZO Y CARGA
+// ═══════════════════════════════════════════════════
+(function crearLienzoL2d() {
+  const lienzo = document.createElement('canvas');
+  lienzo.id = 'l2d-lienzo';
+  lienzo.style.cssText = 'position:fixed; inset:0; width:100vw; height:100vh; z-index:1;';
+  document.body.appendChild(lienzo);
+  _l2d.app = new PIXI.Application({
+    view: lienzo, resizeTo: window, backgroundAlpha: 0, antialias: true,
+    resolution: Math.min(window.devicePixelRatio || 1, CONFIG.render.pixelRatioMax ?? 1),
+  });
+  _l2d.cuerpo = new PIXI.Container();
+  _l2d.app.stage.addChild(_l2d.cuerpo);
+  const gl = _l2d.app.renderer.gl;
+  let core = '?';
+  try { const v = Live2DCubismCore.Version.csmGetVersion(); core = `${v >>> 24}.${(v >> 16) & 0xff}.${v & 0xffff}`; } catch {}
+  console.log(`[Live2D] motor: pixi ${PIXI.VERSION}, Cubism Core ${core}, ${gl instanceof WebGL2RenderingContext ? 'WebGL2' : 'WebGL1'}`);
+  _l2d.app.ticker.add(() => cicloDeFrame(_l2dFrame, _l2dDescartar));
+})();
+
+async function _l2dFicha() {
+  const url = '/' + MODELO_ACTIVO.replace(/[^/]+$/, 'yoru.json');
+  try {
+    const r = await fetchConReintentos(url, { cache: 'no-cache' });
+    if (!r.ok) return {};
+    const f = await r.json();
+    console.log(`[Live2D] ficha ${url}: ${Object.keys(f).join(', ')}`);
+    return f;
+  } catch (e) {
+    console.warn(`[Live2D] ficha ${url} ilegible: ${e.message}`);
+    return {};
+  }
+}
+
+// Como _cargarVRM (modelo.js): el proceso de red de WebKit puede caerse justo al
+// arrancar, así que se reintenta con espera creciente.
+async function _l2dCargar(intento = 1) {
+  const url = '/' + MODELO_ACTIVO.replace(/^\/+/, '');
+  try {
+    _l2d.ficha = await _l2dFicha();
+    const t0 = performance.now();
+    const m = await PIXI.live2d.Live2DModel.from(url, { autoHitTest: false, autoFocus: false, ticker: _l2d.app.ticker });
+    _l2d.modelo = m;
+    m.visible = false;   // hasta el primer encuadre (sin un frame mal colocado)
+    _l2d.cuerpo.addChild(m);
+    _l2dPreparar(m, Math.round(performance.now() - t0));
+  } catch (e) {
+    console.error(`[Live2D] error al cargar ${url} (intento ${intento}/5): ${e?.message ?? e}`);
+    if (intento < 5) setTimeout(() => _l2dCargar(intento + 1), Math.min(500 * 2 ** intento, 5000));
+    else console.error('[Live2D] no se pudo cargar el modelo: me rindo');
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// PREPARAR: parámetros, medidas, reposo, parpadeo
+// ═══════════════════════════════════════════════════
+function _l2dTieneParam(id) {
+  return !!id && _l2d.modelo.internalModel.coreModel._model.parameters.ids.includes(id);
+}
+function _l2dPrimerParam(...ids) { return ids.find(_l2dTieneParam) ?? null; }
+
+function _l2dPreparar(m, ms) {
+  const im = m.internalModel, json = im.settings.json ?? {};
+  const grupoOjos = (json.Groups ?? []).find(g => g.Name === 'EyeBlink')?.Ids ?? [];
+  _l2d.param.ojoI = grupoOjos.find(_l2dTieneParam) ?? _l2dPrimerParam('ParamEyeLOpen', 'PARAM_EYE_L_OPEN');
+  _l2d.param.ojoD = grupoOjos.slice(1).find(_l2dTieneParam) ?? _l2dPrimerParam('ParamEyeROpen', 'PARAM_EYE_R_OPEN');
+  _l2d.param.cuerpoZ = _l2dPrimerParam('ParamBodyAngleZ', 'PARAM_BODY_ANGLE_Z');
+  // Sin grupo EyeBlink la librería no parpadea: lo hace el motor.
+  _l2d.parpadeoPropio = !im.eyeBlink && !!(_l2d.param.ojoI || _l2d.param.ojoD);
+
+  // Reposo: la ficha, el grupo "Idle" o el primero que lo parezca (cyrene: "Tick3").
+  const grupos = Object.keys(json.FileReferences?.Motions ?? {});
+  const reposo = _l2d.ficha.reposo ?? (grupos.includes('Idle') ? 'Idle'
+                 : grupos.find(g => /idle|tick|reposo|rest/i.test(g)) ?? null);
+  if (reposo) im.motionManager.groups.idle = reposo;
+
+  _l2dMedir();
+  im.on('beforeModelUpdate', _l2dAntesDeActualizar);
+  _l2d.listo = true;
+  _l2dEncuadrar();
+  m.visible = true;
+  const f = _l2d.figura, c = _l2d.cara;
+  const expr = (im.motionManager.expressionManager?.definitions ?? []).length;
+  console.log(`[Live2D] OK | ${_l2d.carpeta} en ${ms} ms | figura ${f.w.toFixed(0)}x${f.h.toFixed(0)} px `
+    + `| cara (${c.x.toFixed(0)}, ${c.y.toFixed(0)}) r=${c.r.toFixed(0)} ${_l2d.carasMedida ? 'medida por los ojos' : 'estimada'} `
+    + `| parpadeo ${_l2d.parpadeoPropio ? 'propio' : im.eyeBlink ? 'del modelo' : 'ninguno'} `
+    + `| reposo ${reposo ?? '—'} | ${expr} expresiones | grupos: ${grupos.join(', ') || '—'}`);
+  // Para que el panel y el chat sepan qué hay (mismo aviso que modelo_cargado del 3D).
+  window.__remChat?.onModeloCargado?.(MODELO_ACTIVO, _l2d.ficha.titulo ?? _l2d.carpeta, '');
+}
+
+// Recorre los drawables visibles: fn(indice, vertices en px del lienzo del modelo).
+function _l2dDrawablesVisibles(fn) {
+  const im = _l2d.modelo.internalModel, core = im.coreModel;
+  const n = core.getDrawableCount();
+  for (let i = 0; i < n; i++) {
+    if (core.getDrawableOpacity(i) < 0.05) continue;
+    if (typeof core.getDrawableDynamicFlagIsVisible === 'function' && !core.getDrawableDynamicFlagIsVisible(i)) continue;
+    fn(i, im.getDrawableVertices(i));
+  }
+}
+
+// La figura: caja de todo lo visible en reposo. La cara: los vértices que se mueven
+// al pasar los ojos de abiertos a cerrados (sin dibujar; se restauran los parámetros).
+function _l2dMedir() {
+  const im = _l2d.modelo.internalModel, core = im.coreModel, F = _l2d.ficha;
+  core.update();
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  _l2dDrawablesVisibles((_i, v) => {
+    for (let k = 0; k < v.length; k += 2) {
+      if (v[k] < x0) x0 = v[k]; if (v[k] > x1) x1 = v[k];
+      if (v[k + 1] < y0) y0 = v[k + 1]; if (v[k + 1] > y1) y1 = v[k + 1];
+    }
+  });
+  if (!isFinite(x0)) { x0 = 0; y0 = 0; x1 = im.originalWidth; y1 = im.originalHeight; }
+  _l2d.figura = F.figura ?? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+
+  const ojos = [_l2d.param.ojoI, _l2d.param.ojoD].filter(Boolean);
+  let cara = null;
+  if (ojos.length) {
+    const foto = abiertos => {
+      ojos.forEach(id => core.setParameterValueById(id, abiertos ? 1 : 0));
+      core.update();
+      const r = new Map();
+      _l2dDrawablesVisibles((i, v) => r.set(i, v));
+      return r;
+    };
+    core.saveParameters();
+    const A = foto(true), B = foto(false);
+    core.loadParameters();
+    core.update();
+    const umbral = Math.max(1, _l2d.figura.h * 0.002);
+    let sx = 0, sy = 0, n = 0, mx0 = Infinity, mx1 = -Infinity;
+    for (const [i, va] of A) {
+      const vb = B.get(i);
+      if (!vb || vb.length !== va.length) continue;
+      for (let k = 0; k < va.length; k += 2) {
+        if (Math.hypot(va[k] - vb[k], va[k + 1] - vb[k + 1]) < umbral) continue;
+        sx += va[k]; sy += va[k + 1]; n++;
+        if (va[k] < mx0) mx0 = va[k]; if (va[k] > mx1) mx1 = va[k];
+      }
+    }
+    if (n >= 4 && mx1 > mx0) {
+      const C = CONFIG.live2d.cara, ancho = mx1 - mx0;
+      cara = { x: sx / n, y: sy / n - C.subirPorOjos * ancho, r: C.radioPorOjos * ancho };
+      _l2d.carasMedida = true;
+    }
+  }
+  // Sin ojos medibles: arriba de la figura, centrada.
+  _l2d.cara = F.cara ?? cara ?? { x: _l2d.figura.x + _l2d.figura.w / 2, y: _l2d.figura.y + _l2d.figura.h * 0.16, r: _l2d.figura.w * 0.18 };
+}
+
+// ═══════════════════════════════════════════════════
+// ENCUADRE (escritorio suelto, fijado en la esquina, ventana)
+// ═══════════════════════════════════════════════════
+// Px del lienzo del modelo -> unidades locales del Live2DModel (sin escala ni posición).
+function _l2dLocal(x, y) {
+  const p = _l2d.modelo.internalModel.localTransform.apply(new PIXI.Point(x, y));
+  return p;
+}
+
+function _l2dEncuadrar() {
+  if (!_l2d.listo) return;
+  const m = _l2d.modelo, W = window.innerWidth, H = window.innerHeight;
+  const f = _l2d.figura, c = _l2d.cara;
+  const a = _l2dLocal(f.x, f.y), b = _l2dLocal(f.x + f.w, f.y + f.h), cl = _l2dLocal(c.x, c.y);
+  const lw = b.x - a.x, lh = b.y - a.y, lcx = (a.x + b.x) / 2;
+  let s, px, py, como;
+  if (!ES_ESCRITORIO) {
+    // Ventana: de la cara a los pies = alturaImagen de la imagen, pisando en "pies".
+    const pies = l2dEscena.aPantalla(CONFIG.escena.pies.u, CONFIG.escena.pies.v);
+    const alto = CONFIG.escena.alturaImagen * l2dEscena.altoImagenPx() * (_l2d.ficha.ventana?.escala ?? 1);
+    // Una chibi (cabeza enorme, cuerpo corto) saldría gigante: la figura entera no
+    // pasa de maxFiguraPorAltura veces esa altura.
+    s = Math.min(alto / Math.max(1, b.y - cl.y), alto * CONFIG.live2d.ventana.maxFiguraPorAltura / Math.max(1, lh));
+    px = pies.x - s * lcx;
+    py = pies.y - s * b.y;
+    como = 'ventana (pisa en el cuarto)';
+  } else if (FIJADO) {
+    const F = CONFIG.live2d.fijado;
+    const corte = _l2d.ficha.corte != null ? a.y + _l2d.ficha.corte * lh : cl.y + F.corteFrac * (b.y - cl.y);
+    const anchoUtil = W - 2 * AIRE_FIJO;
+    s = Math.min(H * F.ocupaAlto / Math.max(1, corte - a.y), anchoUtil * F.ocupaAncho / Math.max(1, lw));
+    px = W / 2 - s * lcx;
+    py = H - s * corte;
+    como = 'fijado (medio cuerpo)';
+  } else {
+    const E = CONFIG.escritorio.encuadre;
+    s = Math.min(H * E.alturaPantalla / Math.max(1, lh), W * 0.96 / Math.max(1, lw));
+    px = W * E.anchorX - s * lcx;
+    py = H * E.anchorY - s * (a.y + b.y) / 2;
+    como = 'escritorio (cuerpo entero)';
+  }
+  m.scale.set(s);
+  m.position.set(px, py);
+  _l2d.pivote = null;
+  console.log(`[Live2D] encuadre ${como}: escala ${s.toFixed(4)}, ${W}x${H}`);
+}
+window.__l2dRecolocar = () => _l2dEncuadrar();
+
+window.addEventListener('resize', () => {
+  if (!ES_ESCRITORIO) l2dEscena.redimensionar();
+  _l2dEncuadrar();
+});
+
+// Px del lienzo del modelo -> px de pantalla (con la inclinación del arrastre).
+// Usa la transformación del último frame dibujado.
+function _l2dMatriz() {
+  const im = _l2d.modelo.internalModel;
+  return _l2d.modelo.worldTransform.clone().append(im.localTransform);
+}
+function _l2dCaraEnPantalla() {
+  if (!_l2d.listo || !_l2d.modelo.visible) return null;
+  const M = _l2dMatriz(), c = _l2d.cara;
+  const p = M.apply(new PIXI.Point(c.x, c.y));
+  return { x: p.x, y: p.y, r: c.r * Math.hypot(M.a, M.b) };
+}
+
+// ═══════════════════════════════════════════════════
+// REGIÓN DE CLIC: por los píxeles que se ven
+// ═══════════════════════════════════════════════════
+// La geometría no sirve: las mallas de Live2D cubren también partes transparentes
+// de su textura (entre las piernas, entre brazo y cuerpo), y salía una caja maciza.
+// Se dibuja la figura en una imagen pequeña (1/escala del tamaño de la página), se
+// leen sus alfas y cada píxel opaco es una celda; luego tramos por fila y cajas.
+function _l2dCajasCuerpo() {
+  const R = CONFIG.live2d.region, k = R.escala;
+  const W = window.innerWidth, H = window.innerHeight;
+  const w = Math.ceil(W / k), h = Math.ceil(H / k);
+  const ren = _l2d.app.renderer;
+  if (!_l2d.rtRegion || _l2d.rtRegion.width !== w || _l2d.rtRegion.height !== h) {
+    _l2d.rtRegion?.destroy(true);
+    _l2d.rtRegion = PIXI.RenderTexture.create({ width: w, height: h });
+  }
+  ren.render(_l2d.cuerpo, { renderTexture: _l2d.rtRegion, clear: true, transform: new PIXI.Matrix(1 / k, 0, 0, 1 / k, 0, 0) });
+  const px = ren.extract.pixels(_l2d.rtRegion);   // RGBA, fila 0 = arriba
+  const opaco = (x, y) => px[(y * w + x) * 4 + 3] > R.alfaMin;
+  // Celdas de "bloque" píxeles (si salen demasiadas cajas, bloques más grandes).
+  const calcular = bloque => {
+    const filas = [];
+    for (let gy = 0; gy * bloque < h; gy++) {
+      const xs = [];
+      for (let gx = 0; gx * bloque < w; gx++) {
+        let hay = false;
+        for (let y = gy * bloque; y < Math.min(h, (gy + 1) * bloque) && !hay; y++)
+          for (let x = gx * bloque; x < Math.min(w, (gx + 1) * bloque); x++) if (opaco(x, y)) { hay = true; break; }
+        if (hay) xs.push(gx);
+      }
+      filas.push(xs);
+    }
+    const cel = bloque * k;
+    // Tramos por fila (cerrando huecos de hasta R.hueco celdas) y fusión vertical de
+    // tramos que casi coinciden con el PRIMER tramo de la caja (±R.fusion celdas;
+    // contra el primero, no contra la caja ya crecida: si no, crece fila a fila).
+    const rects = [];
+    let abiertos = [];
+    filas.forEach((xs, gy) => {
+      const tramos = [];
+      for (const x of xs) {
+        const u = tramos[tramos.length - 1];
+        if (u && x <= u[1] + 1 + R.hueco) u[1] = x; else tramos.push([x, x]);
+      }
+      const nuevos = [];
+      for (const [x0, x1] of tramos) {
+        const r = abiertos.find(o => !o.usado && Math.abs(o.x0 - x0) <= R.fusion && Math.abs(o.x1 - x1) <= R.fusion);
+        if (r) {
+          r.usado = true;
+          r.u0 = Math.min(r.u0, x0); r.u1 = Math.max(r.u1, x1);
+          r.caja[0] = r.u0 * cel; r.caja[2] = (r.u1 - r.u0 + 1) * cel; r.caja[3] += cel;
+          nuevos.push({ x0: r.x0, x1: r.x1, u0: r.u0, u1: r.u1, caja: r.caja });
+        } else {
+          const caja = [x0 * cel, gy * cel, (x1 - x0 + 1) * cel, cel];
+          rects.push(caja);
+          nuevos.push({ x0, x1, u0: x0, u1: x1, caja });
+        }
+      }
+      abiertos = nuevos;
+    });
+    return { rects, cel };
+  };
+  let bloque = 1, r = calcular(bloque);
+  while (r.rects.length > R.maxRects && bloque < 8) { bloque *= 2; r = calcular(bloque); }
+  if (CONFIG.live2d.region.dibujar) _l2dDibujarRegion(r.rects);
+  if (r.rects.length && r.cel !== _l2d.celdaLog) { _l2d.celdaLog = r.cel; console.log(`[Live2D] región de clic: celdas de ${r.cel} px (${r.rects.length} cajas)`); }
+  return { cajas: r.rects, cabeza: _l2dCaraEnPantalla() };
+}
+
+// Depuración (CONFIG.live2d.region.dibujar): las cajas, pintadas encima.
+function _l2dDibujarRegion(cajas) {
+  if (!_l2d.dbgRegion) { _l2d.dbgRegion = new PIXI.Graphics(); _l2d.app.stage.addChild(_l2d.dbgRegion); }
+  const g = _l2d.dbgRegion;
+  g.clear();
+  g.lineStyle(1, 0x00ff88, 0.9);
+  for (const [x, y, w, h] of cajas) { g.beginFill(0x00ff88, 0.18); g.drawRect(x, y, w, h); g.endFill(); }
+}
+
+// ═══════════════════════════════════════════════════
+// CADA FRAME
+// ═══════════════════════════════════════════════════
+function _l2dParpadeo(dt) {
+  const P = CONFIG.live2d.parpadeo, b = _l2d.parp;
+  b.t -= dt;
+  if (b.fase === 'espera') {
+    b.v = 1;
+    if (b.t <= 0) { b.fase = 'cierra'; b.t = P.cierreS; }
+  } else if (b.fase === 'cierra') {
+    b.v = Math.max(0, b.t / P.cierreS);
+    if (b.t <= 0) { b.fase = 'abre'; b.t = P.aperturaS; }
+  } else {
+    b.v = 1 - Math.max(0, b.t / P.aperturaS);
+    if (b.t <= 0) {
+      b.doble = !b.doble && Math.random() < P.dobleProb;
+      b.fase = b.doble ? 'cierra' : 'espera';
+      b.t = b.doble ? P.cierreS : P.cadaMinS + Math.random() * (P.cadaMaxS - P.cadaMinS);
+    }
+  }
+}
+
+// Mirada: al cursor (escritorio) o al ratón dentro de la ventana; al frente si se
+// queda quieto. Mismos números que el 3D (CONFIG.escritorio.mirarCursor).
+function _l2dMirada(dt) {
+  const M = CONFIG.escritorio.mirarCursor, ahora = performance.now();
+  let objetivo = null;
+  if (ES_ESCRITORIO) {
+    if (_prefsAvatar.mirarCursor && !_esc.arrastrando && !_esc.oculto && _esc.cursor
+        && ahora - _esc.cursorT < M.volverTrasS * 1000) objetivo = _esc.cursor;
+  } else if (_l2d.ratonVentana && ahora - _l2d.ratonT < M.volverTrasS * 1000) {
+    objetivo = _l2d.ratonVentana;
+  }
+  let fx = 0, fy = 0;
+  const c = objetivo && _l2dCaraEnPantalla();
+  if (c) {
+    const g = 180 / Math.PI, peso = ES_ESCRITORIO ? _prefsAvatar.mirarPeso : M.peso;
+    fx = clamp(Math.atan2(objetivo.x - c.x, M.distanciaPx) * g * peso / M.maxYaw, -1, 1);
+    fy = clamp(Math.atan2(c.y - objetivo.y, M.distanciaPx) * g * peso / M.maxPitch, -1, 1);
+  }
+  const a = 1 - Math.exp(-dt * M.suavizado);
+  _l2d.mira.x += (fx - _l2d.mira.x) * a;
+  _l2d.mira.y += (fy - _l2d.mira.y) * a;
+  _l2d.modelo.internalModel.focusController.focus(_l2d.mira.x, _l2d.mira.y, true);
+}
+window.addEventListener('mousemove', e => { _l2d.ratonVentana = { x: e.clientX, y: e.clientY }; _l2d.ratonT = performance.now(); });
+
+// Inclinación del arrastre (escritorio_ui.js la calcula en _esc.tz): la figura gira
+// alrededor del punto agarrado.
+function _l2dAplicarInclinacion() {
+  const cu = _l2d.cuerpo, p = _l2d.pivote ?? _l2dCaraEnPantalla();
+  if (!p) return;
+  cu.pivot.set(p.x, p.y);
+  cu.position.set(p.x, p.y);
+  cu.rotation = -_esc.tz;   // three gira en sentido contrario con el eje Y hacia arriba
+}
+
+// Justo antes de que el núcleo recalcule el modelo (ya aplicados movimiento, expresión,
+// mirada, respiración y física): parpadeo propio y ladeo del cuerpo al arrastrar.
+function _l2dAntesDeActualizar() {
+  const core = _l2d.modelo.internalModel.coreModel;
+  if (_l2d.parpadeoPropio) {
+    for (const id of [_l2d.param.ojoI, _l2d.param.ojoD]) {
+      if (id) core.setParameterValueById(id, core.getParameterValueById(id) * _l2d.parp.v);
+    }
+  }
+  if (ES_ESCRITORIO && _l2d.param.cuerpoZ && _esc.tz) {
+    core.addParameterValueById(_l2d.param.cuerpoZ, clamp(_esc.tz * CONFIG.live2d.ladeoCuerpo, -10, 10));
+  }
+}
+
+function _l2dFrame() {
+  if (!_l2d.listo) return;
+  const dt = Math.min(_l2d.app.ticker.deltaMS / 1000, 0.05);
+  if (_l2d.parpadeoPropio) _l2dParpadeo(dt);
+  _l2dMirada(dt);
+  if (ES_ESCRITORIO) {
+    actualizarEscritorioFisica(dt);    // la inclinación, en números (escritorio_ui.js, común)
+    _l2dAplicarInclinacion();          // ... aplicada a la figura
+    actualizarEscritorioInterfaz();    // región de clic, botones, menú y burbuja (común)
+  } else {
+    l2dEscena.actualizar(dt);
+    actualizarUiVentana(dt);
+  }
+}
+
+// El mismo fallo en cada frame: se paran los movimientos (vuelve al reposo).
+function _l2dDescartar() {
+  console.error('[Bucle] 30 frames seguidos con error: se paran los movimientos del modelo Live2D');
+  try { _l2d.modelo?.internalModel.motionManager.stopAllMotions(); } catch {}
+}
+
+// ═══════════════════════════════════════════════════
+// EL CONTRATO (ver la cabecera de motor_vrm.js)
+// ═══════════════════════════════════════════════════
+const _l2dSinAnimaciones = 'Las animaciones de esa lista son del modelo 3D: el Live2D todavía no las tiene.';
+window.motor = {
+  tipo: 'live2d',
+  visible: () => _l2d.listo && _l2d.modelo.visible,
+  cabeza: () => _l2dCaraEnPantalla(),
+  cajasCuerpo: () => _l2dCajasCuerpo(),
+  fijarPivote(x, y) {
+    const c = _l2dCaraEnPantalla();
+    _l2d.pivote = { x, y: c ? Math.max(y, c.y - c.r) : y };   // agarrar por el aire, sobre la cabeza: desde la cabeza
+  },
+  pausarDibujo(si) {
+    _l2d.pausado = si;
+    if (si) _l2d.app.ticker.stop();
+    else { _l2d.app.ticker.start(); _l2d.app.render(); }
+  },
+  dibujoPausado: () => _l2d.pausado,
+  diagnostico: () => `live2d ${_l2d.carpeta}${_l2d.listo ? '' : ' (cargando)'}`,
+  alCambiarFijado: () => _l2dEncuadrar(),
+  // F4: las emociones y la cara.
+  emocion(nombre) { console.log(`[Live2D] emoción ${nombre} (sin cara todavía: fase F4)`); },
+  cara(nombre, hasta) { _l2d.emocion = { nombre, hasta }; },
+  caraActual: () => _l2d.emocion,
+  // F5: baile, gestos y animaciones.
+  bailando: () => false,
+  setBaile(on) { if (on) window.__remChat?.onSistema?.('El modelo Live2D todavía no baila.'); },
+  saludar() {},
+  gestoAlAzar() {},
+  catalogoListo: () => Promise.resolve(),
+  clips: () => [],
+  resolverClip: () => null,
+  etiquetaClip: id => id,
+  dispararClip: (_id, avisar) => avisar(_l2dSinAnimaciones),
+  clipDebug: nombre => console.log(`[Live2D] debug_clip ${nombre}: sin clips VRMA en Live2D`),
+  prefsAnim() {},
+  prefsModelo(p) {
+    if (p?.live2d && p.live2d !== MODELO_ACTIVO) {
+      const q = new URLSearchParams(location.search);
+      q.set('modelo', p.live2d);
+      console.log(`[Live2D] otro modelo: ${p.live2d} (se recarga la página)`);
+      location.replace(`${location.pathname}?${q}`);
+    }
+  },
+  alTerminarVoz() {},
+  escena: l2dEscena,
+};
+
+_l2dCargar();

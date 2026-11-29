@@ -272,6 +272,36 @@ const CONFIG = {
   // geometría de la SUPERFICIE (ancho, alto, márgenes) no va acá: es de la
   // ventana GTK y vive en config.toml [overlay]. Acá, el encuadre del avatar
   // dentro de ella y qué clips caben (clipAptoFijo).
+  // Motor Live2D (motor_live2d.js). La figura y la cara se MIDEN al cargar cada
+  // modelo (caja de lo que se dibuja en reposo; la cara, por los vértices que se
+  // mueven al cerrar los ojos), así que esto vale para cualquier modelo; su ficha
+  // (models/live2d/<carpeta>/yoru.json) puede corregir lo medido.
+  live2d: {
+    // Escritorio suelto: los mismos anclajes que el 3D (CONFIG.escritorio.encuadre),
+    // con la figura entera (pelo incluido) en alturaPantalla del alto.
+    // Fijado en la esquina: de lo alto de la figura hasta el corte, en ocupaAlto
+    // del alto (y ocupaAncho del ancho sin el aire), apoyado abajo. El corte, si la
+    // ficha no dice otra cosa: cara + corteFrac de lo que va de la cara al final.
+    fijado: { corteFrac: 0.42, ocupaAlto: 0.93, ocupaAncho: 0.96 },
+    // Ventana: de la cara a los pies mide CONFIG.escena.alturaImagen de la imagen
+    // (como el 3D, hueso head a pies) y pisa en CONFIG.escena.pies; la figura entera, como mucho
+    // maxFiguraPorAltura veces eso (una chibi tiene la cabeza enorme).
+    ventana: { maxFiguraPorAltura: 1.3 },
+    // Cara: radio = radioPorOjos × lo que abarcan los dos ojos (comisuras), y el
+    // centro un poco más arriba que los ojos (subirPorOjos × ese ancho).
+    cara: { radioPorOjos: 1.15, subirPorOjos: 0.18 },
+    // Región de clic del escritorio: la figura se dibuja a 1/escala del tamaño y cada
+    // píxel con alfa > alfaMin es una celda (escala px de lado). hueco: celdas vacías
+    // que se rellenan dentro de una fila; fusion: cuánto pueden diferir (en celdas)
+    // dos filas para ir en la misma caja. dibujar: pinta las cajas (depuración).
+    region: { escala: 7, alfaMin: 24, maxRects: 200, hueco: 1, fusion: 0, dibujar: false },
+    // Parpadeo propio, para los modelos sin grupo EyeBlink (p. ej. cyrene).
+    parpadeo: { cadaMinS: 2.2, cadaMaxS: 6, cierreS: 0.07, aperturaS: 0.13, dobleProb: 0.15 },
+    // Inclinación al arrastrar: además de girar la figura, el cuerpo se ladea
+    // (ParamBodyAngleZ, en grados por radián de inclinación).
+    ladeoCuerpo: 25,
+  },
+
   fijo: {
     encuadre: {
       // Medio cuerpo, medido por huesos (hips y head), en fracciones de la

@@ -112,6 +112,12 @@ modelo = "models/piper/model.onnx"
 # uno nuevo basta con dejar el .vrm en models/vrm/. Créditos y licencias en
 # models/README.md.
 modelo = "models/vrm/neru.vrm"
+# Con qué se dibuja el avatar: "vrm" (el modelo 3D de arriba) o "live2d" (el de
+# abajo). Los Live2D viven en models/live2d/ (cada uno en su carpeta, SOLO
+# locales, como los VRM) y su ficha en models/live2d/fichas.json. El panel y el
+# menú del clic derecho lo cambian (preferencias.json pisa estos valores).
+motor = "vrm"
+modelo_live2d = "models/live2d/mao_pro/mao_pro.model3.json"
 
 
 [app]

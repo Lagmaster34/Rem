@@ -14,6 +14,8 @@
 //   cajasCuerpo()             {cajas: [[x, y, w, h], ...], cabeza: {x, y, r} | null} (región de clic del escritorio)
 //   fijarPivote(x, y)         punto agarrado: la inclinación del arrastre gira alrededor de él
 //   pausarDibujo(si)          escritorio oculto: no dibujar (y al volver, un frame en el acto)
+//   dibujoPausado()           ¿está pausado? (vigilancia.js no avisa «sin frames» entonces)
+//   diagnostico()             texto para el latido «[Bucle] vivo» (vigilancia.js)
 //   alCambiarFijado()         se fijó/soltó en la esquina (FIJADO ya cambió): reencuadrar
 //   emocion(nombre)           emoción de una respuesta (happy|sad|angry|surprised): cara + animación
 //   cara(nombre, hasta)       solo la cara, hasta performance.now() = hasta (Infinity = hasta que se cambie)
@@ -27,11 +29,12 @@
 //   dispararClip(id, avisar)  animación pedida a mano; avisar(texto) cuenta qué pasó
 //   clipDebug(nombre)         animación por nombre (debug_clip del servidor)
 //   prefsAnim(p)              preferencias de la sección animaciones del panel
-//   cambiarModelo(ruta)       otro modelo (prefs modelo.vrm)
+//   prefsModelo(p)            sección modelo de las preferencias ({vrm, motor, live2d}); ws.js ya
+//                             recargó la página si p.motor no es este motor
 //   alTerminarVoz()           la cola de voz se vació (voz.js)
 //   escena.preferida() / escena.efectiva() / escena.aplicar(p)   fondo pintado de la ventana
 //
-// Y cada frame el bucle del motor llama, en modo escritorio: actualizarEscritorioFisica(dt),
+// Cada frame el bucle del motor va dentro de cicloDeFrame() (vigilancia.js) y llama, en modo escritorio: actualizarEscritorioFisica(dt),
 // su propio aplicar (aquí aplicarEscritorioVrm), actualizarEscritorioInterfaz(); y en
 // ventana: actualizarUiVentana(dt). Lee del común: estado, _esc, _prefsAvatar,
 // _calcularEstadoViseme(), hayVozSonando().
@@ -81,6 +84,8 @@ window.motor = {
     _renderPausado = si;
     if (!si) renderer.render(scene, camera);
   },
+  dibujoPausado: () => _renderPausado,
+  diagnostico: () => `clip ${_accionActual?._clip?.name ?? _accionActual?.getClip?.().name ?? 'ninguno'} (peso ${(_clipPeso ?? 0).toFixed(2)})`,
   alCambiarFijado() {
     aplicarMedidaEncuadre();
     cortarClipQueNoCabe();
@@ -99,7 +104,7 @@ window.motor = {
   dispararClip: (id, avisar) => dispararClipManual(id, avisar),
   clipDebug: nombre => window.dispararClipDebug(nombre),
   prefsAnim: p => aplicarPrefsAnim(p),
-  cambiarModelo: ruta => cambiarModelo(ruta),
+  prefsModelo(p) { if (p?.vrm) cambiarModelo(p.vrm); },
   alTerminarVoz: () => _intentarLanzarClipEnEspera(),
   escena: {
     preferida: () => _ESC.escena,

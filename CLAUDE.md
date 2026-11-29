@@ -33,6 +33,16 @@ ventana y en escritorio.
   visibles: verificado contra una referencia tomada antes (ventana y escritorio: voz, nubes,
   clips, arrastre 21,8° → 21,9°, clic, menú, fijar/soltar, 40 cajas de región, chat aparte,
   clip en espera durante la voz; 0 errores).
+- **F2 hecha**: motor Live2D completo en ventana, escritorio y fijado (`web/avatar/motor_live2d.js`,
+  `l2d_escena.js`, `l2d_parches.js`; elegido con `?motor=`, preferencia `modelo.motor` +
+  `modelo.live2d`, base `config.toml [avatar] motor/modelo_live2d`; cambiar de motor recarga la
+  página). La figura y la cara se MIDEN al cargar (la cara: vértices que se mueven al cerrar los
+  ojos); la región de clic sale de los PÍXELES dibujados a 1/7 (la geometría de las mallas cubre
+  zonas transparentes y daba cajas macizas). Verificado con cuatro modelos (mao, cyrene, shizuku
+  y uno privado) en ventana y escritorio (voz, nubes, arrastre 21,8°, clic, menú, fijar/soltar; 0 errores, 60 fps),
+  el 3D igual que su referencia y el cambio de motor 3D → Live2D → 3D. Lo que el Live2D aún no
+  hace (boca, emociones, gestos) es F3-F5; el menú del modelo sigue listando solo VRM (F6).
+  `tests/test_live2d.py` vigila la separación común/motor y el contrato.
 - **Banco de pruebas de la F1** (fuera del repo): el Hyprland anidado **deja de dibujar
   cuando su ventana no está a la vista** en la sesión real (la página avisa «sin frames» y
   `grim` se cuelga). Solución: salida headless dentro del anidado y la de ventana apagada:

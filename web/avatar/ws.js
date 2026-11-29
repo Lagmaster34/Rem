@@ -53,11 +53,11 @@ let _modelosLista = [];   // modelos_lista del servidor (models/vrm/)
       } else if (d.tipo === 'prefs_estado') {
         for (const [sec, v] of Object.entries(d.prefs ?? {})) aplicarPrefsGenerales(sec, v);
         motor.prefsAnim(d.prefs?.animaciones);
-        if (d.prefs?.modelo?.vrm) motor.cambiarModelo(d.prefs.modelo.vrm);
+        if (d.prefs?.modelo) aplicarPrefsModelo(d.prefs.modelo);
       } else if (d.tipo === 'prefs_actualizadas') {
         aplicarPrefsGenerales(d.seccion, d.prefs);
         if (d.seccion === 'animaciones') motor.prefsAnim(d.prefs);
-        if (d.seccion === 'modelo' && d.prefs?.vrm) motor.cambiarModelo(d.prefs.vrm);
+        if (d.seccion === 'modelo' && d.prefs) aplicarPrefsModelo(d.prefs);
       } else if (d.tipo === 'prefs_error') {
         if (d.seccion === 'modelo') window.__remChat?.onSistema?.(`⚠ ${d.mensaje}`);
       } else if (d.tipo === 'modelos_lista') {
@@ -113,6 +113,23 @@ function aplicarPrefsGenerales(seccion, valores) {
   if (seccion === 'apariencia') motor.escena?.aplicar(valores);
   if (seccion === 'voz' && typeof valores.volumen === 'number') _audioEl.volume = _sonidoEl.volume = clamp(valores.volumen, 0, 1);
   window.__remPrefs?.(seccion, valores);
+}
+
+// Sección modelo ({vrm, motor, live2d}). El motor se elige al cargar la página
+// (web/rem_avatar.html carga sus scripts según ?motor=): si las preferencias piden
+// el otro, se recarga con ese motor y su modelo; si no, el motor aplica el cambio.
+function aplicarPrefsModelo(p) {
+  const pedido = p.motor === 'live2d' ? 'live2d' : 'vrm';
+  if (p.motor && pedido !== motor.tipo) {
+    const q = new URLSearchParams(location.search);
+    q.set('motor', pedido);
+    const modelo = pedido === 'live2d' ? p.live2d : p.vrm;
+    if (modelo) q.set('modelo', modelo);
+    console.log(`[Motor] ${motor.tipo} -> ${pedido} (${modelo}): se recarga la página`);
+    location.replace(`${location.pathname}?${q}`);
+    return;
+  }
+  motor.prefsModelo(p);
 }
 
 // La página del avatar le cuenta algo a la(s) ventana(s) de chat aparte.

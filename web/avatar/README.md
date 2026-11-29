@@ -33,8 +33,11 @@ Diferencias con el módulo único que hay que tener presentes al editar:
 
 La página tiene dos capas. La **común** (interfaz, chat, voz, WebSocket) no sabe con
 qué se dibuja el avatar: le habla solo por `window.motor`. El **motor** es quien lo
-dibuja y lo anima; hoy existe el 3D (VRM, three.js) y viene el Live2D, que tendrá que
-ofrecer los mismos métodos. El contrato está escrito en la cabecera de
+dibuja y lo anima: el 3D (VRM, three.js) o el Live2D (pixi.js + pixi-live2d-display),
+con los mismos métodos. Cuál se carga lo decide `?motor=` (lo pone `url_avatar()` con
+la preferencia `modelo.motor`): el cargador de `web/rem_avatar.html` escribe los scripts
+de ese motor (lista `MOTORES`) en su sitio; si las preferencias piden el otro motor,
+`ws.js` recarga la página con él. El contrato está escrito en la cabecera de
 `motor_vrm.js`: qué es cada método (cabeza y cajas del cuerpo en píxeles, emoción y
 cara, baile, gestos, animaciones, cambio de modelo, fondo de la ventana, fin de la
 voz) y qué llama el bucle del motor en cada frame. Regla: **un archivo común nunca
@@ -43,7 +46,8 @@ y lo de otros archivos comunes. La voz suena en `voz.js` para los dos motores; c
 motor mueve su boca leyendo `_calcularEstadoViseme()`.
 
 Orden de carga (`web/rem_avatar.html`): comunes de base → motor (cerrado por
-`motor_vrm.js`) → interfaz común y `ws.js`.
+`motor_vrm.js` o `motor_live2d.js`) → interfaz común y `ws.js`. `tests/test_live2d.py`
+comprueba la regla de arriba y que los dos motores publiquen las mismas claves.
 
 ## Archivos
 
@@ -53,6 +57,7 @@ Orden de carga (`web/rem_avatar.html`): comunes de base → motor (cerrado por
 |---|---|
 | `comun.js` | `estado` del avatar, `lerp`/`clamp`, `fetchConReintentos` |
 | `config.js` | Modo (ventana/escritorio) y `FIJADO` (escritorio fijado en la esquina), `CONFIG` y selección de modelo |
+| `vigilancia.js` | `cicloDeFrame()`: el frame en try/catch, latido «[Bucle] vivo» + `latido_pagina` a Python, aviso de «sin frames» y errores de la página |
 | `voz.js` | La voz: cola de frases en un `<audio>`, `voz_estado`/`voz_sonando` al servidor, nubes, sonidos del micrófono, línea de tiempo del lipsync y `hayVozSonando()` |
 | `chat_local.js` | Anfitrión del panel de chat en la página del avatar |
 | `panel_chat.js` / `panel_chat.css` | Panel de chat (el historial de la ventana y `web/rem_chat_ventana.html`); lo que depende del avatar lo da `anfitrionChat()`; devuelve un control para montarlo en otra disposición |
@@ -79,6 +84,15 @@ Orden de carga (`web/rem_avatar.html`): comunes de base → motor (cerrado por
 | `escritorio_vrm.js` | El cuerpo en el modo escritorio: cajas de la región por los huesos, punto agarrado, inclinación aplicada al VRM, pose de colgada y mirada al cursor |
 | `motor_vrm.js` | `window.motor` del 3D (el contrato) y el disparo manual de clips |
 | `bucle.js` | `animate()` y resize |
+
+**Motor Live2D** (`?motor=live2d`; librerías en `vendor/pixi/` y el Cubism Core en `vendor/live2d/`):
+
+| Archivo | Qué tiene |
+|---|---|
+| `l2d_previo.js` | `process.env` falso que pixi-live2d-display necesita antes de cargar |
+| `l2d_parches.js` | Arreglos de pixi-live2d-display 0.5.0-beta: modelos sin máscaras (shizuku) y nombres de archivo con `#`/`?` (cyrene) |
+| `l2d_escena.js` | Solo ventana: el cuarto pintado detrás (dos `<div>` con los fondos, cover, noche/atardecer, fundido, parallax); `aPantalla(u, v)` para colocar la figura |
+| `motor_live2d.js` | `window.motor` del Live2D: carga con reintentos y ficha (`models/live2d/<carpeta>/yoru.json`), figura y cara MEDIDAS al cargar (la cara: vértices que se mueven al cerrar los ojos), encuadre (ventana pisando el cuarto, escritorio entero, fijado a medio cuerpo), parpadeo propio si el modelo no tiene grupo EyeBlink, mirada al cursor, inclinación al arrastrar y región de clic por los píxeles que se ven |
 
 El modo escritorio (`?modo=escritorio`, `&fijo=1` fijado en la esquina; `?modo=overlay` es un
 alias de fijado) usa esta misma página con `escritorio_ui.js` en vez del panel; ver "Modo

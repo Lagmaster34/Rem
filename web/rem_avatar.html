@@ -74,23 +74,32 @@
 <body>
 <!-- El script del avatar vive en web/avatar/ (ver web/avatar/README.md, "Motores del
      avatar"): scripts clásicos que comparten el ámbito global, en este orden.
-     1) comunes de base, 2) el MOTOR (hoy el 3D: el módulo de three/three-vrm y sus
-     scripts, cerrados por motor_vrm.js, que publica window.motor), 3) la interfaz
-     y el WebSocket, comunes a los dos motores (solo le hablan al avatar por motor.*). -->
+     1) comunes de base, 2) el MOTOR, según ?motor= (vrm = 3D por defecto, o live2d),
+     cerrado por su motor_*.js, que publica window.motor, 3) la interfaz y el
+     WebSocket, comunes a los dos motores (solo le hablan al avatar por motor.*).
+     Los del motor se escriben con document.write DURANTE el análisis: así quedan en
+     su sitio y en orden (defer y module se ejecutan en el orden del documento). -->
 <script defer src="/web/avatar/comun.js"></script>
 <script defer src="/web/avatar/config.js"></script>
 <script defer src="/web/avatar/voz.js"></script>
-<script type="module" src="/web/avatar/dependencias.mjs"></script>
-<script defer src="/web/avatar/escena.js"></script>
-<script defer src="/web/avatar/escena_ventana.js"></script>
-<script defer src="/web/avatar/modelo.js"></script>
-<script defer src="/web/avatar/cara.js"></script>
-<script defer src="/web/avatar/cuerpo.js"></script>
-<script defer src="/web/avatar/clips.js"></script>
-<script defer src="/web/avatar/director.js"></script>
-<script defer src="/web/avatar/escritorio_vrm.js"></script>
-<script defer src="/web/avatar/motor_vrm.js"></script>
-<script defer src="/web/avatar/bucle.js"></script>
+<script defer src="/web/avatar/vigilancia.js"></script>
+<script>
+{
+  const MOTORES = {
+    vrm: ['module:dependencias.mjs', 'escena.js', 'escena_ventana.js', 'modelo.js', 'cara.js', 'cuerpo.js',
+          'clips.js', 'director.js', 'escritorio_vrm.js', 'motor_vrm.js', 'bucle.js'],
+    // El Cubism Core no va en git (licencia de Live2D): ver vendor/README.md.
+    live2d: ['/vendor/live2d/live2dcubismcore.min.js', 'l2d_previo.js', '/vendor/pixi/pixi.min.js',
+             '/vendor/pixi/pixi-live2d-display-cubism4.min.js', 'l2d_parches.js', 'l2d_escena.js', 'motor_live2d.js'],
+  };
+  const m = new URLSearchParams(location.search).get('motor') === 'live2d' ? 'live2d' : 'vrm';
+  for (const e of MOTORES[m]) {
+    const modulo = e.startsWith('module:'), ruta = modulo ? e.slice(7) : e;
+    const src = ruta.startsWith('/') ? ruta : `/web/avatar/${ruta}`;
+    document.write(modulo ? `<script type="module" src="${src}"><\/script>` : `<script defer src="${src}"><\/script>`);
+  }
+}
+</script>
 <script defer src="/web/avatar/chat_local.js"></script>
 <script defer src="/web/avatar/panel_chat.js"></script>
 <script defer src="/web/avatar/overlay_ui.js"></script>

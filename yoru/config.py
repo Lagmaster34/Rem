@@ -70,6 +70,23 @@ def leer_modelo_avatar() -> str:
     return preferencias.obtener("modelo")["vrm"]
 
 
+MOTORES_AVATAR = ("vrm", "live2d")
+
+
+def leer_motor_avatar() -> str:
+    """Con qué se dibuja el avatar: "vrm" (3D) o "live2d". Preferencia del
+    panel (modelo.motor) o config.toml [avatar].motor."""
+    from yoru import preferencias
+    return preferencias.obtener("modelo")["motor"]
+
+
+def leer_modelo_live2d() -> str:
+    """Ruta (relativa a la raíz) del .model3.json del modelo Live2D:
+    modelo.live2d del panel o config.toml [avatar].modelo_live2d."""
+    from yoru import preferencias
+    return preferencias.obtener("modelo")["live2d"]
+
+
 def leer_modelo_tts() -> str:
     """Ruta ABSOLUTA del modelo Piper (.onnx) de la voz de salida, desde
     config.toml [tts].modelo (relativa a la raíz del proyecto; default
