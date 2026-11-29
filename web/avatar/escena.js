@@ -79,13 +79,10 @@ const rimLight  = new THREE.DirectionalLight(CONFIG.lighting.rim.color,  CONFIG.
 // ═══════════════════════════════════════════════════
 // ESTADO GLOBAL
 // ═══════════════════════════════════════════════════
-let estado = 'idle';
 let prevEstado = '';
 let vrm = null;
 let _renderPausado = false;   // modo escritorio con el avatar oculto: no se dibuja
 const clock = new THREE.Clock();
-const lerp  = (a, b, t) => a + (b - a) * t;
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 // ═══════════════════════════════════════════════════
 // ENCUADRE RESPONSIVO — anclas normalizadas (0..1 de pantalla), no world units fijas

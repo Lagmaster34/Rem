@@ -336,9 +336,6 @@ let _clipEsperaTimer = null;  // setTimeout del rebote, o null
 // audio, para no soltar el giro en mitad de la respuesta.
 const _ESPERA_TRAS_AUDIO_MS = 700;
 
-function hayVozSonando() {
-  return _audioActivo || _audioPlaying || _audioPlayQueue.length > 0 || estado === 'talking';
-}
 
 function ponerClipEnEspera(archivo) { _clipEnEspera = archivo; }
 

@@ -13,6 +13,35 @@ de los dos `stop` del PTT arreglada; visemas por nombre real del morph; las pág
 a `web/`, las herramientas a `herramientas/`. **Después (rama `refactor/paquete`) el código pasó al
 paquete `yoru/`**: ver "Paquete yoru/ y lanzadores de la raíz" justo debajo.
 
+## Live2D: segundo motor del avatar (rama `feat/live2d`, en curso desde 2026-11-28)
+Plan acordado con Esteban, por fases (cada una se commitea al cerrarla):
+F0 librerías y probador · F1 separar la página en común + motor · F2 motor Live2D (carga,
+encuadre, escritorio) · F3 boca con los fonemas de Piper · F4 emociones por frase con una
+ficha por modelo (idea de Open-LLM-VTuber, reescrita) · F5 toques y gestos (también como
+tool del LLM bajo demanda, idea de Anime-Agent) · F6 menú «Avatar ▸ 3D / Live2D» + panel ·
+F7 cierre. La voz sigue siendo la de Piper (`.onnx`); Live2D es un modo DENTRO de Yoru, en
+ventana y en escritorio.
+- **Modelos solo locales** (`models/live2d/`: mao_pro, shizuku, cyrene; créditos en su
+  README) y el **Cubism Core** en `vendor/live2d/`, fuera de git (`.gitignore` + `hooks/`).
+  pixi 7.4.3 + pixi-live2d-display 0.5.0-beta en `vendor/pixi/` (MIT, sí en git). Ver
+  `vendor/README.md` (dos arreglos que la página tiene que llevar).
+- **F0 hecha**: `web/live2d_prueba.html` (probador). Medido: Core 5.1.0, WebGL2, 55-95 ms de
+  carga, ~59 fps, 33-39 % de un núcleo, iGPU Intel, 0 MiB en la NVIDIA.
+- **F1 hecha**: la página del avatar se partió en COMÚN (interfaz, chat, `voz.js`, `ws.js`)
+  y MOTOR; lo común solo le habla al avatar por `window.motor` (contrato en la cabecera de
+  `web/avatar/motor_vrm.js`; ver `web/avatar/README.md`, "Motores del avatar"). Sin cambios
+  visibles: verificado contra una referencia tomada antes (ventana y escritorio: voz, nubes,
+  clips, arrastre 21,8° → 21,9°, clic, menú, fijar/soltar, 40 cajas de región, chat aparte,
+  clip en espera durante la voz; 0 errores).
+- **Banco de pruebas de la F1** (fuera del repo): el Hyprland anidado **deja de dibujar
+  cuando su ventana no está a la vista** en la sesión real (la página avisa «sin frames» y
+  `grim` se cuelga). Solución: salida headless dentro del anidado y la de ventana apagada:
+  `hyprctl output create headless YORUPRUEBA`, `hyprctl eval 'hl.monitor({ output =
+  "YORUPRUEBA", mode = "1280x800@60", position = "0x0", scale = 1 })'`, `hyprctl eval
+  'hl.monitor({ output = "WAYLAND-1", disabled = true })'`, y capturar con `grim -o
+  YORUPRUEBA`. **Nunca capturar un rectángulo de la pantalla real**: ahí puede haber
+  cualquier cosa de Esteban (pasó una vez; se borró).
+
 ## Escena pintada del modo ventana (2026-11-21, rama `feat/escena-ghibli`)
 El modo **ventana** cambió entero de aspecto; el escritorio no se tocó. Detalle, decisiones y
 mediciones en `NOTAS_SESION.md` ("Escena pintada del modo ventana").

@@ -73,7 +73,7 @@ function crearUiVentana() {
   const pintarBaile = on => { $baile.classList.toggle('activo', !!on); $baile.dataset.tip = on ? 'Dejar de bailar' : 'Bailar'; };
   const NOMBRE_ESCENA = { auto: 'automático', noche: 'noche', atardecer: 'atardecer' };
   const pintarEscena = () => {
-    const pref = _ESC.escena, ahora = escenaEfectiva();
+    const pref = motor.escena.preferida(), ahora = motor.escena.efectiva();
     $escena.innerHTML = _svgVt(pref === 'auto' ? 'auto' : pref);
     $escena.dataset.tip = pref === 'auto' ? `Fondo: automático (ahora ${ahora}; atardecer de ${CONFIG.escena.atardecerDesde} a ${CONFIG.escena.atardecerHasta} h)`
                                           : `Fondo: ${NOMBRE_ESCENA[pref]} (pulsa para cambiar)`;
@@ -92,10 +92,10 @@ function crearUiVentana() {
   });
   $escena.addEventListener('click', () => {
     const orden = ['auto', 'noche', 'atardecer'];
-    const sig = orden[(orden.indexOf(_ESC.escena) + 1) % orden.length];
-    aplicarPrefsEscena({ escena: sig });   // al momento; el servidor lo guarda y lo difunde
+    const sig = orden[(orden.indexOf(motor.escena.preferida()) + 1) % orden.length];
+    motor.escena.aplicar({ escena: sig });   // al momento; el servidor lo guarda y lo difunde
     if (_wsAbierto()) _ws.send(JSON.stringify({ tipo: 'prefs_set', seccion: 'apariencia', cambios: { escena: sig } }));
-    aviso(`Fondo: ${NOMBRE_ESCENA[sig]}${sig === 'auto' ? ` (ahora ${escenaEfectiva()})` : ''}`);
+    aviso(`Fondo: ${NOMBRE_ESCENA[sig]}${sig === 'auto' ? ` (ahora ${motor.escena.efectiva()})` : ''}`);
   });
   window.__remEscenaCambio = () => pintarEscena();
   setInterval(pintarEscena, 30000);
@@ -208,7 +208,7 @@ function crearUiVentana() {
     if (seccion === 'voz' && typeof v?.activa === 'boolean') window.__remChat.onVozActual(v.activa);
   };
 
-  pintarModo(); pintarVoz(); pintarBaile(_modoBaile); pintarEscena();
+  pintarModo(); pintarVoz(); pintarBaile(motor.bailando()); pintarEscena();
   $input.blur();   // crearPanelChat enfoca el input: la burbuja arranca cerrada
   _uiVentana = { nubes, panel, entrada };
   console.log('[UI] ventana: barra, burbuja de entrada, historial y nubes listos');
@@ -335,7 +335,7 @@ function _crearNubes() {
       const ahora = performance.now();
       for (const n of [...lista]) if (ahora > n.muere) desvanecer(n);
       if (!lista.length) return;
-      const cab = _cabezaEnPantalla();
+      const cab = motor.cabeza();
       if (!cab) return;
       const W = window.innerWidth, H = window.innerHeight;
       // Límites: la barra arriba, el historial (si está abierto) a la derecha.
@@ -368,20 +368,6 @@ function _crearNubes() {
   return api;
 }
 
-// Centro de la cara en px de la ventana y un radio que la cubre (cabeza + pelo).
-const _vCab = new THREE.Vector3(), _vCab2 = new THREE.Vector3();
-function _cabezaEnPantalla() {
-  const head = vrm?.humanoid?.getRawBoneNode('head');
-  if (!head || !vrm.scene.visible) return null;
-  const esc = _modeloAlturaCruda / 1.3;   // ~1 en un modelo de 1,3 m
-  head.getWorldPosition(_vCab);
-  _vCab.y += 0.07 * esc;
-  _vCab2.copy(_vCab); _vCab2.x += 0.16 * esc;   // la cara y algo de pelo
-  _vCab.project(camera); _vCab2.project(camera);
-  const W = window.innerWidth, H = window.innerHeight;
-  const x = (_vCab.x + 1) / 2 * W, y = (1 - _vCab.y) / 2 * H;
-  return { x, y, r: Math.abs((_vCab2.x + 1) / 2 * W - x) };
-}
 
 function actualizarUiVentana(dt) {
   _uiVentana?.nubes.actualizar(dt);

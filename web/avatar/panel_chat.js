@@ -521,7 +521,7 @@ function crearPanelChat(anf = anfitrionChat(), opciones = {}) {
     // El servidor difunde la voz al cambiar (también desde el menú del avatar).
     onVozActual(activa) { vozActiva = !!activa; pintarVoz(); },
     onClipLanzado(archivo, etiqueta) {
-      agregarSistema(`▶ ${etiqueta ?? (typeof etiquetaClip === 'function' ? etiquetaClip(archivo) : archivo)}`);
+      agregarSistema(`▶ ${etiqueta ?? (window.motor?.etiquetaClip(archivo) ?? archivo)}`);
     },
     // Push-to-talk (ver rem_avatar_server, "Push-to-talk"). La transcripción
     // entra como un mensaje del usuario y el turno arranca solo ~1s después.

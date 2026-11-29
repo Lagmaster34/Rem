@@ -234,21 +234,6 @@ function porEstadoEfectivo(est) {
   return clips ? { ...m, clips } : m;
 }
 
-// Reintenta solo los fallos de red (la petición no llegó: el proceso de red de
-// WebKit puede caerse justo al arrancar, ver CLAUDE.md), 4 veces con espera
-// creciente; un HTTP de error se devuelve tal cual.
-async function fetchConReintentos(url, opciones, intentos = 4) {
-  for (let i = 1; ; i++) {
-    try {
-      return await fetch(url, opciones);
-    } catch (e) {
-      if (i >= intentos) throw e;
-      const espera = 500 * 2 ** i;
-      console.warn(`[Red] ${url}: ${e.message} (intento ${i}/${intentos}) — reintento en ${espera} ms`);
-      await new Promise(r => setTimeout(r, espera));
-    }
-  }
-}
 
 async function cargarCatalogo() {
   try {

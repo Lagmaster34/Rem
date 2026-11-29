@@ -72,10 +72,15 @@
 <link rel="stylesheet" href="/web/avatar/ui_ventana.css">
 </head>
 <body>
-<!-- El script del avatar vive en web/avatar/ (ver web/avatar/README.md): primero el módulo con
-     three/three-vrm y después los scripts clásicos, en este orden (comparten ámbito global). -->
-<script type="module" src="/web/avatar/dependencias.mjs"></script>
+<!-- El script del avatar vive en web/avatar/ (ver web/avatar/README.md, "Motores del
+     avatar"): scripts clásicos que comparten el ámbito global, en este orden.
+     1) comunes de base, 2) el MOTOR (hoy el 3D: el módulo de three/three-vrm y sus
+     scripts, cerrados por motor_vrm.js, que publica window.motor), 3) la interfaz
+     y el WebSocket, comunes a los dos motores (solo le hablan al avatar por motor.*). -->
+<script defer src="/web/avatar/comun.js"></script>
 <script defer src="/web/avatar/config.js"></script>
+<script defer src="/web/avatar/voz.js"></script>
+<script type="module" src="/web/avatar/dependencias.mjs"></script>
 <script defer src="/web/avatar/escena.js"></script>
 <script defer src="/web/avatar/escena_ventana.js"></script>
 <script defer src="/web/avatar/modelo.js"></script>
@@ -83,6 +88,8 @@
 <script defer src="/web/avatar/cuerpo.js"></script>
 <script defer src="/web/avatar/clips.js"></script>
 <script defer src="/web/avatar/director.js"></script>
+<script defer src="/web/avatar/escritorio_vrm.js"></script>
+<script defer src="/web/avatar/motor_vrm.js"></script>
 <script defer src="/web/avatar/bucle.js"></script>
 <script defer src="/web/avatar/chat_local.js"></script>
 <script defer src="/web/avatar/panel_chat.js"></script>

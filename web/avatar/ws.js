@@ -1,4 +1,5 @@
-// web/avatar/ws.js — WebSocket con el servidor (rem_avatar_server.py).
+// web/avatar/ws.js — WebSocket con el servidor (rem_avatar_server.py). Común a los
+// dos motores: lo que es del avatar va por motor.* (ver motor_vrm.js).
 // Parte del script del avatar que antes vivía entero dentro de web/rem_avatar.html
 // (un solo <script type="module">). Es un script CLÁSICO, no un módulo: todas
 // las partes comparten el ámbito global (los let/const/function de nivel
@@ -51,21 +52,21 @@ let _modelosLista = [];   // modelos_lista del servidor (models/vrm/)
         window.__remChat?.onError(d.mensaje ?? 'error desconocido', String(d.frase ?? ''));
       } else if (d.tipo === 'prefs_estado') {
         for (const [sec, v] of Object.entries(d.prefs ?? {})) aplicarPrefsGenerales(sec, v);
-        aplicarPrefsAnim(d.prefs?.animaciones);
-        if (d.prefs?.modelo?.vrm) cambiarModelo(d.prefs.modelo.vrm);
+        motor.prefsAnim(d.prefs?.animaciones);
+        if (d.prefs?.modelo?.vrm) motor.cambiarModelo(d.prefs.modelo.vrm);
       } else if (d.tipo === 'prefs_actualizadas') {
         aplicarPrefsGenerales(d.seccion, d.prefs);
-        if (d.seccion === 'animaciones') aplicarPrefsAnim(d.prefs);
-        if (d.seccion === 'modelo' && d.prefs?.vrm) cambiarModelo(d.prefs.vrm);
+        if (d.seccion === 'animaciones') motor.prefsAnim(d.prefs);
+        if (d.seccion === 'modelo' && d.prefs?.vrm) motor.cambiarModelo(d.prefs.vrm);
       } else if (d.tipo === 'prefs_error') {
         if (d.seccion === 'modelo') window.__remChat?.onSistema?.(`⚠ ${d.mensaje}`);
       } else if (d.tipo === 'modelos_lista') {
         _modelosLista = Array.isArray(d.modelos) ? d.modelos.filter(m => !m.error) : [];
         window.__remChat?.onModelos?.();
       } else if (d.tipo === 'emocion') {
-        recibirEmocion(String(d.emocion ?? ''));
+        motor.emocion(String(d.emocion ?? ''));
       } else if (d.tipo === 'debug_clip') {
-        window.dispararClipDebug?.(String(d.nombre ?? ''));
+        motor.clipDebug(String(d.nombre ?? ''));
       } else if (d.tipo === 'ptt_estado') {
         // Escuchando: estado local 'listening' (pose atenta; corta el baile).
         if (d.estado === 'escuchando' || d.estado === 'transcribiendo') { if (estado === 'idle') estado = 'listening'; }
@@ -109,7 +110,7 @@ window.setEstado = s => { estado = s; };
 function aplicarPrefsGenerales(seccion, valores) {
   if (!valores) return;
   if (seccion === 'apariencia' && valores.tema) document.documentElement.dataset.tema = valores.tema;
-  if (seccion === 'apariencia' && typeof aplicarPrefsEscena === 'function') aplicarPrefsEscena(valores);
+  if (seccion === 'apariencia') motor.escena?.aplicar(valores);
   if (seccion === 'voz' && typeof valores.volumen === 'number') _audioEl.volume = _sonidoEl.volume = clamp(valores.volumen, 0, 1);
   window.__remPrefs?.(seccion, valores);
 }

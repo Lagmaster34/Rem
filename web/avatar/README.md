@@ -1,4 +1,4 @@
-# web/avatar/ — el script del avatar 3D
+# web/avatar/ — el script del avatar (común + motores 3D y Live2D)
 
 Lo que antes era un único `<script type="module">` de ~3960 líneas dentro de
 `web/rem_avatar.html`, partido por secciones. **El código no cambió**: es el mismo,
@@ -29,29 +29,56 @@ Diferencias con el módulo único que hay que tener presentes al editar:
   `globalThis`. Los `<script type="module">` y `<script defer>` se ejecutan en el
   orden del documento, así que llega antes que el resto.
 
+## Motores del avatar (desde 2026-11-28)
+
+La página tiene dos capas. La **común** (interfaz, chat, voz, WebSocket) no sabe con
+qué se dibuja el avatar: le habla solo por `window.motor`. El **motor** es quien lo
+dibuja y lo anima; hoy existe el 3D (VRM, three.js) y viene el Live2D, que tendrá que
+ofrecer los mismos métodos. El contrato está escrito en la cabecera de
+`motor_vrm.js`: qué es cada método (cabeza y cajas del cuerpo en píxeles, emoción y
+cara, baile, gestos, animaciones, cambio de modelo, fondo de la ventana, fin de la
+voz) y qué llama el bucle del motor en cada frame. Regla: **un archivo común nunca
+usa un nombre del motor** (`vrm`, `camera`, `getB`, `_mixer`...), solo `motor.*`
+y lo de otros archivos comunes. La voz suena en `voz.js` para los dos motores; cada
+motor mueve su boca leyendo `_calcularEstadoViseme()`.
+
+Orden de carga (`web/rem_avatar.html`): comunes de base → motor (cerrado por
+`motor_vrm.js`) → interfaz común y `ws.js`.
+
 ## Archivos
+
+**Comunes** (a los dos motores):
+
+| Archivo | Qué tiene |
+|---|---|
+| `comun.js` | `estado` del avatar, `lerp`/`clamp`, `fetchConReintentos` |
+| `config.js` | Modo (ventana/escritorio) y `FIJADO` (escritorio fijado en la esquina), `CONFIG` y selección de modelo |
+| `voz.js` | La voz: cola de frases en un `<audio>`, `voz_estado`/`voz_sonando` al servidor, nubes, sonidos del micrófono, línea de tiempo del lipsync y `hayVozSonando()` |
+| `chat_local.js` | Anfitrión del panel de chat en la página del avatar |
+| `panel_chat.js` / `panel_chat.css` | Panel de chat (el historial de la ventana y `web/rem_chat_ventana.html`); lo que depende del avatar lo da `anfitrionChat()`; devuelve un control para montarlo en otra disposición |
+| `ui_ventana.js` / `ui_ventana.css` | Solo ventana: barra de iconos, burbuja de entrada, historial (Ctrl+H), aviso breve y nubes de diálogo junto a la cabeza (`motor.cabeza()`) |
+| `chat_remoto.js` | Solo `web/rem_chat_ventana.html`: su WebSocket (rol `chat`) y su anfitrión |
+| `overlay_ui.js` | Caja de texto e indicador del escritorio fijado en la esquina (el antiguo modo overlay) |
+| `escritorio_ui.js` / `escritorio.css` | Modo escritorio: inclinación al arrastrar (como números), región de clic (`motor.cajasCuerpo()`), reacciones, botones, menú, burbuja y fijar en la esquina |
+| `menu_ventana.js` | Menú del clic derecho de la ventana (cambiar de modo, abrir panel, cerrar) |
+| `temas.css` | Los tres temas (Synthwave, Cristal, Yoru) como tokens `--t-*`; los usan el chat, el escritorio y `web/rem_panel.html` |
+| `ws.js` | WebSocket con `yoru/servidor/rem_avatar_server.py` |
+
+**Motor 3D** (VRM):
 
 | Archivo | Qué tiene |
 |---|---|
 | `dependencias.mjs` | Imports de three, GLTFLoader, three-vrm y three-vrm-animation (vendorizados) |
-| `config.js` | Modo (ventana/escritorio) y `FIJADO` (escritorio fijado en la esquina), `CONFIG` y selección de modelo |
-| `escena.js` | Renderer, escena, estado global y encuadre (en ventana lo delega en `escena_ventana.js`) |
+| `escena.js` | Renderer, escena y encuadre (en ventana lo delega en `escena_ventana.js`) |
 | `escena_ventana.js` | Solo ventana: el cuarto pintado (noche/atardecer por la hora, fundido), Yoru de pie sobre su suelo con sombra de contacto, parallax, luces a juego y el post-procesado (calidad alta/baja) |
 | `modelo.js` | Carga del VRM, cambio de modelo en caliente, helpers de huesos/expresiones |
-| `cara.js` | Expresiones, parpadeo y lipsync |
+| `cara.js` | Expresiones, parpadeo y visemas (la boca, leyendo la línea de tiempo de `voz.js`) |
 | `cuerpo.js` | Mirada, springs, pose procedural, ruido Perlin, peso, saccades, dedos |
 | `clips.js` | Clips VRMA: carga, catálogo, mixer, mezcla y puente de pose |
 | `director.js` | Director de animación: ruleta de reposo, bailes, saludo, emoción |
+| `escritorio_vrm.js` | El cuerpo en el modo escritorio: cajas de la región por los huesos, punto agarrado, inclinación aplicada al VRM, pose de colgada y mirada al cursor |
+| `motor_vrm.js` | `window.motor` del 3D (el contrato) y el disparo manual de clips |
 | `bucle.js` | `animate()` y resize |
-| `chat_local.js` | Anfitrión del panel de chat en la página del avatar + disparo manual de clips |
-| `panel_chat.js` / `panel_chat.css` | Panel de chat (el historial de la ventana y `web/rem_chat_ventana.html`); lo que depende del avatar lo da `anfitrionChat()`; devuelve un control para montarlo en otra disposición |
-| `ui_ventana.js` / `ui_ventana.css` | Solo ventana: barra de iconos, burbuja de entrada, historial (Ctrl+H), aviso breve y nubes de diálogo junto a la cabeza |
-| `chat_remoto.js` | Solo `web/rem_chat_ventana.html`: su WebSocket (rol `chat`) y su anfitrión |
-| `overlay_ui.js` | Caja de texto e indicador del escritorio fijado en la esquina (el antiguo modo overlay) |
-| `escritorio_ui.js` / `escritorio.css` | Modo escritorio: inclinación al arrastrar, región de clic, reacciones, botones, menú, burbuja y fijar en la esquina |
-| `menu_ventana.js` | Menú del clic derecho de la ventana (cambiar de modo, abrir panel, cerrar) |
-| `temas.css` | Los tres temas (Synthwave, Cristal, Yoru) como tokens `--t-*`; los usan el chat, el escritorio y `web/rem_panel.html` |
-| `ws.js` | WebSocket con `yoru/servidor/rem_avatar_server.py` |
 
 El modo escritorio (`?modo=escritorio`, `&fijo=1` fijado en la esquina; `?modo=overlay` es un
 alias de fijado) usa esta misma página con `escritorio_ui.js` en vez del panel; ver "Modo

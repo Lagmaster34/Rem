@@ -139,7 +139,11 @@ function _frame() {
 
   // Escritorio: inclinación al arrastrar (antes de vrm.update, así el pelo y
   // la falda reaccionan al vaivén), región de clic y botones/burbuja.
-  if (ES_ESCRITORIO) actualizarEscritorio(dt);
+  if (ES_ESCRITORIO) {
+    actualizarEscritorioFisica(dt);    // la inclinación, en números (escritorio_ui.js, común)
+    aplicarEscritorioVrm(dt);          // ... aplicada al VRM, y la pose de colgada (escritorio_vrm.js)
+    actualizarEscritorioInterfaz();    // región de clic, botones, menú y burbuja (común)
+  }
 
   vrm.update(dt); // spring bones + morphs internos del VRM — después de posar los huesos
 

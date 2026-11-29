@@ -19,6 +19,9 @@
 //   - Botones al pasar el ratón: chat, menú y ocultar.
 // La ventana de chat aparte habla con esta página por el servidor
 // (cmd_avatar / del_avatar, ver chat_remoto.js).
+// COMÚN a los dos motores: lo que es del cuerpo (las cajas de la región, el punto
+// agarrado, aplicar la inclinación, la pose de colgada, la mirada al cursor) lo
+// pone el motor (3D: escritorio_vrm.js); aquí se usa por motor.* (ver motor_vrm.js).
 "use strict";
 
 const _esc = {
@@ -27,9 +30,6 @@ const _esc = {
   // velocidad del arrastre (px/s), filtrada, y la instantánea más reciente
   vx: 0, vy: 0, vxObj: 0, vyObj: 0, ultima: null,
   arrastrando: false,
-  pivote: new THREE.Vector3(), hayPivote: false,
-  qTilt: new THREE.Quaternion(), qBase: new THREE.Quaternion(),
-  euler: new THREE.Euler(), ejeY: new THREE.Vector3(0, 1, 0), tmp: new THREE.Vector3(),
   // interfaz
   punteroDentro: false, ocultarBotonesEn: 0, botonesVisibles: false,
   menuAbierto: false, menuCierraEn: 0,
@@ -85,59 +85,6 @@ function _frase(clave) {
 // ═══════════════════════════════════════════════════
 // PROYECCIÓN Y REGIÓN DE CLIC
 // ═══════════════════════════════════════════════════
-const _HUESOS_REGION = {
-  torso: ['hips', 'spine', 'chest', 'upperChest', 'neck'],
-  brazoI: ['leftUpperArm', 'leftLowerArm', 'leftHand'],
-  brazoD: ['rightUpperArm', 'rightLowerArm', 'rightHand'],
-  piernaI: ['leftUpperLeg', 'leftLowerLeg', 'leftFoot', 'leftToes'],
-  piernaD: ['rightUpperLeg', 'rightLowerLeg', 'rightFoot', 'rightToes'],
-};
-
-function _proyectar(v) {
-  const p = _esc.tmp.copy(v).project(camera);
-  return { x: (p.x + 1) / 2 * window.innerWidth, y: (1 - p.y) / 2 * window.innerHeight };
-}
-
-function _posHueso(nombre) {
-  const b = vrm?.humanoid?.getRawBoneNode(nombre);
-  return b ? b.getWorldPosition(new THREE.Vector3()) : null;
-}
-
-// Cajas (px de superficie) que cubren el cuerpo: círculos a lo largo de cada
-// cadena de huesos, del radio de CONFIG.escritorio.region, como cuadrados.
-function _cajasCuerpo() {
-  const R = CONFIG.escritorio.region;
-  const pxU = window.innerHeight / (_alturaVisible || 1);   // px por unidad en el plano del modelo
-  const cajas = [];
-  const caja = (c, r) => cajas.push([c.x - r, c.y - r, 2 * r, 2 * r]);
-  const cadena = (nombres, rU) => {
-    const pts = nombres.map(_posHueso).filter(Boolean).map(_proyectar);
-    const r = rU * pxU + R.margenPx;
-    for (let i = 0; i < pts.length; i++) {
-      caja(pts[i], r);
-      if (i === 0) continue;
-      const a = pts[i - 1], b = pts[i];
-      const n = Math.min(8, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / r));
-      for (let k = 1; k < n; k++) caja({ x: a.x + (b.x - a.x) * k / n, y: a.y + (b.y - a.y) * k / n }, r);
-    }
-    return pts;
-  };
-  cadena(_HUESOS_REGION.torso, R.radioTorso);
-  cadena(_HUESOS_REGION.brazoI, R.radioBrazo);
-  cadena(_HUESOS_REGION.brazoD, R.radioBrazo);
-  cadena(_HUESOS_REGION.piernaI, R.radioPierna);
-  cadena(_HUESOS_REGION.piernaD, R.radioPierna);
-  // Cabeza: el hueso head está en la base del cráneo; el centro, algo más arriba.
-  const head = _posHueso('head');
-  if (head) {
-    head.y += 0.08;
-    const c = _proyectar(head);
-    const r = R.radioCabeza * pxU + R.margenPx;
-    caja(c, r);
-    _esc.cabezaPx = { x: c.x, y: c.y, r };
-  }
-  return cajas;
-}
 
 function _cajaDe(el) {
   if (!el || el.hidden || getComputedStyle(el).display === 'none') return null;
@@ -149,8 +96,9 @@ function _actualizarRegion(forzar) {
   const ahora = performance.now();
   if (!forzar && ahora - _esc.regionT < CONFIG.escritorio.region.cadaMs) return;
   _esc.regionT = ahora;
-  if (!vrm || !vrm.scene.visible || _esc.oculto) return;
-  const cajas = _cajasCuerpo();
+  if (!motor.visible() || _esc.oculto) return;
+  const { cajas, cabeza } = motor.cajasCuerpo();
+  if (cabeza) _esc.cabezaPx = cabeza;
   if (_esc.botonesVisibles) { const c = _cajaDe(_ui.botones); if (c) cajas.push(c); }
   if (_esc.menuAbierto) { const c = _cajaDe(_ui.menu); if (c) cajas.push(c); }
   if (FIJADO && _caja) { const c = _cajaDe(_caja.elemento); if (c) cajas.push(c); }
@@ -170,23 +118,6 @@ function _actualizarRegion(forzar) {
 // ═══════════════════════════════════════════════════
 // INCLINACIÓN AL ARRASTRAR
 // ═══════════════════════════════════════════════════
-// Punto de la superficie (px) → punto del plano z=0 del modelo (mundo).
-function _puntoEnPlano(x, y) {
-  const ndc = new THREE.Vector3(x / window.innerWidth * 2 - 1, -(y / window.innerHeight * 2 - 1), 0.5);
-  const dir = ndc.unproject(camera).sub(camera.position).normalize();
-  if (Math.abs(dir.z) < 1e-6) return null;
-  return camera.position.clone().addScaledVector(dir, -camera.position.z / dir.z);
-}
-
-function _fijarPivote(x, y) {
-  const p = _puntoEnPlano(x, y);
-  if (!p) return;
-  // Acotado al cuerpo: agarrar por el aire junto a ella no la hace girar raro.
-  const pie = _modeloPositionY + _modeloCentroLocal - _modeloAlturaLocal / 2;
-  p.y = clamp(p.y, pie, pie + _modeloAlturaLocal);
-  _esc.pivote.copy(p);
-  _esc.hayPivote = true;
-}
 
 function _actualizarInclinacion(dt) {
   const I = CONFIG.escritorio.inclinacion;
@@ -216,125 +147,18 @@ function _actualizarInclinacion(dt) {
   }
 }
 
-// ═══════════════════════════════════════════════════
-// COLGADA: la pose mientras la llevas agarrada
-// ═══════════════════════════════════════════════════
-// Procedural (ningún clip del catálogo sirve: los de sentarse, de frente, se
-// leen como sentada en el aire, y "flotar en el agua" casi no se distingue de
-// estar de pie). Piernas colgando que se balancean con la inercia (un muelle
-// propio, más lento que el de la inclinación: van detrás), pataleo suave, pies
-// en punta y brazos algo abiertos agitándose. Se mezcla ENCIMA de lo que haga
-// el cuerpo (clip o procedural) con un peso que entra y sale con fundido.
-// Ángulos en la convención de la pose procedural (VRM 0.x), espejados para 1.0.
-const _colg = { peso: 0, pz: 0, wpz: 0, px: 0, wpx: 0, q: new THREE.Quaternion(), e: new THREE.Euler() };
 
-function _poseColgada(nombre, x, y, z, peso) {
-  const b = getB(nombre);
-  if (!b) return;
-  _colg.e.set(x, y, z, 'XYZ');
-  _colg.q.setFromEuler(_colg.e);
-  if (_esVRM1) _colg.q.set(-_colg.q.x, _colg.q.y, -_colg.q.z, _colg.q.w);
-  b.quaternion.slerp(_colg.q, peso);
-}
 
-function _actualizarColgada(dt) {
-  const C = CONFIG.escritorio.colgada;
-  const objetivo = _esc.arrastrando ? 1 : 0;
-  const paso = dt / (objetivo > _colg.peso ? C.entradaS : C.salidaS);
-  _colg.peso = objetivo > _colg.peso ? Math.min(1, _colg.peso + paso) : Math.max(0, _colg.peso - paso);
-  // Péndulo de las piernas: hacia atrás del movimiento (lateral y adelante-atrás).
-  // (signo medido en vivo: con -vx las piernas se iban hacia donde se movía)
-  const objZ = clamp(_esc.vx * C.inercia, -C.maxBalanceo, C.maxBalanceo);
-  const objX = clamp(_esc.vy * C.inercia * 0.6, -C.maxBalanceo, C.maxBalanceo);
-  _colg.wpz += (C.rigidez * (objZ - _colg.pz) - C.amortiguacion * _colg.wpz) * dt;
-  _colg.wpx += (C.rigidez * (objX - _colg.px) - C.amortiguacion * _colg.wpx) * dt;
-  _colg.pz += _colg.wpz * dt;
-  _colg.px += _colg.wpx * dt;
-  if (_colg.peso <= 0) return;
-  const w = _colg.peso * _colg.peso * (3 - 2 * _colg.peso);   // smoothstep
-  const t = performance.now() / 1000;
-  const pat = Math.sin(t * Math.PI * 2 * C.pataleoHz) * C.pataleo;
-  const ag = Math.sin(t * Math.PI * 2 * C.agitarHz);
-  const ag2 = Math.sin(t * Math.PI * 2 * C.agitarHz * 1.13 + 1.7);
-  const sL = C.signoLado;   // +1/-1 según hacia dónde abre la pierna izquierda (convención del modelo)
-  _poseColgada('leftUpperLeg',  C.caderas + _colg.px + pat, 0,  sL * C.abrirPiernas + _colg.pz, w);
-  _poseColgada('rightUpperLeg', C.caderas + _colg.px - pat, 0, -sL * C.abrirPiernas + _colg.pz, w);
-  _poseColgada('leftLowerLeg',  C.rodillas + Math.max(0, -pat) * 1.6, 0, 0, w);
-  _poseColgada('rightLowerLeg', C.rodillas + Math.max(0,  pat) * 1.6, 0, 0, w);
-  _poseColgada('leftFoot',  C.pies, 0, 0, w);
-  _poseColgada('rightFoot', C.pies, 0, 0, w);
-  _poseColgada('leftUpperArm',  C.brazosAdelante, 0,  C.brazos + ag * C.agitar, w);
-  _poseColgada('rightUpperArm', C.brazosAdelante, 0, -C.brazos + ag2 * C.agitar, w);
-  _poseColgada('leftLowerArm',  0, -C.codos, 0, w);
-  _poseColgada('rightLowerArm', 0,  C.codos, 0, w);
-}
-
-// ═══════════════════════════════════════════════════
-// MIRADA AL CURSOR
-// ═══════════════════════════════════════════════════
-// escritorio.py manda la posición del cursor (px de la superficie, puede estar
-// fuera) cada vez que cambia. Se suma a la base de la mirada (ver _miradaBase
-// en cuerpo.js): los ojos lo siguen y la cabeza un poco (CONFIG.mirada.
-// cabezaFraccion de lo que miran los ojos, más el peso de aquí). Sin mover el
-// ratón unos segundos, vuelve al frente.
-// Signo de yaw/pitch de vrm.lookAt para un punto a la derecha (+X) y arriba
-// (+Y) de la cabeza: depende del modelo (VRM 0.x/1.0), así que se le pregunta a
-// three-vrm una vez por modelo en vez de suponerlo.
-let _signosMirada = null;
-function _signosLookAt() {
-  if (_signosMirada?.gen === _modeloGen) return _signosMirada;
-  const h = _posHueso('head');
-  if (!h || !vrm?.lookAt) return { x: 1, y: 1 };
-  vrm.lookAt.lookAt(h.clone().add(new THREE.Vector3(0.5, 0, 1)));
-  const x = Math.sign(vrm.lookAt.yaw) || 1;
-  vrm.lookAt.lookAt(h.clone().add(new THREE.Vector3(0, 0.5, 1)));
-  const y = Math.sign(vrm.lookAt.pitch) || 1;
-  _signosMirada = { gen: _modeloGen, x, y };
-  console.log(`[Escritorio] signos de la mirada al cursor: yaw ${x}, pitch ${y}`);
-  return _signosMirada;
-}
-
-function miradaCursorEscritorio(dt) {
-  const M = CONFIG.escritorio.mirarCursor;
-  let yaw = 0, pitch = 0;
-  const c = _esc.cabezaPx, p = _esc.cursor;
-  if (c && p && _prefsAvatar.mirarCursor && !_esc.arrastrando && !_esc.oculto
-      && performance.now() - _esc.cursorT < M.volverTrasS * 1000) {
-    const g = 180 / Math.PI, s = _signosLookAt();
-    // Pantalla: x a la derecha = +X del mundo; y hacia abajo = -Y.
-    const peso = _prefsAvatar.mirarPeso;
-    yaw = clamp(Math.atan2(p.x - c.x, M.distanciaPx) * g * peso * s.x, -M.maxYaw, M.maxYaw);
-    pitch = clamp(Math.atan2(c.y - p.y, M.distanciaPx) * g * peso * s.y, -M.maxPitch, M.maxPitch);
-  }
-  const a = 1 - Math.exp(-dt * M.suavizado);
-  _esc.miraYaw += (yaw - _esc.miraYaw) * a;
-  _esc.miraPitch += (pitch - _esc.miraPitch) * a;
-  return { yaw: _esc.miraYaw, pitch: _esc.miraPitch };
-}
-
-// Rotación de la escena del VRM = inclinación (en mundo) × su orientación base
-// (VRM 0.x mira a -Z y se gira 180°, ver modelo.js), alrededor del pivote.
-function _aplicarInclinacion() {
-  const s = vrm.scene;
-  _esc.qBase.setFromAxisAngle(_esc.ejeY, _esVRM1 ? 0 : Math.PI);
-  _esc.euler.set(_esc.tx, 0, _esc.tz, 'XYZ');
-  _esc.qTilt.setFromEuler(_esc.euler);
-  s.quaternion.copy(_esc.qTilt).multiply(_esc.qBase);
-  // Posición base: la del encuadre (recalcularEncuadre deja la cámara en su X).
-  s.position.set(camera.position.x, _modeloPositionY, 0);
-  if (_esc.hayPivote && (_esc.tz || _esc.tx)) {
-    const d = s.position.clone().sub(_esc.pivote).applyQuaternion(_esc.qTilt);
-    s.position.copy(_esc.pivote).add(d);
-  }
-}
-
-// Llamada desde animate() (bucle.js) antes de vrm.update(): así los spring
-// bones (pelo, falda) reaccionan al vaivén.
-function actualizarEscritorio(dt) {
-  if (!vrm) return;
+// Cada frame, desde el bucle del motor, en este orden: actualizarEscritorioFisica(dt)
+// (la inclinación como números: _esc.tz/tx y la velocidad), luego el motor la aplica
+// a su cuerpo (3D: aplicarEscritorioVrm, antes de vrm.update(), así el pelo y la
+// falda reaccionan al vaivén), y por último actualizarEscritorioInterfaz()
+// (región de clic, botones, menú y burbuja).
+function actualizarEscritorioFisica(dt) {
   _actualizarInclinacion(dt);
-  _actualizarColgada(dt);
-  if (!_medirHuesosPendiente) _aplicarInclinacion();
+}
+
+function actualizarEscritorioInterfaz() {
   _actualizarRegion(false);
   _actualizarInterfaz();
 }
@@ -343,7 +167,7 @@ function actualizarEscritorio(dt) {
 // REACCIONES
 // ═══════════════════════════════════════════════════
 // Cara de una emoción durante `ms` (el director la pinta, ver _caraObjetivo).
-function _caraUnRato(nombre, ms) { _emocion = { nombre, hasta: performance.now() + ms }; }
+function _caraUnRato(nombre, ms) { motor.cara(nombre, performance.now() + ms); }
 
 // Burbuja; con voz=true además se pide decirla en voz alta (frase fija ya
 // sintetizada). Si ya está hablando no se pide: una reacción nunca corta una
@@ -363,7 +187,7 @@ function _reaccionarClic(x, y) {
   const C = { ...CONFIG.escritorio.clics, enojadaDesde: _prefsAvatar.clicsEnojo,
               molestaDesde: Math.max(2, Math.round(_prefsAvatar.clicsEnojo * 0.6)) };
   const ahora = performance.now();
-  _fijarPivote(x, y);
+  motor.fijarPivote(x, y);
   // Un golpecito: vaivén pequeño alrededor de donde se tocó.
   _esc.wz += (x < (_esc.cabezaPx?.x ?? window.innerWidth / 2) ? -1 : 1) * 1.1;
   if (ahora < _esc.enojoHasta) { _decir(_frase('enojo'), 1500, true); return; }
@@ -374,8 +198,8 @@ function _reaccionarClic(x, y) {
   if (n >= C.enojadaDesde) {
     _esc.clics = [];
     _esc.enojoHasta = ahora + C.enojoS * 1000;
-    recibirEmocion('angry');                 // cara + su clip (con su enfriamiento)
-    _emocion = { nombre: 'angry', hasta: _esc.enojoHasta };
+    motor.emocion('angry');                  // cara + su clip (con su enfriamiento)
+    motor.cara('angry', _esc.enojoHasta);
     _decir(_frase('enojada'), 3500, true);
   } else if (n >= C.molestaDesde) {
     _caraUnRato('angry', 1800);
@@ -493,13 +317,13 @@ function _accionEscritorio(acc, arg) {
   } else if (acc === 'modo') {
     _enviarWS({ tipo: 'cambiar_modo', modo: _esc.modo === 'eco' ? 'ia' : 'eco' });
   } else if (acc === 'bailar') {
-    setModoBaile(!_modoBaile);
+    motor.setBaile(!motor.bailando());
   } else if (acc === 'modelo') {
     if (arg && arg !== MODELO_ACTIVO) _enviarWS({ tipo: 'prefs_set', seccion: 'modelo', cambios: { vrm: arg } });
   } else if (acc === 'saludar') {
-    if (_catalogo && !_bailando) _dispararSaludo();
+    motor.saludar();
   } else if (acc === 'gesto') {
-    if (_catalogo && !_bailando) _dispararIdleVrma();
+    motor.gestoAlAzar();
   } else if (acc === 'encima') {
     // "Encima de pantalla completa" = capa overlay; quitarlo vuelve a top.
     _enviarWS({ tipo: 'prefs_set', seccion: 'escritorio',
@@ -523,7 +347,7 @@ function _itemsMenu() {
     { accion: 'chat', texto: 'Chat', icono: _ICONOS.chat },
     { accion: 'modo', texto: _esc.modo === 'eco' ? 'Modo: Eco (pasar a IA)' : 'Modo: IA (pasar a Eco)', icono: _ICONOS.chip },
     { accion: 'voz', texto: _esc.vozActiva ? 'Silenciar la voz' : 'Activar la voz', icono: _esc.vozActiva ? _ICONOS.vozOff : _ICONOS.vozOn },
-    { accion: 'bailar', texto: _modoBaile ? 'Dejar de bailar' : 'Bailar', icono: _ICONOS.nota },
+    { accion: 'bailar', texto: motor.bailando() ? 'Dejar de bailar' : 'Bailar', icono: _ICONOS.nota },
     { sub: 'modelos', texto: 'Modelo', icono: _ICONOS.modelo },
     { sub: 'gestos', texto: 'Gesto', icono: _ICONOS.mano },
     { accion: 'fijar', texto: 'Fijar en la esquina', icono: _ICONOS.chincheta, marcado: FIJADO },
@@ -687,9 +511,9 @@ function crearEscritorioUI() {
       _esc.arrastrando = true;
       _esc.ultima = null;
       _esc.maxTz = _esc.maxVx = 0;
-      _fijarPivote(x, y);
+      motor.fijarPivote(x, y);
       _cerrarMenu();
-      _emocion = { nombre: 'surprised', hasta: Infinity };
+      motor.cara('surprised', Infinity);
       if (Math.random() < 0.35) _decir(_frase('agarre'), 2200, true);
       console.log('[Escritorio] arrastre: inicio');
     },
@@ -704,7 +528,8 @@ function crearEscritorioUI() {
       _esc.arrastrando = false;
       console.log(`[Escritorio] arrastre: inclinación máx ${(_esc.maxTz * 180 / Math.PI).toFixed(1)}° `
                 + `con ${_esc.maxVx.toFixed(0)} px/s`);
-      if (_emocion?.nombre === 'surprised' && _emocion.hasta === Infinity) _emocion.hasta = performance.now() + 700;
+      const cara = motor.caraActual();
+      if (cara?.nombre === 'surprised' && cara.hasta === Infinity) motor.cara('surprised', performance.now() + 700);
       console.log('[Escritorio] arrastre: fin');
     },
     clic(x, y) { _reaccionarClic(x, y); },
@@ -726,8 +551,7 @@ function crearEscritorioUI() {
       if (!si) _caja?.soltar();
       _cerrarMenu();
       if (cambia) {
-        aplicarMedidaEncuadre();
-        cortarClipQueNoCabe();
+        motor.alCambiarFijado();
         _esc.regionClave = '';
         _actualizarRegion(true);
         console.log(`[Escritorio] ${si ? 'fijado en la esquina (medio cuerpo, caja de texto)' : 'suelto (cuerpo entero)'}`);
@@ -736,11 +560,10 @@ function crearEscritorioUI() {
     // Ocultar sin desmapear la capa (ver escritorio.py): no se dibuja nada.
     ocultar(si) {
       _esc.oculto = !!si;
-      _renderPausado = _esc.oculto;
+      motor.pausarDibujo(_esc.oculto);
       document.body.style.visibility = si ? 'hidden' : '';
       if (si) _cerrarMenu();
       _esc.regionClave = '';
-      if (!si) renderer.render(scene, camera);
     },
   };
 
@@ -760,7 +583,7 @@ function crearEscritorioUI() {
     },
     onModelos() { if (_esc.menuAbierto && _menuSub === 'modelos') { _pintarMenu('modelos'); _colocarMenu(); } },
     onModoBaile(on) { enviarAlChat({ que: 'baile', activo: on }); },
-    onClipLanzado(archivo) { enviarAlChat({ que: 'clip_lanzado', archivo, etiqueta: etiquetaClip(archivo) }); },
+    onClipLanzado(archivo) { enviarAlChat({ que: 'clip_lanzado', archivo, etiqueta: motor.etiquetaClip(archivo) }); },
     onPttEstado(est, detalle) {
       _esc.ptt = (est === 'escuchando' || est === 'transcribiendo') ? est : 'idle';
       _caja?.ptt(est);
@@ -786,15 +609,15 @@ function crearEscritorioUI() {
   // Pedidos de la ventana de chat aparte (servidor -> cmd_avatar).
   window.__remCmdAvatar = d => {
     if (d.que === 'estado_get') {
-      _catalogoListo.then(() => enviarAlChat({ que: 'estado', baile: _modoBaile, clips: clipsDisponibles(), modelo: MODELO_ACTIVO }));
+      motor.catalogoListo().then(() => enviarAlChat({ que: 'estado', baile: motor.bailando(), clips: motor.clips(), modelo: MODELO_ACTIVO }));
     } else if (d.que === 'baile') {
-      setModoBaile(!!d.activo);
+      motor.setBaile(!!d.activo);
     } else if (d.que === 'saludar' || d.que === 'gesto') {
       _accionEscritorio(d.que);   // lo mismo que Gesto ▸ del menú
     } else if (d.que === 'clip') {
-      const id = resolverClip(String(d.nombre ?? ''));
+      const id = motor.resolverClip(String(d.nombre ?? ''));
       if (!id) { enviarAlChat({ que: 'sistema', texto: `No hay ninguna animación "${d.nombre}".` }); return; }
-      dispararClipManual(id, texto => enviarAlChat({ que: 'sistema', texto }));
+      motor.dispararClip(id, texto => enviarAlChat({ que: 'sistema', texto }));
     }
   };
   console.log('[Escritorio] interfaz lista');
