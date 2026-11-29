@@ -572,6 +572,10 @@ const CONFIG = {
 // preferencia del panel o config.toml [avatar].modelo. Es `let`: cambiarModelo()
 // lo reemplaza en caliente. _modeloGen sube con cada cambio e invalida todo lo
 // que estuviera cargando para el modelo anterior (el VRM y los clips).
+// Límites de la distancia y el lugar del modelo en la ventana (preferencias avatar.tamanos
+// y avatar.lugares, los mismos que valida yoru/preferencias.py). Ver piesEscena() en ws.js.
+const DISTANCIA_MIN = 0.5, DISTANCIA_MAX = 3, LUGAR_MIN = 0.05, LUGAR_MAX = 0.95;
+
 let MODELO_ACTIVO = new URLSearchParams(location.search).get('modelo') || CONFIG.modeloPorDefecto;
 let PERFIL_MODELO = CONFIG.modelos[MODELO_ACTIVO] ?? {};
 let _modeloGen = 0;

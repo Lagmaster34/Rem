@@ -24,6 +24,7 @@ const _ICONOS_VT = {
   auto: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   historial: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
   borrar: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  encuadre: '<path d="M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/>',
   escribir: '<path d="M4 5h16v11H9l-5 4z"/><circle cx="8.5" cy="10.5" r=".6"/><circle cx="12" cy="10.5" r=".6"/><circle cx="15.5" cy="10.5" r=".6"/>',
 };
 const _svgVt = nombre => `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${_ICONOS_VT[nombre]}</svg>`;
@@ -47,10 +48,19 @@ function crearUiVentana() {
     <button type="button" class="vt-btn" data-accion="bailar" data-tip="Bailar">${_svgVt('bailar')}</button>
     <button type="button" class="vt-btn" data-accion="voz" data-tip="Silenciar la voz">${_svgVt('vozOn')}</button>
     <button type="button" class="vt-btn" data-accion="escena" data-tip="Fondo">${_svgVt('auto')}</button>
+    <button type="button" class="vt-btn" data-accion="encuadre" data-tip="Lugar y distancia de ${NOMBRE_PERSONAJE}">${_svgVt('encuadre')}</button>
     <span class="vt-sep"></span>
     <button type="button" class="vt-btn" data-accion="historial" data-tip="Historial (Ctrl+H)">${_svgVt('historial')}</button>
     <button type="button" class="vt-btn" data-accion="borrar" data-tip="Borrar la conversación">${_svgVt('borrar')}</button>
-    <div id="vt-modelos" class="vt-pop" hidden></div>`;
+    <div id="vt-modelos" class="vt-pop" hidden></div>
+    <div id="vt-encuadre" class="vt-pop" hidden>
+      <div class="vt-enc-titulo">Lugar y distancia</div>
+      <label class="vt-enc-fila"><span>Lugar</span><input type="range" data-que="lugar" step="0.01"><b></b></label>
+      <div class="vt-enc-extremos"><span>izquierda</span><span>derecha</span></div>
+      <label class="vt-enc-fila"><span>Distancia</span><input type="range" data-que="distancia" step="0.05"><b></b></label>
+      <div class="vt-enc-extremos"><span>lejos</span><span>cerca</span></div>
+      <button type="button" class="vt-enc-reset">Restablecer</button>
+    </div>`;
   document.body.appendChild(barra);
   const $ = sel => barra.querySelector(sel);
   const $modo = $('.vt-modo'), $voz = $('[data-accion="voz"]'), $baile = $('[data-accion="bailar"]');
@@ -98,6 +108,40 @@ function crearUiVentana() {
     aviso(`Fondo: ${NOMBRE_ESCENA[sig]}${sig === 'auto' ? ` (ahora ${motor.escena.efectiva()})` : ''}`);
   });
   window.__remEscenaCambio = () => pintarEscena();
+
+  // ── Lugar y distancia (dos barras): se ve en directo al arrastrar y se guarda al
+  // soltar, por modelo (ver verEncuadreModelo/pedirEncuadreModelo en ws.js) ──
+  const $enc = $('#vt-encuadre'), $btnEnc = $('[data-accion="encuadre"]');
+  const $lugar = $enc.querySelector('[data-que="lugar"]'), $dist = $enc.querySelector('[data-que="distancia"]');
+  Object.assign($lugar, { min: LUGAR_MIN, max: LUGAR_MAX });
+  Object.assign($dist, { min: DISTANCIA_MIN, max: DISTANCIA_MAX });
+  const pintarEnc = () => {
+    if (document.activeElement !== $lugar) $lugar.value = lugarModelo();
+    if (document.activeElement !== $dist) $dist.value = tamanoModelo();
+    $lugar.nextElementSibling.textContent = `${Math.round(Number($lugar.value) * 100)} %`;
+    $dist.nextElementSibling.textContent = `${Math.round(Number($dist.value) * 100)} %`;
+  };
+  window.__remEncuadre = pintarEnc;
+  const abrirEnc = (abrir = $enc.hidden) => {
+    $enc.hidden = !abrir;
+    $btnEnc.classList.toggle('activo', abrir);
+    if (abrir && !$pop.hidden) $btnModelo.click();   // uno a la vez
+    if (abrir) pintarEnc();
+  };
+  window.abrirEncuadreVentana = () => abrirEnc(true);
+  document.addEventListener('pointerdown', e => {
+    if (!$enc.hidden && !e.target.closest?.('#vt-encuadre, [data-accion="encuadre"], #esc-menu')) abrirEnc(false);
+  });
+  $btnEnc.addEventListener('click', () => abrirEnc());
+  $lugar.addEventListener('input', () => { verEncuadreModelo({ lugar: Number($lugar.value) }); pintarEnc(); });
+  $dist.addEventListener('input', () => { verEncuadreModelo({ distancia: Number($dist.value) }); pintarEnc(); });
+  $lugar.addEventListener('change', () => { pedirEncuadreModelo({ lugar: Number($lugar.value) }); $lugar.blur(); });
+  $dist.addEventListener('change', () => { pedirEncuadreModelo({ distancia: Number($dist.value) }); $dist.blur(); });
+  $enc.querySelector('.vt-enc-reset').addEventListener('click', () => {
+    verEncuadreModelo({ distancia: 1, lugar: CONFIG.escena.pies.u });
+    pedirEncuadreModelo({ distancia: null, lugar: null });
+    pintarEnc();
+  });
   setInterval(pintarEscena, 30000);
 
   // ── Historial ──

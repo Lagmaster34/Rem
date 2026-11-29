@@ -164,6 +164,16 @@ ventana y en escritorio.
   la ventana». En el escritorio, «Tamaño ▸» del clic derecho cambia `escritorio.tamano` (60-160 %, el
   de siempre). Verificado en el anidado: 70/100/140/200 % con el privado y 100/150/200 % con Lili (al
   200 % se ve de los muslos para arriba), el menú con clics reales (100 → 110 → 120 %), 0 errores.
+  **Después** (mismo día, pedido de Esteban: «dos barritas, una para moverla en horizontal y otra para
+  acercar»): tarjeta «Lugar y distancia» en la barra de iconos de la ventana (icono de flechas; también
+  «Lugar y distancia…» del clic derecho, que sustituye a «Distancia ▸»), con dos barras: **Lugar**
+  (`avatar.lugares`, {ruta: u 0,05-0,95}: dónde pisa de izquierda a derecha; `piesEscena()` usa esa u
+  tal cual, sin perspectiva) y **Distancia**, ahora hasta **300 %** (`DISTANCIA_MAX`; la cabeza sigue
+  cabiendo: el tope de la cabeza queda en 0,44 − 0,055·f de la imagen). Al arrastrar se ve en directo
+  (`verEncuadreModelo`, solo la página) y al soltar se guarda (`pedirEncuadreModelo`); «Restablecer» las
+  borra. Los límites están en `config.js` (ui_ventana.js se carga antes que ws.js: un `const` de ws.js
+  usado al crear la interfaz la rompía). Panel → Avatar: «Lugar en la ventana». Verificado arrastrando
+  con el puntero (lugar 12 %, distancia 220 %), 300 % y Restablecer; 0 errores.
   `tests/test_live2d.py` vigila la separación común/motor y el contrato.
 - **Banco de pruebas de la F1** (fuera del repo): el Hyprland anidado **deja de dibujar
   cuando su ventana no está a la vista** en la sesión real (la página avisa «sin frames» y

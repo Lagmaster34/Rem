@@ -15,7 +15,7 @@ function crearMenuVentana() {
   raiz.innerHTML = '<div id="esc-menu" class="esc-ui" hidden></div>';
   document.body.appendChild(raiz);
   const menu = raiz.querySelector('#esc-menu');
-  let subAbierto = null;   // 'modo' | 'avatar' | 'tamano' | null
+  let subAbierto = null;   // 'modo' | 'avatar' | null
 
   const enviar = obj => {
     if (_ws?.readyState === WebSocket.OPEN) { _ws.send(JSON.stringify({ tipo: 'app', ...obj })); return true; }
@@ -66,24 +66,11 @@ function crearMenuVentana() {
     av.insertAdjacentHTML('beforeend', '<span class="esc-flecha">›</span>');
     menu.appendChild(av);
     if (subAbierto === 'avatar') pintarAvatar();
-    // Distancia ▸ del modelo en la ventana: acercarla o alejarla por el suelo, con
-    // perspectiva (preferencia avatar.tamanos, ver piesEscena() en ws.js). El menú se
-    // queda abierto: se puede pulsar varias veces seguidas.
-    const pct = Math.round(tamanoModelo() * 100);
-    const tam = boton('esc-item' + (subAbierto === 'tamano' ? ' abierto' : ''), `Distancia (${pct} %)`, () => {
-      subAbierto = subAbierto === 'tamano' ? null : 'tamano'; pintar(); colocar();
-    });
-    tam.insertAdjacentHTML('beforeend', '<span class="esc-flecha">›</span>');
-    menu.appendChild(tam);
-    if (subAbierto === 'tamano') {
-      const lista = document.createElement('div');
-      lista.className = 'esc-sub';
-      const cambiar = f => { pedirTamanoModelo(f); setTimeout(() => { if (!menu.hidden) { pintar(); colocar(); } }, 250); };
-      lista.appendChild(boton('esc-item esc-subitem', 'Acercar', () => cambiar(tamanoModelo() + 0.1), pct >= 200));
-      lista.appendChild(boton('esc-item esc-subitem', 'Alejar', () => cambiar(tamanoModelo() - 0.1), pct <= 50));
-      lista.appendChild(boton('esc-item esc-subitem', 'Distancia normal', () => cambiar(1), pct === 100));
-      menu.appendChild(lista);
-    }
+    // Lugar y distancia: abre la tarjeta de las dos barras (ui_ventana.js), que mueve
+    // a Yoru de lado y la acerca o aleja en directo.
+    menu.appendChild(boton('esc-item', `Lugar y distancia… (${Math.round(tamanoModelo() * 100)} %)`, () => {
+      cerrar(); window.abrirEncuadreVentana?.();
+    }));
     const modo = boton('esc-item' + (subAbierto === 'modo' ? ' abierto' : ''), 'Cambiar de modo', () => {
       subAbierto = subAbierto === 'modo' ? null : 'modo'; pintar(); colocar();
     });

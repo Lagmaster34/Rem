@@ -119,27 +119,56 @@ window.setEstado = s => { estado = s; };
 // 1 = la de siempre, 2 = el doble de cerca). Los dos motores la leen al encuadrar
 // (tamanoModelo() y piesEscena()). La cambian el menú del clic derecho («Distancia ▸») y
 // el panel (pestaña Avatar).
+// Y su lugar de izquierda a derecha (avatar.lugares, {ruta: u}: dónde pisa, en fracción
+// del ancho de la imagen del cuarto; sin valor, el de CONFIG.escena.pies).
+// (Los límites, DISTANCIA_MIN... están en config.js: ui_ventana.js se carga antes que este archivo.)
 let _tamanosModelo = {};
+let _lugaresModelo = {};
 function tamanoModelo() { return _tamanosModelo[MODELO_ACTIVO] ?? 1; }
+function lugarModelo() { return _lugaresModelo[MODELO_ACTIVO] ?? CONFIG.escena.pies.u; }
 // Dónde pisa en la imagen de la ventana ({u, v}), con la distancia elegida: más cerca
-// = pies más abajo (y más grande, eso lo pone cada motor con tamanoModelo()).
+// = pies más abajo (y más grande, eso lo pone cada motor con tamanoModelo()). El lugar
+// es directamente la u de los pies (se mueve de lado sin cambiar de distancia).
 function piesEscena() {
   const E = CONFIG.escena, f = tamanoModelo(), H = E.horizonte ?? { u: 0.5, v: 0.44 };
-  return { u: H.u + (E.pies.u - H.u) * f, v: H.v + (E.pies.v - H.v) * f };
+  return { u: lugarModelo(), v: H.v + (E.pies.v - H.v) * f };
 }
-function pedirTamanoModelo(factor) {
-  const f = Math.round(clamp(factor, 0.5, 2) * 100) / 100;
-  const tamanos = { ..._tamanosModelo };
-  if (Math.abs(f - 1) < 0.001) delete tamanos[MODELO_ACTIVO]; else tamanos[MODELO_ACTIVO] = f;
-  if (_ws?.readyState === WebSocket.OPEN) _ws.send(JSON.stringify({ tipo: 'prefs_set', seccion: 'avatar', cambios: { tamanos } }));
+// Cambio en directo (mientras se arrastra una barra): solo en esta página, sin guardar.
+function verEncuadreModelo({ distancia, lugar } = {}) {
+  if (distancia != null) _tamanosModelo = { ..._tamanosModelo, [MODELO_ACTIVO]: clamp(distancia, DISTANCIA_MIN, DISTANCIA_MAX) };
+  if (lugar != null) _lugaresModelo = { ..._lugaresModelo, [MODELO_ACTIVO]: clamp(lugar, LUGAR_MIN, LUGAR_MAX) };
+  motor.reencuadrar();
 }
+// Guardar (al soltar la barra, o un botón): el servidor lo difunde y lo recuerda por
+// modelo. null = volver al de siempre.
+function pedirEncuadreModelo({ distancia, lugar } = {}) {
+  const cambios = {};
+  const poner = (mapa, valor, porDefecto, min, max) => {
+    const m = { ...mapa };
+    if (valor === null) delete m[MODELO_ACTIVO];
+    else {
+      const v = Math.round(clamp(valor, min, max) * 100) / 100;
+      if (Math.abs(v - porDefecto) < 0.001) delete m[MODELO_ACTIVO]; else m[MODELO_ACTIVO] = v;
+    }
+    return m;
+  };
+  if (distancia !== undefined) cambios.tamanos = poner(_tamanosModelo, distancia, 1, DISTANCIA_MIN, DISTANCIA_MAX);
+  if (lugar !== undefined) cambios.lugares = poner(_lugaresModelo, lugar, CONFIG.escena.pies.u, LUGAR_MIN, LUGAR_MAX);
+  if (_ws?.readyState === WebSocket.OPEN) _ws.send(JSON.stringify({ tipo: 'prefs_set', seccion: 'avatar', cambios }));
+}
+function pedirTamanoModelo(factor) { pedirEncuadreModelo({ distancia: factor }); }
 
 function aplicarPrefsGenerales(seccion, valores) {
   if (!valores) return;
-  if (seccion === 'avatar' && valores.tamanos) {
-    const antes = tamanoModelo();
-    _tamanosModelo = valores.tamanos;
-    if (tamanoModelo() !== antes) { console.log(`[Tamaño] ${MODELO_ACTIVO}: ${Math.round(tamanoModelo() * 100)} %`); motor.reencuadrar(); }
+  if (seccion === 'avatar' && (valores.tamanos || valores.lugares)) {
+    const antes = `${tamanoModelo()} ${lugarModelo()}`;
+    if (valores.tamanos) _tamanosModelo = valores.tamanos;
+    if (valores.lugares) _lugaresModelo = valores.lugares;
+    if (`${tamanoModelo()} ${lugarModelo()}` !== antes) {
+      console.log(`[Encuadre] ${MODELO_ACTIVO}: distancia ${Math.round(tamanoModelo() * 100)} %, lugar ${lugarModelo().toFixed(2)}`);
+      motor.reencuadrar();
+      window.__remEncuadre?.();   // la tarjeta de la ventana repinta sus barras
+    }
   }
   if (seccion === 'apariencia' && valores.tema) document.documentElement.dataset.tema = valores.tema;
   if (seccion === 'apariencia') motor.escena?.aplicar(valores);

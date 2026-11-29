@@ -973,7 +973,7 @@ function pintarAvatar(cuerpo) {
   const tamanos = estado.prefs.avatar?.tamanos ?? {};
   const caja = el('span', 'rango');
   const r = el('input', 'deslizador');
-  Object.assign(r, { type: 'range', min: 0.5, max: 2, step: 0.05, value: tamanos[visible] ?? 1 });
+  Object.assign(r, { type: 'range', min: 0.5, max: 3, step: 0.05, value: tamanos[visible] ?? 1 });
   r.dataset.foco = 'avatar.tamanos';
   r.disabled = !estado.conectado;
   const pctTam = v => `${Math.round(v * 100)} %`;
@@ -989,6 +989,25 @@ function pintarAvatar(cuerpo) {
   mod.appendChild(fila('avatar', 'tamanos', 'Cercanía en la ventana',
     'Acerca o aleja al modelo que se ve ahora por el suelo del cuarto (más cerca = más grande y más abajo); '
     + 'cada modelo guarda la suya. En el escritorio, el tamaño está en la pestaña Escritorio.', caja));
+  // Lugar en la ventana (avatar.lugares: {ruta: u}, dónde pisa de izquierda a derecha).
+  const lugares = estado.prefs.avatar?.lugares ?? {};
+  const cajaL = el('span', 'rango');
+  const rl = el('input', 'deslizador');
+  Object.assign(rl, { type: 'range', min: 0.05, max: 0.95, step: 0.01, value: lugares[visible] ?? 0.47 });
+  rl.dataset.foco = 'avatar.lugares';
+  rl.disabled = !estado.conectado;
+  const valorL = el('span', 'valor-rango', pctTam(Number(rl.value)));
+  rl.addEventListener('input', () => { valorL.textContent = pctTam(Number(rl.value)); });
+  rl.addEventListener('change', () => {
+    const nuevos = { ...lugares };
+    const v = Math.round(Number(rl.value) * 100) / 100;
+    if (Math.abs(v - 0.47) < 0.001) delete nuevos[visible]; else nuevos[visible] = v;
+    aplicarCambio('avatar', { lugares: nuevos }, 'lugares').catch(() => {});
+  });
+  cajaL.append(rl, valorL);
+  mod.appendChild(fila('avatar', 'lugares', 'Lugar en la ventana',
+    'De izquierda (0 %) a derecha (100 %), dónde pisa en el cuarto el modelo que se ve ahora. '
+    + 'También desde el icono de flechas de la ventana.', cajaL));
 
   const t = tarjeta(cuerpo, 'Comportamiento en el escritorio', null);
   avisoSoloEscritorio(t);

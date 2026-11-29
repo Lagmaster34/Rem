@@ -177,18 +177,21 @@ def _rango(nombre, minimo, maximo):
     return lambda v: _numero(v, nombre, minimo, maximo)
 
 
-def _validar_tamanos(v):
-    """{ruta de un modelo (.vrm o .model3.json, relativa): factor 0,5..2}: el tamaño de
-    cada modelo en el modo ventana (1 = el normal). Hasta 60 modelos."""
-    if not isinstance(v, dict) or len(v) > 60:
-        raise PreferenciaInvalida("tamaños: tiene que ser {modelo: factor}, como mucho 60")
-    res = {}
-    for ruta, f in v.items():
-        if not isinstance(ruta, str) or os.path.isabs(ruta) or ".." in ruta.split("/") \
-                or not ruta.lower().endswith((".vrm", ".model3.json")) or len(ruta) > 300:
-            raise PreferenciaInvalida(f"tamaños: modelo inválido {ruta!r}")
-        res[ruta] = _numero(f, "Tamaño del modelo", 0.5, 2.0)
-    return res
+def _mapa_modelos(nombre, minimo, maximo):
+    """Validador de {ruta de un modelo (.vrm o .model3.json, relativa): número entre
+    minimo y maximo}, hasta 60 modelos: un valor por modelo (la distancia y el lugar
+    de cada uno en el modo ventana)."""
+    def validar(v):
+        if not isinstance(v, dict) or len(v) > 60:
+            raise PreferenciaInvalida(f"{nombre}: tiene que ser {{modelo: número}}, como mucho 60")
+        res = {}
+        for ruta, x in v.items():
+            if not isinstance(ruta, str) or os.path.isabs(ruta) or ".." in ruta.split("/") \
+                    or not ruta.lower().endswith((".vrm", ".model3.json")) or len(ruta) > 300:
+                raise PreferenciaInvalida(f"{nombre}: modelo inválido {ruta!r}")
+            res[ruta] = _numero(x, nombre, minimo, maximo)
+        return res
+    return validar
 
 
 TEMAS = ("synthwave", "cristal", "yoru")
@@ -269,9 +272,11 @@ ESQUEMA: dict[str, dict[str, Campo]] = {
         "reacciones": Campo(_bool_campo("Reacciones a los clics"), lambda: True),
         "clicsEnojo": Campo(_rango("Clics para enfadarse", 3, 15), lambda: 5),
         "frasesVoz": Campo(_bool_campo("Frases con voz"), lambda: True),
-        # Tamaño de cada modelo en el modo ventana (los dos motores lo encuadran por
-        # su cabeza y pies, y según sus proporciones unos se ven más grandes que otros).
-        "tamanos": Campo(_validar_tamanos, lambda: {}),
+        # Distancia de cada modelo en el modo ventana (1 = la normal; más = más cerca,
+        # con perspectiva: ver piesEscena() en web/avatar/ws.js) y su lugar de izquierda
+        # a derecha (dónde pisa, en fracción del ancho de la imagen del cuarto).
+        "tamanos": Campo(_mapa_modelos("Distancia del modelo", 0.5, 3.0), lambda: {}),
+        "lugares": Campo(_mapa_modelos("Lugar del modelo", 0.05, 0.95), lambda: {}),
     },
     # Pestaña Escritorio: la superficie del avatar (se aplica en vivo, ver
     # escritorio.py). Base: config.toml [escritorio].
