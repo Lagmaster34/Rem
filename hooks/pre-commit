@@ -1,7 +1,9 @@
 #!/bin/bash
 # Rechaza cualquier commit que incluya un modelo de voz Piper (*.onnx,
 # *.onnx.json o algo bajo models/piper/, o la ruta vieja models/yoru_piper/)
-# o un modelo del avatar (*.vrm, *.glb, o algo bajo models/vrm/ salvo su README)
+# o un modelo del avatar (*.vrm, *.glb, o algo bajo models/vrm/ salvo su README;
+# Live2D: *.moc3, algo bajo models/live2d/ salvo su README, o el Cubism Core
+# de vendor/live2d/)
 # — también si se agregó con
 # `git add -f`, y también una copia renombrada (se compara el contenido con
 # los SHA-256 del manifest.json local, que nunca se versiona).
@@ -12,9 +14,11 @@ bloqueados=()
 # 1) Por ruta (agregados, copiados, modificados o renombrados).
 while IFS= read -r -d '' ruta; do
     case "$ruta" in
-        models/vrm/README.md) ;;
+        models/vrm/README.md|models/live2d/README.md) ;;
         *.onnx|*.onnx.json|models/piper/*|models/yoru_piper/*) bloqueados+=("$ruta (ruta prohibida)") ;;
         *.[vV][rR][mM]|*.[gG][lL][bB]|models/vrm/*) bloqueados+=("$ruta (modelo VRM: solo local)") ;;
+        *.[mM][oO][cC]3|models/live2d/*) bloqueados+=("$ruta (modelo Live2D: solo local)") ;;
+        vendor/live2d/*) bloqueados+=("$ruta (Cubism Core: licencia privativa de Live2D, solo local)") ;;
     esac
 done < <(git diff --cached --name-only -z --diff-filter=ACMR)
 
@@ -33,7 +37,7 @@ for manifest in "$raiz/models/piper/manifest.json" "$raiz/models/yoru_piper/mani
 done
 
 if [ ${#bloqueados[@]} -gt 0 ]; then
-    echo "pre-commit: RECHAZADO — la voz de Piper y los modelos VRM no se versionan nunca:" >&2
+    echo "pre-commit: RECHAZADO — la voz de Piper y los modelos VRM/Live2D no se versionan nunca:" >&2
     printf '  %s\n' "${bloqueados[@]}" >&2
     echo "Sácalo del índice con: git rm --cached <archivo>" >&2
     exit 1

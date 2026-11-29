@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Probador de modelos Live2D</title>
+<!-- Página de diagnóstico (fase F0 del Live2D): carga un modelo Live2D con
+     pixi.js + pixi-live2d-display sobre fondo transparente, recorre sus
+     expresiones, mueve la boca y vuelca al log (consola) lo que trae el
+     modelo, la versión del Cubism Core y los fps. No es parte de la app:
+     se abre a mano con ?modelo=models/live2d/<carpeta>/<archivo>.model3.json -->
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="lienzo"></canvas>
+<!-- Orden obligatorio: el Core (global Live2DCubismCore) y pixi (global PIXI)
+     antes que pixi-live2d-display, que se cuelga de los dos. -->
+<!-- pixi-live2d-display 0.5.0-beta lee process.env.NODE_ENV (una sola vez, para
+     apagar sus console.assert): en un navegador no existe y el script entero
+     fallaba con "Can't find variable: process". -->
+<script>window.process = window.process || { env: { NODE_ENV: 'production' } };</script>
+<script src="/vendor/live2d/live2dcubismcore.min.js"></script>
+<script src="/vendor/pixi/pixi.min.js"></script>
+<script src="/vendor/pixi/pixi-live2d-display-cubism4.min.js"></script>
+<script>
+'use strict';
+const log = (...a) => console.log('[L2D]', ...a);
+
+// Arreglo de pixi-live2d-display 0.5.0-beta: en un modelo SIN máscaras (shizuku)
+// el renderer no crea _clippingManager, pero updateWebGLContext() escribe en él
+// igual ("undefined is not an object ... _clippingManager._currentFrameNo") y el
+// modelo no se dibuja nunca. No vale dejar un objeto falso para siempre: el
+// dibujo usa "_clippingManager != null" para decidir si hay máscaras. Se pone uno
+// solo mientras dura la llamada (startUp() le llama setGL) y se quita al salir.
+(function () {
+  const IM = PIXI.live2d.Cubism4InternalModel;
+  const original = IM.prototype.updateWebGLContext;
+  IM.prototype.updateWebGLContext = function (gl, glContextID) {
+    const r = this.renderer;
+    if (r._clippingManager) return original.call(this, gl, glContextID);
+    r._clippingManager = { setGL() {} };
+    try { return original.call(this, gl, glContextID); }
+    finally { r._clippingManager = undefined; }
+  };
+})();
+window.addEventListener('error', e => console.error('[L2D] error de página:', e.message, e.filename + ':' + e.lineno));
+window.addEventListener('unhandledrejection', e => console.error('[L2D] promesa rechazada:', e.reason && (e.reason.stack || e.reason)));
+
+const q = new URLSearchParams(location.search);
+const URL_MODELO = '/' + (q.get('modelo') || 'models/live2d/mao_pro/mao_pro.model3.json').replace(/^\/+/, '');
+const CICLO_S = Number(q.get('ciclo') || 2.5);   // segundos por expresión en la demo
+
+function versionCore() {
+  try {
+    const v = Live2DCubismCore.Version.csmGetVersion();
+    return `${v >>> 24}.${(v >> 16) & 0xff}.${v & 0xffff}, moc máx. v${Live2DCubismCore.Version.csmGetLatestMocVersion()}`;
+  } catch (e) { return 'desconocida (' + e.message + ')'; }
+}
+
+async function main() {
+  log('Cubism Core', versionCore(), '| pixi', PIXI.VERSION, '| modelo', URL_MODELO);
+  const app = new PIXI.Application({
+    view: document.getElementById('lienzo'),
+    resizeTo: window,
+    backgroundAlpha: 0,
+    antialias: true,
+    resolution: 1,
+  });
+  const gl = app.renderer.gl;
+  log('WebGL', gl ? (gl instanceof WebGL2RenderingContext ? 'WebGL2' : 'WebGL1') : 'NO',
+      gl ? gl.getParameter(gl.VERSION) : '');
+
+  const t0 = performance.now();
+  const modelo = await PIXI.live2d.Live2DModel.from(URL_MODELO, { autoHitTest: false, autoFocus: false });
+  log(`cargado en ${Math.round(performance.now() - t0)} ms`);
+  app.stage.addChild(modelo);
+  modelo.anchor.set(0.5, 0.5);
+  const encuadrar = () => {
+    const s = Math.min(window.innerWidth / modelo.internalModel.width,
+                       window.innerHeight / modelo.internalModel.height) * 0.95;
+    modelo.scale.set(s);
+    modelo.position.set(window.innerWidth / 2, window.innerHeight / 2);
+  };
+  encuadrar();
+  window.addEventListener('resize', encuadrar);
+
+  // Lo que trae el modelo.
+  const im = modelo.internalModel;
+  const core = im.coreModel;
+  const ids = core._model.parameters.ids;
+  const expr = (im.motionManager.expressionManager?.definitions || []).map(d => d.Name ?? d.name);
+  const motions = Object.fromEntries(Object.entries(im.motionManager.definitions || {}).map(([g, l]) => [g, l.length]));
+  log(`tamaño ${Math.round(im.width)}x${Math.round(im.height)} | ${ids.length} parámetros | expresiones: [${expr.join(', ')}] | movimientos: ${JSON.stringify(motions)}`);
+  log('hitAreas:', JSON.stringify(Object.keys(im.hitAreas || {})));
+  const tiene = id => ids.includes(id);
+  const BOCA = ['ParamA', 'ParamMouthOpenY', 'PARAM_MOUTH_OPEN_Y'].find(tiene);
+  log('parámetro de boca:', BOCA || 'ninguno');
+
+  // Demo: la boca abre y cierra (se escribe antes de cada actualización del modelo,
+  // para que los movimientos y la física no la pisen) y las expresiones van rotando.
+  let t = 0;
+  app.ticker.add(() => { t += app.ticker.deltaMS / 1000; });
+  im.on('beforeModelUpdate', () => {
+    if (BOCA) core.setParameterValueById(BOCA, 0.5 + 0.5 * Math.sin(t * 9));
+  });
+  let i = 0;
+  if (expr.length) setInterval(() => {
+    const nombre = expr[i++ % expr.length];
+    modelo.expression(nombre).then(ok => log('expresión', nombre, ok ? 'ok' : 'NO aplicada'));
+  }, CICLO_S * 1000);
+
+  // fps cada 5 s.
+  setInterval(() => log(`fps ${app.ticker.FPS.toFixed(1)}`), 5000);
+  window.__l2d = { app, modelo };
+  log('listo');
+}
+
+main().catch(e => console.error('[L2D] fallo al cargar:', e && (e.stack || e)));
+</script>
+</body>
+</html>

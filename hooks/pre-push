@@ -2,7 +2,8 @@
 # Segunda barrera (un commit hecho con --no-verify se salta el pre-commit):
 # rechaza el push si algún commit que se va a subir contiene *.onnx,
 # *.onnx.json o models/piper/ (o la ruta vieja models/yoru_piper/), o un
-# modelo del avatar (*.vrm, *.glb, models/vrm/ salvo su README). Los borrados
+# modelo del avatar (*.vrm, *.glb, models/vrm/ salvo su README; Live2D: *.moc3,
+# models/live2d/ salvo su README, vendor/live2d/). Los borrados
 # no cuentan (--diff-filter=d): sacar un modelo del repo es justo lo deseado.
 # Instalación: ver hooks/README.md.
 cero=0000000000000000000000000000000000000000
@@ -11,9 +12,10 @@ while read -r _ref_local sha_local _ref_remota sha_remoto; do
     [ "$sha_local" = "$cero" ] && continue          # borrado de rama
     if [ "$sha_remoto" = "$cero" ]; then rango="$sha_local --not --remotes"; else rango="$sha_remoto..$sha_local"; fi
     encontrados=$(git log --format= --name-only --diff-filter=d $rango -- '*.onnx' '*.onnx.json' 'models/piper/*' 'models/yoru_piper/*' \
-                     '*.vrm' '*.VRM' '*.glb' 'models/vrm/*' ':!models/vrm/README.md' | sort -u)
+                     '*.vrm' '*.VRM' '*.glb' 'models/vrm/*' ':!models/vrm/README.md' \
+                     '*.moc3' 'models/live2d/*' ':!models/live2d/README.md' 'vendor/live2d/*' | sort -u)
     if [ -n "$encontrados" ]; then
-        echo "pre-push: RECHAZADO — estos commits contienen la voz de Piper o un modelo VRM:" >&2
+        echo "pre-push: RECHAZADO — estos commits contienen la voz de Piper o un modelo VRM/Live2D:" >&2
         sed 's/^/  /' <<<"$encontrados" >&2
         mal=1
     fi

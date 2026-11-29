@@ -40,6 +40,13 @@ models/**/*.index
 models/vrm/*
 !models/vrm/README.md
 
+# Modelos Live2D (models/live2d/): solo locales, nunca se versionan (licencias de
+# Live2D Inc. y de sus autores). Tampoco el Cubism Core (licencia privativa de Live2D).
+*.moc3
+models/live2d/*
+!models/live2d/README.md
+vendor/live2d/
+
 # Modelos de voz Piper: nunca se versionan, estén donde estén (ver hooks/).
 *.onnx
 *.onnx.json
