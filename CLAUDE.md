@@ -6,7 +6,7 @@ Pendientes 1 y 3 de la nota hechos (2026-11-07 y 2026-11-10); el 2 queda sin dec
 **2026-11-10**: el modo overlay se fusionó con el de escritorio («Fijar en la esquina», en vivo) y
 hay un solo lanzador, «Yoru», que abre el último modo; menú del clic derecho en todos los modos. Ver "Lanzador Yoru y
 escritorio fijado" al final. Las secciones "Modo overlay: …" de abajo son historia salvo donde se dice.
-**Regla: enseñar siempre el diff antes de cada commit y esperar el ok de Esteban.**
+**Regla de commits (2026-11-28): los hace Claude al cerrar cada paso, sin líneas de Claude/Anthropic, explicando en llano qué entra (Esteban no es técnico); nunca `git push`.**
 **2026-11-19 (sesión sin supervisión, rama `mejoras/2026-11-19`)**: ver `NOTAS_SESION.md`. Yoru llama
 al usuario «go-shujin-sama» (con burla); banco `bancos/latencia.py`; una sola three (0.169.0); carrera
 de los dos `stop` del PTT arreglada; visemas por nombre real del morph; las páginas y `avatar/` pasaron
@@ -2867,8 +2867,9 @@ escritorio fijado".) **Medir VRAM con `nvidia-smi` en cada etapa** (con Ollama c
   lanzador y el escritorio fijado ya se hicieron con `anidado.lua`. La salida mide lo que mida su
   ventana en la sesión real (908×1038 la última vez), no 1280×800: las coordenadas del puntero
   (`vptr`) salen de `hyprctl layers`/`clients` y de capturas con `grim`.
-- **Enseñar el diff antes de cada commit y esperar el ok de Esteban**; sin líneas de
-  Claude/Anthropic en el mensaje.
+- **Commits: los hace Claude al cerrar cada paso** (desde 2026-11-28; antes se enseñaba el diff
+  y se esperaba el ok), con tests pasados y sin ningún modelo ni secreto dentro; sin líneas de
+  Claude/Anthropic en el mensaje; contarle a Esteban en llano qué entró. Nunca `git push`.
 - **Commits intermedios (partir un cambio en varios commits): en un `git worktree` aparte**, fuera
   del repo (`git worktree add <dir> -b <rama> HEAD`), y probarlos ahí (compilar, `node --check`,
   tests). Nunca `checkout`/`stash`/escribir archivos en el árbol de trabajo para eso: Yoru puede
