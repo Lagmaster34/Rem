@@ -291,9 +291,10 @@ initial_prompt = "Conversación con Yoru, una asistente virtual. Vocabulario: Yo
 
 
 [herramientas]
-# Las tools (abrir programa, apagar, buscar en internet, buscar archivos) solo
-# se le mandan al modelo si el mensaje del usuario contiene alguna de estas
-# palabras. Sin ninguna, el turno va sin tools: ~530 tok menos de prompt, y el
+# Las tools (abrir programa, abrir una página web, buscar en internet, apagar,
+# buscar archivos) solo se le mandan al modelo si el mensaje del usuario contiene
+# alguna de estas palabras, o si es un seguimiento corto de un turno que ya las
+# llevaba ("en firefox" después de "búscame un video en youtube"). Sin ninguna, el turno va sin tools: ~530 tok menos de prompt, y el
 # modelo de 4B no puede llamarlas por error ("me despidieron" -> estado_pc,
 # medido 2 de 2 cuando las tools iban siempre).
 # Coincidencia por palabra completa, sin mayúsculas ni tildes; "*" al final =
@@ -302,6 +303,8 @@ disparadores = [
     "abre*", "abrir*", "abrime",
     "lanza", "lanzar*", "lanzame", "inicia", "iniciar*", "iniciame", "ejecuta*", "arranca*",
     "busca*", "googlea*", "google",
+    "navegador", "internet", "pagina", "web", "youtube", "netflix", "twitch", "whatsapp",
+    "gmail", "spotify", "mapa*", "pon", "ponme", "reproduce*", "muestrame*", "ensename*", "llevame*",
     "apaga*", "shutdown",
     "archivo*", "carpeta*", "encuentra*", "encontrar", "localiza*",
 ]

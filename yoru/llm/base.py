@@ -9,18 +9,6 @@ from typing import AsyncIterator, Literal, Union
 
 
 @dataclass
-class Message:
-    """Un turno de la conversación. El system prompt NO es un Message — ver
-    LLMProvider.stream_chat."""
-    role: Literal["user", "assistant"]
-    content: str
-    # Marca el fin de un prefijo estable (p. ej. el último ejemplo de tono,
-    # ver chat_sesion.py). Solo ClaudeProvider lo usa: pone ahí un punto de
-    # caché explícito. Ollama cachea por prefijo solo y lo ignora.
-    fin_prefijo_cache: bool = False
-
-
-@dataclass
 class ToolSpec:
     """Una acción que el modelo puede invocar: nombre, descripción y sus
     parámetros como JSON Schema."""
@@ -36,6 +24,27 @@ class ToolCall:
     id: str
     name: str
     arguments: dict
+
+
+@dataclass
+class Message:
+    """Un turno de la conversación. El system prompt NO es un Message — ver
+    LLMProvider.stream_chat.
+
+    Bucle de herramientas (chat_sesion.procesar_turno): tras una tool call van
+    un Message(role="assistant", tool_calls=[...]) y uno role="tool" por cada
+    llamada, con el resultado en `content` y `tool_call_id`/`tool_name` de su
+    llamada. Cada provider los traduce a su formato (OpenAI, Ollama, Claude).
+    Solo viven dentro de un turno: el historial guarda el texto final."""
+    role: Literal["user", "assistant", "tool"]
+    content: str
+    # Marca el fin de un prefijo estable (p. ej. el último ejemplo de tono,
+    # ver chat_sesion.py). Solo ClaudeProvider lo usa: pone ahí un punto de
+    # caché explícito. Ollama cachea por prefijo solo y lo ignora.
+    fin_prefijo_cache: bool = False
+    tool_calls: list[ToolCall] | None = None   # role="assistant": las llamadas que hizo
+    tool_call_id: str = ""                      # role="tool": a qué llamada responde
+    tool_name: str = ""                         # role="tool": nombre de esa tool
 
 
 @dataclass

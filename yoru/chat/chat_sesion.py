@@ -17,6 +17,7 @@ consumidor decide qué hacer con el texto (on_delta) y si quiere que se hable
 (cola_habla) — ver su docstring.
 """
 import functools
+import json
 import re
 
 from yoru import config
@@ -88,6 +89,9 @@ class SesionChat:
         self.modo = None
         self.provider = None
         self.historial: list[Message] = []
+        # ¿El turno anterior pidió o usó herramientas? Un seguimiento corto ("en
+        # firefox", "¿por qué?") las lleva también (ver procesar_turno).
+        self.tools_turno_anterior = False
         self.cambiar_modo(modo_inicial)
 
     def cambiar_modo(self, modo):
@@ -110,6 +114,7 @@ class SesionChat:
         self.modo = modo
         self.provider = nuevo_provider
         self.historial = []
+        self.tools_turno_anterior = False
         # Presupuesto de contexto (tokens_contexto.py): solo si el provider
         # tiene un num_ctx que respetar (Ollama); Claude y eco no recortan.
         num_ctx = getattr(nuevo_provider, "num_ctx", None)
@@ -501,6 +506,20 @@ async def _pasar_por(chunks, on_chunk):
 # puede llegar como abrir_programa('firefox') sin nombrarlo, así que basta el
 # verbo; sin verbo, tiene que aparecer el nombre del programa.
 _RE_PEDIDO_ABRIR = re.compile(r"\b(abr|lanz|inici|ejecut|arranc|corr[ea]|pon(e|me|le)?\b|open)")
+# Las de internet: además, ir/entrar/buscar/mostrar ("llévame a youtube", "busca",
+# "quiero ver", "enséñame"). Nombrar una página en la charla ("vi un video en
+# youtube") ofrece las tools pero no basta para usarlas.
+_RE_PEDIDO_WEB = re.compile(r"\b(busc|googl|entr[ae]|ve\b|vete|vamos|llev|muestr|ensen|mete|quiero ver|reproduc)")
+
+
+# Un mensaje corto justo después de un turno con herramientas es un seguimiento
+# del pedido y también las lleva (procesar_turno).
+_MAX_PALABRAS_SEGUIMIENTO = 12
+# Llamadas al modelo por turno con herramientas: pide una tool, ve el resultado,
+# como mucho prueba otra, y contesta.
+_MAX_LLAMADAS_TURNO = 3
+# Tras una herramienta, un 429 corto de Groq se espera (ver RespaldoProvider).
+_ESPERA_429_TRAS_TOOL_S = 4.0
 
 
 def pide_herramientas(texto_usuario: str, disparadores: list[str]) -> str | None:
@@ -570,9 +589,10 @@ _RE_GESTO_PARA_OTRO = re.compile(r"\bsaluda\w*\s+a\s+(?!mi\s+(?:misma|mismo)\b)\
 
 def _tool_pertinente(call, texto_usuario: str) -> bool:
     """¿El mensaje del usuario de verdad pide esta tool? Se filtran
-    abrir_programa (falsos positivos medidos) y hacer_gesto (el mensaje tiene que
-    nombrar un gesto: si las tools se ofrecieron por "abre", no vale un gesto);
-    el resto pasa."""
+    abrir_programa (falsos positivos medidos), abrir_web/buscar_en_internet (un
+    verbo de pedido) y hacer_gesto (el mensaje tiene que nombrar un gesto: si
+    las tools se ofrecieron por "abre", no vale un gesto); el resto pasa. En un
+    seguimiento ("en firefox"), `texto_usuario` lleva también el mensaje anterior."""
     if call.name == "hacer_gesto":
         # Nombrar un gesto ("las gafas de sol están carísimas") basta para OFRECER la
         # tool, no para aceptarla: hace falta una orden de config.toml (ponte, saluda,
@@ -598,9 +618,11 @@ def _tool_pertinente(call, texto_usuario: str) -> bool:
             return True
         raices = [_RAIZ_VERBO_GESTO.get(w, w[:5]) for w in re.findall(r"[a-z]{4,}", t)]
         return any(re.search(r"\b" + re.escape(r), etiqueta) for r in raices)
+    t = personalidad._normalizar(texto_usuario)
+    if call.name in ("abrir_web", "buscar_en_internet"):
+        return bool(_RE_PEDIDO_ABRIR.search(t) or _RE_PEDIDO_WEB.search(t))
     if call.name != "abrir_programa":
         return True
-    t = personalidad._normalizar(texto_usuario)
     if _RE_PEDIDO_ABRIR.search(t):
         return True
     nombre = personalidad._normalizar(str((call.arguments or {}).get("nombre", "")))
@@ -642,10 +664,12 @@ async def procesar_turno(sesion, texto, memoria_larga, memoria_sistema, *,
     push-to-talk pasa el momento en que se soltó la tecla.
 
     `tools` (opcional): lista de llm.ToolSpec a ofrecerle al modelo (ver
-    acciones.py). Si el modelo responde con una tool call, el texto que haya
-    generado junto a ella se DESCARTA (nunca se habla ni se guarda en el
-    historial) y se reemplaza por la respuesta de acciones.ejecutar_tool_async()
-    — una sola acción por turno, la primera que llegue si hubiera más de una.
+    acciones.py). Si el modelo responde con una tool call, se ejecuta (la
+    primera, si manda varias), su resultado vuelve al modelo como mensaje
+    role="tool" y lo que escriba después es la respuesta: puede encadenar otra
+    tool si la primera falló (como mucho _MAX_LLAMADAS_TURNO llamadas). Las
+    tool calls y sus resultados no quedan en el historial, solo el texto final;
+    si el modelo no escribe nada, se dice acciones.frase_respaldo().
     `on_confirmar_accion` se reenvía tal cual a ejecutar_tool_async() para las
     tools que requieren confirmación; una ConfirmacionExpirada se deja
     propagar sin atrapar, para que el llamador libere el turno.
@@ -664,6 +688,7 @@ async def procesar_turno(sesion, texto, memoria_larga, memoria_sistema, *,
     # arrastraba para siempre su propio bloque de fecha (y antes, de estado de la PC) — datos caducos que
     # el modelo, además, terminaba comentando.
     sesion.historial.append(Message(role="user", content=texto))
+    con_tools_posibles, disparo_tools, sigue_pedido = bool(tools), None, False
     # Tools bajo demanda: solo si el mensaje muestra intención clara (ver
     # pide_herramientas()). Ir y venir entre con/sin tools cambia el bloque
     # system de la plantilla y rompe la caché del prefijo — medido, ver CLAUDE.md.
@@ -673,9 +698,16 @@ async def procesar_turno(sesion, texto, memoria_larga, memoria_sistema, *,
             from yoru.chat import acciones
             disparadores = disparadores + acciones.palabras_gesto(config.leer_disparadores_gestos())
         disparo = pide_herramientas(texto, disparadores)
-        print(f"  [Tools] {'sí, por ' + repr(disparo) if disparo else 'no (sin intención clara)'}",
+        # Seguimiento de un pedido: "Búscame un video en youtube" -> (se niega o
+        # pregunta) -> "En el navegador firefox" no trae ningún disparador, pero
+        # sigue siendo el mismo pedido (pasó el 2026-12-01 y contestó "No.").
+        disparo_tools = disparo
+        sigue_pedido = (getattr(sesion, "tools_turno_anterior", False)
+                        and len(texto.split()) <= _MAX_PALABRAS_SEGUIMIENTO)
+        sigue = not disparo and sigue_pedido
+        print(f"  [Tools] {'sí, por ' + repr(disparo) if disparo else 'sí, sigue del turno anterior' if sigue else 'no (sin intención clara)'}",
               flush=True)
-        if not disparo:
+        if not (disparo or sigue):
             tools = None
     contexto = ""
     if incluir_contexto:
@@ -727,7 +759,7 @@ async def procesar_turno(sesion, texto, memoria_larga, memoria_sistema, *,
             ultimo = f"{ultimo}\n\n{instruccion}"
         mensajes = sesion.historial[:-1] + [Message(role="user", content=ultimo)]
     historial_enviado = list(mensajes)
-    mensajes = prefijo + mensajes
+    mensajes = prefijo + list(mensajes)   # + las tool calls y sus resultados de este turno
     partes = []
     done_chunk = None
     tool_calls_recibidas = []
@@ -788,32 +820,78 @@ async def procesar_turno(sesion, texto, memoria_larga, memoria_sistema, *,
     # Tool call sin pedido real (falso positivo del modelo chico: "invéntate
     # una canción" -> abrir_programa('vlc')): se descarta y el turno se repite
     # SIN tools, para que conteste en personaje en vez del mensaje fijo de la tool.
+    texto_pedido = texto
+    if sigue_pedido:   # "en firefox" solo se entiende con el mensaje de antes
+        # El último mensaje del usuario que tuvo respuesta: uno que falló (un 429)
+        # queda en el historial sin ella y sería este mismo repetido.
+        h = sesion.historial[:-1]
+        anteriores = [h[i].content for i in range(len(h) - 1)
+                      if h[i].role == "user" and h[i + 1].role == "assistant"]
+        texto_pedido = f"{anteriores[-1]} {texto}" if anteriores else texto
     if tool_calls_recibidas and not "".join(partes).strip() \
-            and not _tool_pertinente(tool_calls_recibidas[0], texto):
+            and not _tool_pertinente(tool_calls_recibidas[0], texto_pedido):
         call = tool_calls_recibidas[0]
         print(f"  [Tool] {call.name}({call.arguments}) descartada: el mensaje no la pide — se repite sin tools",
               flush=True)
         tool_calls_recibidas.clear()
         await _consumir(None)
 
-    texto_completo = "".join(partes)
-
+    tool_en_primera = bool(tool_calls_recibidas)
     if presupuesto and done_chunk and done_chunk.usage:
         # Sin llamadas extra: el prompt_eval_count de esta respuesta (incluye
         # lo cacheado) fija el costo exacto del prefijo para el próximo turno.
+        # Se calibra con la PRIMERA llamada: las siguientes llevan además las
+        # tool calls del turno, que no quedan en el historial.
         presupuesto.calibrar(done_chunk.usage.get("prompt_eval_count"),
-                             None if tool_calls_recibidas else done_chunk.usage.get("eval_count"),
-                             texto_completo, system_usado, prefijo, tools_usadas, historial_enviado)
+                             None if tool_en_primera else done_chunk.usage.get("eval_count"),
+                             "".join(partes), system_usado, prefijo, tools_usadas, historial_enviado)
 
-    if tool_calls_recibidas:
-        # Se descarta cualquier texto que el modelo haya generado junto a la
-        # tool call (no se habla ni se guarda) — la respuesta real la arma
-        # acciones.ejecutar_tool_async(), nunca lo que dijo el LLM en crudo.
-        from yoru.chat import acciones
+    # Bucle de herramientas (el patrón de las APIs de tool calling: OpenAI/Groq,
+    # Ollama, Anthropic): se ejecuta la tool, su resultado vuelve al modelo como
+    # mensaje role="tool" y él contesta con sus palabras ("Ahí tienes tu
+    # Firefox…") en vez de una frase fija; si falló ("no hay ningún programa
+    # youtube") puede probar otra tool en el mismo turno. Como mucho
+    # _MAX_LLAMADAS_TURNO llamadas al modelo, y nunca la misma tool dos veces con
+    # los mismos argumentos (el modelo chico a veces repite la de antes).
+    from yoru.chat import acciones
+    hechas, ultimo_resultado, llamadas, inicio_ronda = [], None, 1, 0
+    while tool_calls_recibidas:
         call = tool_calls_recibidas[0]
-        texto_completo = await acciones.ejecutar_tool_async(
+        clave = (call.name, json.dumps(call.arguments, sort_keys=True, ensure_ascii=False))
+        if clave in hechas or llamadas >= _MAX_LLAMADAS_TURNO:
+            print(f"  [Tool] {call.name}({call.arguments}) no se ejecuta: "
+                  f"{'repetida' if clave in hechas else 'tope de pasos'}", flush=True)
+            break
+        hechas.append(clave)
+        resultado = await acciones.ejecutar_tool_async(
             call.name, call.arguments,
             memoria_sistema=memoria_sistema, on_confirmar_accion=on_confirmar_accion)
+        print(f"  [Tool] {call.name}({call.arguments}) -> {resultado!r}", flush=True)
+        ultimo_resultado = resultado
+        mensajes += [Message(role="assistant", content="".join(partes[inicio_ronda:]), tool_calls=[call]),
+                     Message(role="tool", content=resultado, tool_call_id=call.id, tool_name=call.name)]
+        tool_calls_recibidas.clear()
+        inicio_ronda = len(partes)
+        llamadas += 1
+        prov = sesion.provider
+        antes = getattr(prov, "espera_429_max_s", None)
+        try:
+            if antes is not None:
+                prov.espera_429_max_s = _ESPERA_429_TRAS_TOOL_S
+            await _consumir(tools)
+        except Exception as e:
+            # La acción ya se hizo: que un fallo al contarla no lo convierta en error.
+            print(f"  [Tool] el modelo no pudo contestar tras la herramienta "
+                  f"({type(e).__name__}: {e}) — se dice la frase de respaldo", flush=True)
+            tool_calls_recibidas.clear()
+            break
+        finally:
+            if antes is not None:
+                prov.espera_429_max_s = antes
+
+    texto_completo = "".join(partes)
+    if hechas and not texto_completo.strip():
+        texto_completo = acciones.frase_respaldo(ultimo_resultado or "")
         if on_delta:
             on_delta(texto_completo)
         if cola_habla is not None:
@@ -821,9 +899,11 @@ async def procesar_turno(sesion, texto, memoria_larga, memoria_sistema, *,
                 from yoru.voz.habla import TurnoHabla
                 turno_habla = TurnoHabla(t_ref)
             cola_habla.put_nowait((_para_voz(texto_completo), turno_habla, texto_completo))
+    if con_tools_posibles:
+        sesion.tools_turno_anterior = bool(disparo_tools) or bool(hechas)
 
-    # El historial conserva la etiqueta (si el turno no fue una tool): así el
-    # modelo ve sus respuestas anteriores en el mismo formato que se le pide.
-    guardado = f"[{etiqueta}] {texto_completo}" if etiqueta and not tool_calls_recibidas else texto_completo
+    # El historial conserva la etiqueta: así el modelo ve sus respuestas
+    # anteriores en el mismo formato que se le pide.
+    guardado = f"[{etiqueta}] {texto_completo}" if etiqueta else texto_completo
     sesion.historial.append(Message(role="assistant", content=guardado))
     return texto_completo, done_chunk, turno_habla

@@ -2,8 +2,8 @@
 
 Cada turno pasa por el camino de la app (chat_sesion.procesar_turno con Groq y las
 tools de acciones.tools_disponibles(), con una lista de gestos fija como la que
-manda la página del avatar). Las tools con efectos (abrir programas, apagar,
-navegador, archivos) se sustituyen por imitaciones que solo anotan la llamada; el
+manda la página del avatar). Las tools con efectos (abrir programas y webs,
+buscar, apagar, archivos) se sustituyen por imitaciones que solo anotan la llamada; el
 gesto tampoco llega a ningún avatar (se anota). Mide:
   - frases que piden un gesto: cuántas lo hacen, y con el gesto correcto;
   - frases con la palabra pero sin pedir un gesto ("saluda a mi mamá de mi parte"):
@@ -70,8 +70,8 @@ async def principal(args):
     from yoru.chat import acciones
     llamadas = []
     # Imitaciones: nada se abre, se apaga ni se busca de verdad.
-    for nombre in ("abrir_programa", "apagar_pc", "buscar_en_navegador", "buscar_archivos"):
-        acciones._DISPATCH[nombre] = (lambda n: lambda a, m: (llamadas.append(("hecha", n, a)), "Hecho.")[1])(nombre)
+    for nombre in [n for n in acciones._DISPATCH if n != "hacer_gesto"]:
+        acciones._DISPATCH[nombre] = (lambda n: lambda a, m: (llamadas.append(("hecha", n, a)), "HECHO.")[1])(nombre)
     acciones.TOOLS_QUE_CONFIRMAN.clear()
     acciones.fijar_gestos(GESTOS)
     acciones.registrar_ejecutor_gesto(lambda gid: (llamadas.append(("gesto", gid, {})), 1)[1])

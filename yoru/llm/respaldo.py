@@ -25,6 +25,14 @@ from .base import Chunk, Done, LLMProvider, Message, ToolSpec
 
 
 class RespaldoProvider(LLMProvider):
+    # Un 429 cuyo retry-after no pasa de esto se espera y se reintenta Groq en
+    # vez de ir al respaldo. 0 = nunca (lo normal). chat_sesion lo sube solo en
+    # la llamada que cuenta el resultado de una herramienta: la acción ya está
+    # hecha y unos segundos de pausa antes de hablar son mejores que cargar
+    # Ollama en frío (8-17 s). Pasa porque Groq comprueba el límite por minuto con
+    # el pedido entero, antes de descontar lo que sale de su caché (2026-12-01).
+    espera_429_max_s = 0.0
+
     def __init__(self, primario, local):
         self.primario = primario          # GroqProvider
         self.local = local                # OllamaProvider (keep_alive corto)
@@ -57,7 +65,8 @@ class RespaldoProvider(LLMProvider):
     async def stream_chat(self, system: str, messages: list[Message],
                           tools: list[ToolSpec] | None = None) -> AsyncIterator[Chunk]:
         motivo = self.disponibilidad.motivo_para_no_intentar()
-        if motivo is None:
+        esperado = False
+        while motivo is None:
             gen = self.primario.stream_chat(system, messages, tools)
             try:
                 try:
@@ -65,6 +74,13 @@ class RespaldoProvider(LLMProvider):
                 except StopAsyncIteration:
                     primero = None
                 except ErrorRemoto as e:
+                    if (not esperado and e.tipo == "429" and e.retry_after is not None
+                            and e.retry_after <= self.espera_429_max_s):
+                        print(f"[LLM] Groq: límite por minuto, espero {e.retry_after:.1f} s "
+                              f"(tras una herramienta)", flush=True)
+                        esperado = True
+                        await asyncio.sleep(e.retry_after + 0.2)
+                        continue
                     self.disponibilidad.registrar_error(e)
                     motivo = e.resumen()
                 except Exception as e:

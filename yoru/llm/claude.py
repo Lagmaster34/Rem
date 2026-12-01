@@ -25,6 +25,20 @@ _MODELO_DEFAULT = "claude-sonnet-5"
 _MAX_TOKENS_DEFAULT = 1024  # respuesta conversacional corta, no una tarea agéntica
 
 
+def _mensaje_claude(m: Message) -> dict:
+    """Un Message en el formato de Anthropic: las tool calls como bloques
+    tool_use del assistant y su resultado como tool_result de un turno user."""
+    if m.role == "tool":
+        return {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": m.tool_call_id, "content": m.content}]}
+    if m.tool_calls:
+        bloques = [{"type": "text", "text": m.content}] if m.content else []
+        bloques += [{"type": "tool_use", "id": c.id, "name": c.name, "input": c.arguments}
+                    for c in m.tool_calls]
+        return {"role": m.role, "content": bloques}
+    return {"role": m.role, "content": m.content}
+
+
 class ClaudeProvider(LLMProvider):
     """El cliente AsyncAnthropic (httpx por debajo) NO se crea en __init__: un
     httpx.AsyncClient que llega a abrir una conexión real queda con su pool
@@ -84,7 +98,7 @@ class ClaudeProvider(LLMProvider):
         payload_messages = [
             {"role": m.role, "content": [{"type": "text", "text": m.content,
                                           "cache_control": {"type": "ephemeral"}}]}
-            if m.fin_prefijo_cache else {"role": m.role, "content": m.content}
+            if m.fin_prefijo_cache else _mensaje_claude(m)
             for m in messages
         ]
 

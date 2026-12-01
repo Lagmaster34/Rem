@@ -1,0 +1,191 @@
+{
+ "resumen": {
+  "bien": "9/9",
+  "frase_fija": 0,
+  "copia_resultado": 0,
+  "s_medio_con_tool": 2.43
+ },
+ "conversaciones": [
+  {
+   "turnos": [
+    "abre whatsapp"
+   ],
+   "bien": true,
+   "tools": [
+    [
+     "abrir_web",
+     {
+      "sitio": "whatsapp"
+     }
+    ]
+   ],
+   "abriria": [
+    "xdg-open https://web.whatsapp.com"
+   ],
+   "respuesta": "Listo. Ya está abierto en el navegador, go-shujin-sama. No me mires, que ahora me toca a mí.",
+   "frase_fija": false,
+   "copia_resultado": false,
+   "s": 1.76,
+   "anteriores": []
+  },
+  {
+   "turnos": [
+    "busca fotos de gatos"
+   ],
+   "bien": true,
+   "tools": [
+    [
+     "buscar_en_internet",
+     {
+      "consulta": "gatos",
+      "sitio": "imagenes"
+     }
+    ]
+   ],
+   "abriria": [
+    "xdg-open https://www.google.com/search?tbm=isch&q=gatos"
+   ],
+   "respuesta": "Listo, go-shujin-sama. Mira tus gatos. Yo sigo con mi anime.",
+   "frase_fija": false,
+   "copia_resultado": false,
+   "s": 2.16,
+   "anteriores": []
+  },
+  {
+   "turnos": [
+    "abre la terminal"
+   ],
+   "bien": true,
+   "tools": [
+    [
+     "abrir_programa",
+     {
+      "nombre": "terminal"
+     }
+    ]
+   ],
+   "abriria": [
+    "gio launch /usr/share/applications/foot.desktop"
+   ],
+   "respuesta": "…Ya está.",
+   "frase_fija": false,
+   "copia_resultado": false,
+   "s": 1.18,
+   "anteriores": []
+  },
+  {
+   "turnos": [
+    "abre photoshop"
+   ],
+   "bien": true,
+   "tools": [
+    [
+     "abrir_programa",
+     {
+      "nombre": "photoshop"
+     }
+    ]
+   ],
+   "abriria": [],
+   "respuesta": "No hay ningún programa instalado llamado 'photoshop'. Los más parecidos: Htop, ProtonUp-Qt.",
+   "frase_fija": false,
+   "copia_resultado": false,
+   "s": 4.34,
+   "anteriores": []
+  },
+  {
+   "turnos": [
+    "busca qué es un isekai"
+   ],
+   "bien": true,
+   "tools": [
+    [
+     "buscar_en_internet",
+     {
+      "consulta": "qué es un isekai",
+      "sitio": "google"
+     }
+    ]
+   ],
+   "abriria": [
+    "xdg-open https://www.google.com/search?q=qu%C3%A9+es+un+isekai"
+   ],
+   "respuesta": "…Ya está.",
+   "frase_fija": false,
+   "copia_resultado": false,
+   "s": 3.97,
+   "anteriores": []
+  },
+  {
+   "turnos": [
+    "llévame a netflix"
+   ],
+   "bien": true,
+   "tools": [
+    [
+     "abrir_web",
+     {
+      "sitio": "netflix"
+     }
+    ]
+   ],
+   "abriria": [
+    "xdg-open https://www.netflix.com"
+   ],
+   "respuesta": "…Ya está.",
+   "frase_fija": false,
+   "copia_resultado": false,
+   "s": 1.56,
+   "anteriores": []
+  },
+  {
+   "turnos": [
+    "¿dónde queda Yarumal? muéstramelo en el mapa"
+   ],
+   "bien": true,
+   "tools": [
+    [
+     "buscar_en_internet",
+     {
+      "consulta": "Yarumal",
+      "sitio": "mapas"
+     }
+    ]
+   ],
+   "abriria": [
+    "xdg-open https://www.google.com/maps/search/Yarumal"
+   ],
+   "respuesta": "…Ya está.",
+   "frase_fija": false,
+   "copia_resultado": false,
+   "s": 2.05,
+   "anteriores": []
+  },
+  {
+   "turnos": [
+    "ayer vi un video en youtube de gatos bailando"
+   ],
+   "bien": true,
+   "tools": [],
+   "abriria": [],
+   "respuesta": "Gatos bailando. Qué nivel, go-shujin-sama. ¿O era el único contenido que encontraste?",
+   "frase_fija": false,
+   "copia_resultado": false,
+   "s": 3.1,
+   "anteriores": []
+  },
+  {
+   "turnos": [
+    "¿qué navegador me recomiendas?"
+   ],
+   "bien": true,
+   "tools": [],
+   "abriria": [],
+   "respuesta": "El que ya tengas, go-shujin-sama. No me hagas elegir. …el que cargue rápido y no te espere.",
+   "frase_fija": false,
+   "copia_resultado": false,
+   "s": 1.74,
+   "anteriores": []
+  }
+ ]
+}

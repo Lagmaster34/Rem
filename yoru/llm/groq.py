@@ -31,6 +31,20 @@ URL_DEFECTO = "https://api.groq.com/openai/v1"
 MODELO_DEFECTO = "qwen/qwen3.8-27b"
 
 
+def _mensaje_openai(m: Message) -> dict:
+    """Un Message en el formato de chat/completions (OpenAI), con las tool calls
+    y sus resultados del bucle de herramientas (ver base.Message)."""
+    if m.role == "tool":
+        return {"role": "tool", "tool_call_id": m.tool_call_id, "content": m.content}
+    d = {"role": m.role, "content": m.content}
+    if m.tool_calls:
+        d["content"] = m.content or None
+        d["tool_calls"] = [{"id": c.id, "type": "function", "function": {
+            "name": c.name, "arguments": json.dumps(c.arguments, ensure_ascii=False)}}
+            for c in m.tool_calls]
+    return d
+
+
 def _log(msg):
     print(ocultar_secretos(msg), flush=True)
 
@@ -120,7 +134,7 @@ class GroqProvider(LLMProvider):
         p = {
             "model": self._model,
             "messages": [{"role": "system", "content": system}]
-                        + [{"role": m.role, "content": m.content} for m in messages],
+                        + [_mensaje_openai(m) for m in messages],
             "stream": True,
             "stream_options": {"include_usage": True},
             **self._opciones,
@@ -226,7 +240,11 @@ class GroqProvider(LLMProvider):
         t_comp = usage.get("completion_time")
         tok_s = (comp / t_comp) if comp and t_comp else None
         ttft = (t_primero - t0) if t_primero else None
-        _log(f"[Groq] {self._model} | prompt: {usage.get('prompt_tokens', '?')} tok | generación: "
+        # Los tokens de la caché de Groq no cuentan para el límite por minuto
+        # (docs de Groq, "Prompt caching"): importa saber cuántos lo son.
+        cacheados = (usage.get("prompt_tokens_details") or {}).get("cached_tokens")
+        _log(f"[Groq] {self._model} | prompt: {usage.get('prompt_tokens', '?')} tok"
+             + (f" ({cacheados} de caché)" if cacheados is not None else "") + " | generación: "
              f"{comp if comp is not None else '?'} tok"
              + (f", {tok_s:.0f} tok/s" if tok_s else "")
              + (f" | 1er texto {ttft * 1000:.0f}ms" if ttft else "") + f" | total {total * 1000:.0f}ms")

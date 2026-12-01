@@ -70,6 +70,19 @@ def _error_http(status: int, cuerpo: str) -> Exception:
     return RuntimeError(f"Ollama respondió {status}: {cuerpo.strip()[:300]}")
 
 
+def _mensaje_ollama(m: Message) -> dict:
+    """Un Message en el formato de /api/chat: argumentos de las tool calls como
+    dict (no string JSON) y el resultado con `tool_name` (docs de Ollama,
+    "Tool calling"); esta API no usa ids."""
+    if m.role == "tool":
+        return {"role": "tool", "tool_name": m.tool_name, "content": m.content}
+    d = {"role": m.role, "content": m.content}
+    if m.tool_calls:
+        d["tool_calls"] = [{"function": {"name": c.name, "arguments": c.arguments}}
+                           for c in m.tool_calls]
+    return d
+
+
 class OllamaProvider(LLMProvider):
     """Mismo patrón de cliente perezoso por loop que ClaudeProvider (ver la
     nota ahí): httpx.AsyncClient queda atado al loop en el que
@@ -180,7 +193,7 @@ class OllamaProvider(LLMProvider):
         # de Claude) — el contrato lo recibe aparte igual, la conversión pasa
         # acá adentro.
         payload_messages = [{"role": "system", "content": system}]
-        payload_messages += [{"role": m.role, "content": m.content} for m in messages]
+        payload_messages += [_mensaje_ollama(m) for m in messages]
 
         payload = {
             "model": self._model,

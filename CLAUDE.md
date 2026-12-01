@@ -120,7 +120,7 @@ ventana y en escritorio.
   catálogo de acciones Live2D genera la tool `play_live2d_action`; aquí reescrita). La página manda
   `gestos_avatar` (`motor.gestosChat()`: los gestos del Live2D, o Saludar/Bailar en el 3D) y el servidor
   arma la tool con esas etiquetas como `enum` (`acciones.spec_gesto()`); `hacer_gesto` manda `{tipo:
-  gesto, id}` → `motor.hacerGesto(id)`, y Yoru dice una frase corta fija (`_FRASES_GESTO`). Contrato
+  gesto, id}` → `motor.hacerGesto(id)`, y Yoru cuenta el resultado (bucle de herramientas, 2026-12-01). Contrato
   nuevo: `gestosChat()`, `hacerGesto(id)`. Se ofrece con `[herramientas].disparadores_gestos` o una
   palabra de las etiquetas (`acciones.palabras_gesto()`: verbos por su raíz si es de ≥5 letras, "dibuj*";
   sin palabras comunes). `_tool_pertinente` acepta la llamada solo si hay una orden (fija o el verbo de la
@@ -828,7 +828,7 @@ de siempre (`{t, viseme, apertura, viseme_vrm, peso_vrm}`, el frontend no cambi�
     falle). Arreglado en `yoru/stt/local.py`: primero `local_files_only=True`; solo si el modelo no está
     se descarga (una vez, con aviso en el log). En esta máquina no estaba descargado: se bajó una vez
     (~150 s) y desde ahí carga en ~0,6-1 s sin red.
-  - `buscar_en_navegador` (tool) y `bench_chat.py --open` abren el navegador — acción del usuario.
+  - `abrir_web`/`buscar_en_internet` (tools) y `bench_chat.py --open` abren el navegador — acción del usuario.
   - `bench_chat.py` sondea `http://localhost:18765` — local.
   - Nada más: los bundles vendorizados solo contienen URLs como texto (licencias, el namespace XHTML).
 
@@ -2579,12 +2579,67 @@ el propio modelo de 4B con la personalidad técnica.
 ### Acciones del sistema en rem_chat (`yoru/chat/acciones.py`)
 
 rem_chat ejecuta acciones por **tool calling nativo** (`stream_chat(tools=...)`), no por JSON en el
-texto (que en modo voz se leería en voz alta). `yoru/chat/acciones.py` tiene 4 tools fijas (más `hacer_gesto`, que depende del avatar conectado:
-ver "F5b" en "Live2D"): `abrir_programa` (solo
-resuelve contra `.desktop` instalados, nunca ejecuta un nombre arbitrario), `apagar_pc` (con
-confirmación; no se ofrece en overlay), `buscar_en_navegador` y `buscar_archivos`. Si el modelo pide
-una tool, `procesar_turno()` descarta el texto que la acompañe y habla la respuesta de
-`acciones.ejecutar_tool_async()`. `bench_chat.py` llama a `procesar_turno()` **sin** `tools=`.
+texto (que en modo voz se leería en voz alta). `yoru/chat/acciones.py` tiene 5 tools fijas (más `hacer_gesto`, que depende del avatar conectado:
+ver "F5b" en "Live2D"): `abrir_programa`, `abrir_web`, `buscar_en_internet`, `apagar_pc` (con
+confirmación) y `buscar_archivos`. Ver "Programas, páginas y búsquedas (2026-12-01)" justo debajo.
+`bench_chat.py` llama a `procesar_turno()` **sin** `tools=`.
+
+### Programas, páginas y búsquedas (2026-12-01)
+Pedido de Esteban: siempre decía «Abriendo Firefox.» (frase fija) y a «búscame un video en youtube»
+contestó «No puedo abrir youtube… no lo sé hacer»; a «En el navegador firefox», «No.» (sin disparador,
+el turno iba sin tools). Rehecho con el patrón de las APIs de tool calling (Groq/OpenAI, Ollama,
+Anthropic):
+- **Bucle de herramientas** (`procesar_turno`): la tool se ejecuta y su resultado vuelve al modelo como
+  mensaje `role="tool"` (`Message.tool_calls`/`tool_call_id`/`tool_name`; cada proveedor lo traduce:
+  `_mensaje_openai`, `_mensaje_ollama`, `_mensaje_claude`); lo que escribe después es la respuesta, con
+  su tono y su etiqueta de emoción. Si falla puede probar otra tool en el mismo turno: como mucho
+  `_MAX_LLAMADAS_TURNO` (3) llamadas y nunca la misma tool con los mismos argumentos. Las tool calls
+  no quedan en el historial (solo el texto final). Si el modelo no escribe nada o se cae tras actuar,
+  `acciones.frase_respaldo()`. **Coste**: un turno con tool son dos llamadas (~2750 + ~2850 tok de
+  prompt con Groq). Groq cachea este modelo (medido: 2048 de 2394 tok de caché en una llamada repetida,
+  y los de caché no restan del límite; el log `[Groq]` dice cuántos), pero **comprueba el límite de
+  entrada por minuto (ITPM 7000) con el pedido entero, antes de descontar la caché**: en ráfagas la
+  segunda llamada da 429 (3 de 4 conversaciones cada 25 s en el banco). Por eso, solo en esa segunda
+  llamada, un 429 de ≤ 4 s se espera y se reintenta Groq (`RespaldoProvider.espera_429_max_s`,
+  `_ESPERA_429_TRAS_TOOL_S`) en vez de cargar Ollama en frío; el resto de turnos sigue igual.
+- **Resultados como informe**, no como frase: `HECHO: …`, `ERROR: …`, `NO EXISTE: …`, `VARIOS: …`
+  (pregunta cuál), `CANCELADO: …`.
+- **`abrir_programa`**: índice de `.desktop` de las carpetas XDG (`XDG_DATA_HOME`, `XDG_DATA_DIRS`,
+  Flatpak de `/mnt/datos`, Snap; el primero gana, `Hidden` tapa, `NoDisplay` fuera), cacheado 60 s.
+  Compara nombre (también `Name[es]`), nombre genérico, `Keywords`, id y ejecutable; nombre exacto
+  primero («steam» es Steam, no sus juegos), luego por puntaje con erratas («firefos»); variantes del
+  mismo programa (Foot / Foot Client / Foot Server) → la de nombre más corto. Por tipo
+  (`_TIPOS_PROGRAMA`: navegador, terminal, explorador de archivos, editor…) con el predeterminado del
+  sistema (`xdg-settings`, `xdg-mime`, `$TERMINAL`). Lanza con `gio launch` (como un menú) y la salida
+  del programa no va al log. Si no es un programa pero sí una página conocida («abre youtube»), la
+  abre en el navegador. Sigue sin ejecutar nunca un nombre arbitrario.
+- **`abrir_web(sitio, navegador?)`**: páginas conocidas (`_SITIOS`: YouTube, Netflix, WhatsApp Web,
+  Gmail…) o una dirección; solo http/https (nada de `file:`/`javascript:`).
+  **`buscar_en_internet(consulta, sitio, navegador?)`**: `_BUSCADORES` (google, youtube, wikipedia,
+  imagenes, mapas, noticias, spotify, reddit, github, mercadolibre, anime). `navegador` = uno
+  instalado con categoría WebBrowser, con su `Exec` y `%u` sustituido; sin él, `xdg-open` (hoy Chrome).
+- **Seguimiento**: un mensaje de ≤12 palabras justo después de un turno que pidió o usó tools también
+  las lleva (`SesionChat.tools_turno_anterior`), y el filtro de pertinencia lo lee junto con el
+  mensaje anterior. Disparadores nuevos: navegador, internet, página, web, youtube, netflix… pon,
+  reprodúce, muéstrame, llévame. `abrir_web`/`buscar_en_internet` exigen un verbo de pedido
+  (`_RE_PEDIDO_WEB`): «ayer vi un video en youtube» ofrece las tools pero no abre nada.
+- Regla HERRAMIENTAS del prompt: qué hace cada una, que YouTube/Netflix… son páginas, no programas,
+  que no se niegue si una tool lo hace y que cuente el resultado con sus palabras.
+- Pruebas: `tests/test_acciones.py` (carpeta de `.desktop` falsa, `Popen` falso, modelo falso para el
+  bucle). Banco: `bancos/herramientas.py` (camino real con Groq u Ollama; el lanzador imitado, nada se
+  abre; `--desde N`). Medido 2026-12-01 con Groq (14 conversaciones, una por minuto): **14/14 eligen
+  la tool y los argumentos correctos** (YouTube con `sitio=youtube`, «en el navegador firefox» →
+  la misma búsqueda con `navegador=firefox`, fotos → imagenes, Yarumal → mapas, Photoshop → «no está
+  instalado» dicho por ella; los dos de control no abren nada), 0 «Abriendo X.», 0 copias del
+  informe. Ejemplos: «Listo. Ya está abierto. No me hagas esperar, go-shujin-sama.» (firefox).
+  Las frases de respaldo que salieron fueron por 429 en ráfaga o cortes de red de Groq (el banco usa
+  Groq sin el respaldo ni la espera corta). Resultados: `bancos/resultados/2026-12-01_162*_herramientas_*`
+  (la de las 16:24 tiene la de WhatsApp mal por un fallo del propio banco, ya corregido: dejaba el
+  mensaje repetido en el historial en cada reintento; la de las 16:25 es en ráfaga, sin pausa).
+  Sin medir: el modelo local (4B) y la app entera en el anidado.
+- Un turno que falla (429, red) deja su mensaje de usuario en el historial sin respuesta (pasaba
+  antes también); el filtro del seguimiento ya lo salta. Visto en el banco: con el mismo mensaje
+  repetido 5 veces, el modelo contestó «¿Cuántas veces? Aquí tienes.» sin usar ninguna tool.
 
 **`estado_pc` y `calcular` se quitaron (2026-11-05)**: con las tools en cada turno, el modelo de 4B las
 llamaba sin motivo — "me despidieron del trabajo" → `estado_pc` en 2 de 2, "examen de cálculo" →

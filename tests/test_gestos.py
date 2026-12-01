@@ -70,7 +70,8 @@ for msg, gesto, vale in [
 acciones.registrar_ejecutor_gesto(lambda gid: 0)   # ningún avatar conectado
 comprobar("pantalla" in acciones.hacer_gesto("Asentir"), "sin avatar: lo dice, no finge el gesto")
 acciones.registrar_ejecutor_gesto(lambda gid: 1)
-comprobar("no lo sé hacer" in acciones.hacer_gesto("Bailar el tango"), "un gesto que no existe: lo dice")
+comprobar(acciones.hacer_gesto("Bailar el tango").startswith("NO EXISTE"), "un gesto que no existe: lo dice")
+comprobar(acciones.hacer_gesto("Asentir").startswith("HECHO"), "un gesto que sí existe: lo informa al modelo")
 acciones.fijar_gestos([])
 comprobar("hacer_gesto" not in [t.name for t in acciones.tools_disponibles("escritorio")], "sin gestos, no hay tool")
 
