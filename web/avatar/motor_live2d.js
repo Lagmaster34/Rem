@@ -20,7 +20,7 @@
 //                     "baile": "Music",   (grupo que repite mientras está en modo baile)
 //     "clicVentana": true,   (reacciona a los clics también en el modo ventana)
 //     "reacciones": {"leve": {"caras": ["embarrassed", "love"], "frases": "leveCarinosa", "prob": 0.8, "ms": 2600},
-//                    "molesta": {...}, "enojada": {...}, "enojo": {"frases": "..."}}   (ver escritorio_ui.js)
+//                    "molesta": {...}, "enojada": {...}, "enojo": {"frases": "..."}, "enojoAntes": 1}   (ver escritorio_ui.js)
 //                     "etiquetas": {":special_01": "Magia"}} }   (nombre de cada gesto en el menú)
 // Todo es opcional: la figura (lo que se dibuja en reposo) y la cara (los vértices
 // que se mueven al cerrar los ojos) se MIDEN al cargar; figura/cara de la ficha, en

@@ -194,19 +194,20 @@ function _decir(texto, ms = CONFIG.escritorio.burbujaMs, voz = false) {
 
 function _reaccionarClic(x, y) {
   if (!_prefsAvatar.reacciones) return;
-  // Umbrales: el de enfado sale del panel; el de "molesta", 3/5 de ese.
-  const C = { ...CONFIG.escritorio.clics, enojadaDesde: _prefsAvatar.clicsEnojo,
-              molestaDesde: Math.max(2, Math.round(_prefsAvatar.clicsEnojo * 0.6)) };
+  // Cómo reacciona ESTE modelo (su ficha, motor.reaccionesClic()): por nivel, las caras
+  // (una al azar; repetir una la hace más probable), el grupo de frases de
+  // frases_escritorio.json, la probabilidad de decir algo en un toque leve y cuánto
+  // dura la cara; enojoAntes: se enoja ese número de clics antes que lo del panel.
+  // Sin ficha, lo de siempre.
+  const R = motor.reaccionesClic() ?? {};
+  // Umbrales: el de enfado sale del panel (menos enojoAntes); el de "molesta", 3/5 de ese.
+  const enojadaDesde = Math.max(2, _prefsAvatar.clicsEnojo - (R.enojoAntes ?? 0));
+  const C = { ...CONFIG.escritorio.clics, enojadaDesde, molestaDesde: Math.max(2, Math.round(enojadaDesde * 0.6)) };
   const ahora = performance.now();
   motor.fijarPivote(x, y);
   // Un golpecito: vaivén pequeño alrededor de donde se tocó (solo en el escritorio:
   // la inclinación es de la superficie).
   if (ES_ESCRITORIO) _esc.wz += (x < (_esc.cabezaPx?.x ?? window.innerWidth / 2) ? -1 : 1) * 1.1;
-  // Cómo reacciona ESTE modelo (su ficha, motor.reaccionesClic()): por nivel, las caras
-  // (una al azar; repetir una la hace más probable), el grupo de frases de
-  // frases_escritorio.json, la probabilidad de decir algo en un toque leve y cuánto
-  // dura la cara. Sin ficha, lo de siempre.
-  const R = motor.reaccionesClic() ?? {};
   const caraDe = (nivel, def) => _azar(R[nivel]?.caras?.length ? R[nivel].caras : def);
   const fraseDe = (nivel, def) => _frase(R[nivel]?.frases ?? def) || _frase(def);
   if (ahora < _esc.enojoHasta) { _decir(fraseDe('enojo', 'enojo'), 1500, true); return; }

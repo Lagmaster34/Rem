@@ -75,8 +75,9 @@ baile (botón de la nota, «Bailar» del menú, `/bailar`). Sin él, el Live2D n
 (3-4) y `enojada` (5 o más, el número sale del panel); `enojo` es lo que dice si la
 tocas mientras sigue enojada. `"reacciones"` cambia, por nivel, las caras (una al azar;
 repetir una la hace más probable), el grupo de frases de `frases_escritorio.json`, la
-probabilidad de decir algo en un toque leve y cuánto dura la cara; lo que no diga, como
-siempre. Por ejemplo, una que disimula que le gusta:
+probabilidad de decir algo en un toque leve y cuánto dura la cara; `"enojoAntes": 1` hace
+que se enoje un clic antes que el número del panel (y se moleste antes también); lo que
+no diga, como siempre. Por ejemplo, una que disimula que le gusta:
 
 ```json
 { "clicVentana": true,
