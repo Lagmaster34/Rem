@@ -298,7 +298,7 @@ function crearPanelChat(anf = anfitrionChat(), opciones = {}) {
   // lista. Con un modelo Live2D el chat entiende el nombre del gesto (herramienta
   // hacer_gesto del servidor); con el 3D, solo saludar y bailar.
   function ayudaGestos() {
-    const live2d = /\.model3\.json$/i.test(anf.modeloActivo?.() ?? '');
+    const live2d = /\.(model3\.json|koro\.bin)$/i.test(anf.modeloActivo?.() ?? '');
     return live2d
       ? `También puedes pedírselo por el chat o con la voz: «haz un gesto», «salúdame» o por su nombre («asiente», «ponte las gafas»…).`
       : `También puedes pedirle por el chat o con la voz «salúdame» o «baila».`;

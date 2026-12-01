@@ -48,14 +48,20 @@ def _validar_vrm(v):
     return _validar_ruta_modelo(v, ".vrm")
 
 
+# Modelos del motor Live2D: los de Cubism (.model3.json) y los «koro» (.koro.bin, una
+# marioneta del mismo tipo en un solo archivo, que anima web/avatar/koro.js).
+EXT_LIVE2D = (".model3.json", ".koro.bin")
+
+
 def _validar_live2d(v):
-    """Como _validar_vrm, para el .model3.json de un modelo Live2D (models/live2d/)."""
-    return _validar_ruta_modelo(v, ".model3.json")
+    """Como _validar_vrm, para un modelo del motor Live2D (models/live2d/)."""
+    return _validar_ruta_modelo(v, EXT_LIVE2D)
 
 
 def _validar_ruta_modelo(v, extension):
     if not isinstance(v, str) or not v.lower().endswith(extension) or os.path.isabs(v):
-        raise PreferenciaInvalida(f"modelo inválido: {v!r} (ruta relativa a un {extension})")
+        que = " o ".join(extension) if isinstance(extension, tuple) else extension
+        raise PreferenciaInvalida(f"modelo inválido: {v!r} (ruta relativa a un {que})")
     real = os.path.realpath(os.path.join(config.BASE_DIR, v))
     if os.path.commonpath([real, config.BASE_DIR]) != config.BASE_DIR:
         raise PreferenciaInvalida(f"modelo fuera del proyecto: {v!r}")
@@ -187,7 +193,7 @@ def _rango(nombre, minimo, maximo):
 
 
 def _mapa_modelos(nombre, minimo, maximo):
-    """Validador de {ruta de un modelo (.vrm o .model3.json, relativa): número entre
+    """Validador de {ruta de un modelo (.vrm, .model3.json o .koro.bin, relativa): número entre
     minimo y maximo}, hasta 60 modelos: un valor por modelo (la distancia y el lugar
     de cada uno en el modo ventana)."""
     def validar(v):
@@ -196,7 +202,7 @@ def _mapa_modelos(nombre, minimo, maximo):
         res = {}
         for ruta, x in v.items():
             if not isinstance(ruta, str) or os.path.isabs(ruta) or ".." in ruta.split("/") \
-                    or not ruta.lower().endswith((".vrm", ".model3.json")) or len(ruta) > 300:
+                    or not ruta.lower().endswith((".vrm",) + EXT_LIVE2D) or len(ruta) > 300:
                 raise PreferenciaInvalida(f"{nombre}: modelo inválido {ruta!r}")
             res[ruta] = _numero(x, nombre, minimo, maximo)
         return res

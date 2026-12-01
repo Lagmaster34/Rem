@@ -3,7 +3,9 @@
 // Cumple el mismo contrato window.motor que el 3D (está escrito en la cabecera de
 // motor_vrm.js); la interfaz, el chat y la voz son los mismos.
 //
-// El modelo es el de ?modelo= (un .model3.json de models/live2d/<carpeta>/). Su
+// El modelo es el de ?modelo= (un .model3.json de models/live2d/<carpeta>/, o un
+// .koro.bin: una marioneta del mismo tipo que anima koro.js, el motor propio, con la
+// misma cara que un modelo de pixi-live2d-display; ver koro.js). Su
 // ficha, si existe, es models/live2d/<carpeta>/yoru.json (solo local, como el modelo):
 //   { "titulo": "Mao", "reposo": "Idle",
 //     "figura": {"x":..,"y":..,"w":..,"h":..}, "cara": {"x":..,"y":..,"r":..},
@@ -15,6 +17,7 @@
 //     "movimientos": {"hablar": "SpeakNormal", "hablarPorEmocion": {"happy": ["SpeakHappy"]},
 //                     "escuchar": "Listening", "saludo": "Yes",
 //                     "toques": {"cabeza": "Tap", "cuerpo": ":mtn_02", "molesta": "No"},
+//                     "baile": "Music",   (grupo que repite mientras está en modo baile)
 //                     "etiquetas": {":special_01": "Magia"}} }   (nombre de cada gesto en el menú)
 // Todo es opcional: la figura (lo que se dibuja en reposo) y la cara (los vértices
 // que se mueven al cerrar los ojos) se MIDEN al cargar; figura/cara de la ficha, en
@@ -45,7 +48,8 @@ const _l2d = {
   // Movimientos: referencias {grupo, indice|undefined} resueltas al cargar, los gestos
   // del menú y de /animaciones, y qué está haciendo el cuerpo ahora.
   mov: { reposo: null, hablar: null, hablarPorEmocion: {}, escuchar: null, saludo: null, toques: {},
-         gestos: [], modo: 'reposo', grupoModo: null, finHablaT: 0 },
+         baile: null, bailando: false, gestos: [], modo: 'reposo', grupoModo: null, finHablaT: 0 },
+  koro: /\.koro\.bin$/i.test(MODELO_ACTIVO),
   gestoExpr: null,        // {hasta}: un gesto de expresión puesto (ver _l2dLanzarGesto)
   listoPromesa: null, alListo: null,
   pausado: false,
@@ -75,7 +79,8 @@ const _l2d = {
   const gl = _l2d.app.renderer.gl;
   let core = '?';
   try { const v = Live2DCubismCore.Version.csmGetVersion(); core = `${v >>> 24}.${(v >> 16) & 0xff}.${v & 0xffff}`; } catch {}
-  console.log(`[Live2D] motor: pixi ${PIXI.VERSION}, Cubism Core ${core}, ${gl instanceof WebGL2RenderingContext ? 'WebGL2' : 'WebGL1'}`);
+  console.log(`[Live2D] motor: pixi ${PIXI.VERSION}, ${_l2d.koro ? 'koro (propio)' : `Cubism Core ${core}`}, `
+    + `${gl instanceof WebGL2RenderingContext ? 'WebGL2' : 'WebGL1'}, stencil ${gl.getContextAttributes()?.stencil ? 'sí' : 'no'}`);
   _l2d.app.ticker.add(() => cicloDeFrame(_l2dFrame, _l2dDescartar));
 })();
 
@@ -100,7 +105,9 @@ async function _l2dCargar(intento = 1) {
   try {
     _l2d.ficha = await _l2dFicha();
     const t0 = performance.now();
-    const m = await PIXI.live2d.Live2DModel.from(url, { autoHitTest: false, autoFocus: false, ticker: _l2d.app.ticker });
+    const m = _l2d.koro
+      ? await Koro.desdePixi(url, { ticker: _l2d.app.ticker, ficha: _l2d.ficha })
+      : await PIXI.live2d.Live2DModel.from(url, { autoHitTest: false, autoFocus: false, ticker: _l2d.app.ticker });
     _l2d.modelo = m;
     m.visible = false;   // hasta el primer encuadre (sin un frame mal colocado)
     _l2d.cuerpo.addChild(m);
@@ -478,7 +485,11 @@ function _l2dPrepararMovimientos(json) {
     const solo = defs[g].length === 1;
     defs[g].forEach((d, i) => {
       const id = solo ? g : `${g}:${_l2dNombreMov(d)}`, etiqueta = _l2dEtiquetaMov(g, d, solo);
-      if (d.File ?? d.file) { mv.gestos.push({ id, ref: { grupo: g, indice: i }, etiqueta }); return; }
+      if (d.File ?? d.file) {
+        // Un grupo puede repetir un movimiento (para que salga más a menudo): un gesto.
+        if (!mv.gestos.some(x => x.id === id)) mv.gestos.push({ id, ref: { grupo: g, indice: i }, etiqueta });
+        return;
+      }
       // Sin archivo: entradas del formato extendido del visor que solo ponen una
       // expresión (cyrene: gafas de sol, ojos de estrella...). Un gesto de expresión,
       // una vez por expresión; las que no ponen ninguna se descartan.
@@ -497,11 +508,12 @@ function _l2dPrepararMovimientos(json) {
     cuerpo: T.cuerpo !== undefined ? _l2dRefsMov(T.cuerpo, 'ficha toques.cuerpo') : buscar(P.tocarCuerpo),
     molesta: T.molesta !== undefined ? _l2dRefsMov(T.molesta, 'ficha toques.molesta') : null,
   };
+  mv.baile = F.baile !== undefined ? _l2dRefsMov(F.baile, 'ficha baile') : null;
   const txt = r => (r ? r.map(x => x.grupo + (x.indice != null ? ':' + _l2dNombreMov(defs[x.grupo][x.indice]) : '')).join('|') : '—');
   const pe = Object.entries(mv.hablarPorEmocion).filter(([, r]) => r).map(([e, r]) => `${e}=${txt(r)}`).join(' ');
   return `hablar ${txt(mv.hablar)}${pe ? ` (${pe})` : ''}, escuchar ${txt(mv.escuchar)}, saludo ${txt(mv.saludo)}, `
     + `toques cabeza ${txt(mv.toques.cabeza)} cuerpo ${txt(mv.toques.cuerpo)} molesta ${txt(mv.toques.molesta)}, `
-    + `${mv.gestos.length} gestos (${mv.gestos.map(g => g.etiqueta).join(', ') || '—'})`;
+    + `baile ${txt(mv.baile)}, ${mv.gestos.length} gestos (${mv.gestos.map(g => g.etiqueta).join(', ') || '—'})`;
 }
 
 // Un gesto del catálogo (menú, /animaciones, chat): movimiento o expresión.
@@ -550,6 +562,7 @@ function _l2dMovimientos() {
   if (hablando) mv.finHablaT = ahora + CONFIG.live2d.movimientos.finHablaS * 1000;
   let quiere = 'reposo', refs = null;
   if (estado === 'listening' && mv.escuchar) { quiere = 'escuchar'; refs = mv.escuchar; }
+  else if (mv.bailando && mv.baile) { quiere = 'baile'; refs = mv.baile; }
   else if ((hablando || ahora < mv.finHablaT) && (mv.hablar || Object.values(mv.hablarPorEmocion).some(Boolean))) {
     const emo = _l2d.emocion?.nombre;
     refs = (emo && mv.hablarPorEmocion[emo]) || mv.hablar;
@@ -609,6 +622,7 @@ function _l2dToque(x, y, nivel) {
     if (c && Math.hypot(x - c.x, y - c.y) < c.r) zona = 'cabeza';
   }
   const refs = (nivel !== 'leve' && T.molesta) || T[zona];
+  _l2d.modelo.internalModel.estimulo?.toque(x < (_l2dCaraEnPantalla()?.x ?? x) ? -1 : 1);
   console.log(`[Live2D] toque en ${zona}${zonas?.length ? ` (${zonas.join(', ')})` : ''}, ${nivel}`);
   if (refs) _l2dGesto(refs, `toque ${zona}`);
 }
@@ -837,7 +851,9 @@ function _l2dAntesDeActualizar() {
     }
   }
   if (ES_ESCRITORIO && _l2d.param.cuerpoZ && _esc.tz) {
-    core.addParameterValueById(_l2d.param.cuerpoZ, clamp(_esc.tz * CONFIG.live2d.ladeoCuerpo, -10, 10));
+    // drag_follow del ajuste del autor (modelos koro): cuánto acompaña el cuerpo al arrastre.
+    const k = _l2d.modelo.internalModel.estimulo?.arrastre ?? 1;
+    core.addParameterValueById(_l2d.param.cuerpoZ, clamp(_esc.tz * CONFIG.live2d.ladeoCuerpo * k, -10, 10));
   }
 }
 
@@ -897,8 +913,13 @@ window.motor = {
   cara(nombre, hasta) { _l2d.emocion = { nombre, hasta }; },
   caraActual: () => _l2d.emocion,
   // Gestos: los movimientos del modelo que no son de reposo, hablar ni escuchar.
-  bailando: () => false,
-  setBaile(on) { if (on) window.__remChat?.onSistema?.('El modelo Live2D no tiene bailes.'); },
+  bailando: () => _l2d.mov.bailando,
+  setBaile(on) {
+    if (on && !_l2d.mov.baile) { window.__remChat?.onSistema?.('Este modelo Live2D no tiene bailes.'); return; }
+    _l2d.mov.bailando = !!on;
+    console.log(`[Live2D] modo baile ${on ? 'ON' : 'OFF'}`);
+    window.__remChat?.onModoBaile?.(_l2d.mov.bailando);
+  },
   saludar() {
     if (!_l2dGesto(_l2d.mov.saludo, 'saludar')) motor.gestoAlAzar();
   },

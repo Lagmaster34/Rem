@@ -95,6 +95,13 @@ comprueba la regla de arriba y que los dos motores publiquen las mismas claves.
 | `l2d_escena.js` | Solo ventana: el cuarto pintado detrás (dos `<div>` con los fondos, cover, noche/atardecer, fundido, parallax); `aPantalla(u, v)` para colocar la figura |
 | `motor_live2d.js` | `window.motor` del Live2D: carga con reintentos y ficha (`models/live2d/<carpeta>/yoru.json`), figura y cara MEDIDAS al cargar (la cara: vértices que se mueven al cerrar los ojos), encuadre (ventana pisando el cuarto, escritorio entero, fijado a medio cuerpo), parpadeo propio si el modelo no tiene grupo EyeBlink, mirada al cursor, inclinación al arrastrar, región de clic por los píxeles que se ven, boca con el timeline de visemas (vocales o abrir + forma) emociones por la ficha (expresión del modelo o cara por parámetros) y movimientos por la ficha (hablar según la emoción, escuchar, gestos, toques por zona) |
 
+**Modelos koro** (`?motor=live2d` con un `.koro.bin`; el cargador elige la lista `koro`, sin el
+Cubism Core ni pixi-live2d-display):
+
+| Archivo | Qué tiene |
+|---|---|
+| `koro.js` | Motor propio para marionetas 2D por piezas en un solo archivo (`.koro.bin`: los datos de un moc3 de Cubism 4.2 en JSON + un binario codificado "s4d8"): parámetros y keyforms, deformadores warp/rotación encadenados, blend shapes, glue, física (formato physics3), movimientos (motion3), expresiones y el dibujo en WebGL con máscaras por stencil. `Koro.desdePixi()` devuelve un objeto de pixi con la misma cara que un modelo de pixi-live2d-display, así que `motor_live2d.js` lo usa sin saber la diferencia (además de `l2d_escena.js` y `motor_live2d.js`) |
+
 El modo escritorio (`?modo=escritorio`, `&fijo=1` fijado en la esquina; `?modo=overlay` es un
 alias de fijado) usa esta misma página con `escritorio_ui.js` en vez del panel; ver "Modo
 escritorio" y "Lanzador Yoru y escritorio fijado" en CLAUDE.md.

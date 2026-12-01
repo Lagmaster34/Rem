@@ -3,6 +3,7 @@
 ## ⚠ Fase 2 en curso: ver "Nota de traspaso — fase 2" al final (estado y PENDIENTES en orden) y `notas_fase2/README.md`
 Etapas 2, 4 y 5 hechas y commiteadas (2026-11-06): modo escritorio, ajustes y temas, micrófono.
 Pendientes 1 y 3 de la nota hechos (2026-11-07 y 2026-11-10); el 2 queda sin decidir (falta grabar con la voz de Esteban); lo siguiente es el 4 (opcional) o el 5.
+**2026-11-30**: modelos Live2D sin `.moc3` (`.koro.bin`) con un motor propio, `web/avatar/koro.js`: ver "Motor koro".
 **2026-11-29**: segunda voz, **Megumin**, con un convertidor RVC en ONNX (sin torch): ver "Segunda voz: Megumin".
 **2026-11-10**: el modo overlay se fusionó con el de escritorio («Fijar en la esquina», en vivo) y
 hay un solo lanzador, «Yoru», que abre el último modo; menú del clic derecho en todos los modos. Ver "Lanzador Yoru y
@@ -184,6 +185,46 @@ ventana y en escritorio.
   'hl.monitor({ output = "WAYLAND-1", disabled = true })'`, y capturar con `grim -o
   YORUPRUEBA`. **Nunca capturar un rectángulo de la pantalla real**: ahí puede haber
   cualquier cosa de Esteban (pasó una vez; se borró).
+
+## Motor koro: modelos Live2D sin .moc3 (2026-11-30, rama `feat/voz-megumin`)
+Pedido de Esteban: un segundo modelo privado (no nombrarlo en nada versionado, como el otro) que
+viene en un `.koro.bin` y «usa un motor propio»: una marioneta por piezas como las de Live2D. Es
+el contenido de un moc3 de Cubism 4.2 pasado a JSON + binario, así que el Cubism Core no lo carga.
+**`web/avatar/koro.js`** lo hace todo, escrito aquí (ver su cabecera): contenedor (uint32 + JSON
+índice + archivos; el binario va "s4d8" = bytes en 4 planos con diferencias de paso 2),
+keyforms multilineales (la primera ligadura varía más rápido), warps (bilineal; fuera de la
+rejilla, celda virtual hasta 2 celdas y luego la afín de las esquinas), rotaciones (origen por
+el padre, ángulo = keyform + `base_angle` + lo que gira el padre en ese punto, escala
+acumulada: la de un warp es la de su padre), blend shapes (el `target` de un warp cuenta solo
+los warps), glue, física physics3, motion3, expresiones, y dibujo WebGL con alfa premultiplicado
+y máscaras por stencil. `Koro.desdePixi()` le pone la cara de un modelo de pixi-live2d-display
+y **`motor_live2d.js` lo trata como a cualquier Live2D** (ficha, boca, emociones, movimientos,
+toques, región de clic, encuadre). El cargador (`web/rem_avatar.html`) elige la lista `koro`
+(pixi + koro.js, sin Cubism Core) si el modelo acaba en `.koro.bin`; preferencias, listado y
+chat aceptan la extensión.
+- **Convenciones medidas con capturas** (Firefox sin ventana, perfil aparte, banco fuera del
+  repo): el espacio raíz va con **Y hacia abajo** (px = origen + unidades × ppu); las UV sin
+  invertir; sin `base_angle` las cadenas «colgantes» salían hacia arriba; el signo de la
+  corrección de giro, comprobado inclinando el cuerpo al máximo. Tres fallos encontrados así:
+  texturas como `ImageBitmap` ignoran `UNPACK_PREMULTIPLY_ALPHA_WEBGL` (bordes blancos, las
+  sombras en multiplicar aclaraban: se cargan como `<img>`); el orden de dibujo hay que
+  **redondearlo a entero** (con 499,9999 / 500,0001 los empates se rompían y el pelo de atrás
+  tapaba el pecho en mitad de un movimiento); y el índice de los blend shapes de warps.
+- **Todo lo del archivo se usa** (pedido de Esteban): los 15 grupos de movimientos, las 9
+  expresiones, la física, el ajuste del autor (topes de parámetros, velocidad 0,9, `tap_shock`
+  = sacudida al tocarla, `drag_follow` = cuánto sigue al arrastre; `internalModel.estimulo`,
+  opcional para el motor). Ficha local: reposo `Idle`, hablar `Speaking`, por emoción los
+  `Mood:*`, escuchar un movimiento de `Chat`, saludo `Greeting`, y lo que sobra son gestos con
+  nombre en castellano. Nuevo para cualquier Live2D: `movimientos.baile` (grupo que repite en
+  modo baile) y gestos sin duplicados (un grupo puede repetir un movimiento).
+- **Medido**: carga 1,1 s en la app; deformación ~1,8 ms/frame en Node; 10 min simulados
+  (cambios de movimiento, foco y tirones de 0,25 s) sin NaN ni piezas fuera del lienzo. En la
+  app (anidado, entorno aislado, audio a un sumidero nulo, Eco): ventana y escritorio a 56-60
+  fps con 0 errores, boca con la voz (cerrada el 11 % de los frames), gesto, expresión, baile
+  y región de clic por píxeles (83 cajas). No probado: clics reales (toques), fijado en la
+  esquina y las emociones con el chat de verdad (Eco no pasa la etiqueta).
+- `tests/test_koro.py`: un `.koro.bin` de juguete con posiciones calculadas a mano (necesita
+  `node`; sin él solo avisa).
 
 ## Escena pintada del modo ventana (2026-11-21, rama `feat/escena-ghibli`)
 El modo **ventana** cambió entero de aspecto; el escritorio no se tocó. Detalle, decisiones y

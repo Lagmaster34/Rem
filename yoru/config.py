@@ -81,7 +81,7 @@ def leer_motor_avatar() -> str:
 
 
 def leer_modelo_live2d() -> str:
-    """Ruta (relativa a la raíz) del .model3.json del modelo Live2D:
+    """Ruta (relativa a la raíz) del modelo Live2D (.model3.json o .koro.bin):
     modelo.live2d del panel o config.toml [avatar].modelo_live2d."""
     from yoru import preferencias
     return preferencias.obtener("modelo")["live2d"]

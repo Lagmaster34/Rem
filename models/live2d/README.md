@@ -67,6 +67,20 @@ Para ver qué es cada expresión de un modelo con nombres genéricos (`exp_01`�
 abierta en Live2D: `bench_chat.py` → `clip exp:exp_01` la pone tal cual (`clip exp:`
 la quita), y `clip param:ParamBrowLY=1` fija un parámetro (`clip param:` los suelta).
 
+**Baile** (`"movimientos": {"baile": "Music"}`): el grupo que repite mientras está en modo
+baile (botón de la nota, «Bailar» del menú, `/bailar`). Sin él, el Live2D no baila.
+
+**Modelos koro** (`<carpeta>/<nombre>.koro.bin`): una marioneta del mismo tipo que las de
+Live2D en un solo archivo (esqueleto, física, movimientos, expresiones, texturas y el ajuste
+del autor), sin `.moc3`; la anima el motor propio `web/avatar/koro.js` dentro del mismo modo
+Live2D, con la misma ficha. Si la carpeta tiene un `.model3.json`, gana ese. Lo que el
+archivo trae se usa entero: sus grupos de movimientos con sus nombres (`Idle`, `Mood:happy`…;
+un movimiento se nombra por su archivo sin el personaje ni la extensión, p. ej.
+`"Chat:chat_02_listen_tilt"`), sus expresiones, su física, y su ajuste (topes de parámetros,
+velocidad de los movimientos, sacudida al tocarla y cuánto sigue al arrastre). Opcional en la
+ficha: `"koro": {"grupos": {"Mio": ["nombre", …]}, "quitar": ["Grupo"], "respirar": false}`
+para armar grupos propios, no ofrecer alguno o quitar la respiración automática.
+
 **Mayúsculas en las rutas.** Linux distingue mayúsculas: el `model3.json` de
 mao_pro pide `expressions/…`, y la copia descargada traía la carpeta como
 `Expressions/`; las expresiones no cargaban (404) hasta renombrarla. Si un modelo

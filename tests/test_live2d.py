@@ -67,7 +67,7 @@ finally:
 html = open(os.path.join(RAIZ, "web", "rem_avatar.html"), encoding="utf-8").read()
 bloque = re.search(r"const MOTORES = \{(.*?)\n  \};", html, re.S).group(1)
 motores = {m: re.findall(r"'([^']+)'", lista) for m, lista in re.findall(r"(\w+): \[(.*?)\]", bloque, re.S)}
-comprobar(set(motores) == {"vrm", "live2d"}, f"el cargador conoce los dos motores: {sorted(motores)}")
+comprobar(set(motores) == {"vrm", "live2d", "koro"}, f"el cargador conoce los motores (koro = Live2D con un .koro.bin): {sorted(motores)}")
 del_motor = set()
 for m, lista in motores.items():
     for e in lista:

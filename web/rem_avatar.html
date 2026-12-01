@@ -91,8 +91,13 @@
     // El Cubism Core no va en git (licencia de Live2D): ver vendor/README.md.
     live2d: ['/vendor/live2d/live2dcubismcore.min.js', 'l2d_previo.js', '/vendor/pixi/pixi.min.js',
              '/vendor/pixi/pixi-live2d-display-cubism4.min.js', 'l2d_parches.js', 'l2d_escena.js', 'motor_live2d.js'],
+    // El mismo motor Live2D con un modelo .koro.bin: lo anima koro.js (propio), sin el
+    // Cubism Core ni pixi-live2d-display.
+    koro: ['/vendor/pixi/pixi.min.js', 'koro.js', 'l2d_escena.js', 'motor_live2d.js'],
   };
-  const m = new URLSearchParams(location.search).get('motor') === 'live2d' ? 'live2d' : 'vrm';
+  const q = new URLSearchParams(location.search);
+  let m = q.get('motor') === 'live2d' ? 'live2d' : 'vrm';
+  if (m === 'live2d' && /\.koro\.bin$/i.test(q.get('modelo') ?? '')) m = 'koro';
   for (const e of MOTORES[m]) {
     const modulo = e.startsWith('module:'), ruta = modulo ? e.slice(7) : e;
     const src = ruta.startsWith('/') ? ruta : `/web/avatar/${ruta}`;
