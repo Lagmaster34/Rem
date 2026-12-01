@@ -546,7 +546,7 @@ def pide_herramientas(texto_usuario: str, disparadores: list[str]) -> str | None
 # caso; sin ejemplo no copió pero juzgó o reinterpretó 8 de 12, 2026-11-05).
 _INSTRUCCION_MODO_SERIO = (
     "[Modo serio: esto le duele de verdad. Contesta en una o dos frases sencillas, "
-    "sin burla ni jerga y sin llamarlo go-shujin-sama. Nombra lo que pasó tal como él lo "
+    "sin burla ni jerga y sin llamarlo Amo (si lo nombras, por su nombre). Nombra lo que pasó tal como él lo "
     "cuenta, quédate a su lado y, como mucho, hazle una pregunta.{ejemplo}{glosa}]")
 EJEMPLOS_MODO_SERIO = {
     "muerte":  "…Lo siento mucho. Perder a alguien duele de verdad. ¿Quieres contarme de esa persona?",

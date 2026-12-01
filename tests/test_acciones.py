@@ -190,7 +190,7 @@ def turno(sesion, texto):
 
 # 1) La tool se ejecuta y el modelo cuenta el resultado.
 m = ModeloFalso([("buscar_en_internet", {"consulta": "aprender japonés", "sitio": "youtube"}),
-                 "…Ahí tienes tus videos, go-shujin-sama."])
+                 "…Ahí tienes tus videos, Amo."])
 s = Sesion(m)
 ejecutadas.clear()
 texto, dicho = turno(s, "Búscame un video en youtube sobre aprender japonés")
@@ -200,7 +200,7 @@ segunda = m.recibido[1][0]
 comprobar(segunda[-1].role == "tool" and segunda[-1].content.startswith("HECHO")
           and segunda[-2].tool_calls and segunda[-2].tool_calls[0].name == "buscar_en_internet",
           "la segunda llamada lleva la tool call y su resultado")
-comprobar(texto == dicho == "…Ahí tienes tus videos, go-shujin-sama.", f"responde el modelo, no una frase fija: {texto!r}")
+comprobar(texto == dicho == "…Ahí tienes tus videos, Amo.", f"responde el modelo, no una frase fija: {texto!r}")
 comprobar([x.role for x in s.historial] == ["user", "assistant"] and s.historial[-1].content == texto,
           "el historial guarda solo el texto final")
 comprobar(s.tools_turno_anterior, "el turno queda marcado como de herramientas")

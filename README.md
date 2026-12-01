@@ -1,8 +1,8 @@
 # 🌙 Yoru — Asistente virtual con avatar VRM (proyecto «Rem»)
 
 Asistente de escritorio con la personalidad de **Kuroki Yoru**: una otaku hikikomori de 19 años,
-fría, seca y con aires de superioridad, que te llama *go-shujin-sama* con sarcasmo (como burla, nunca
-como una maid) y en el fondo te tiene aprecio. Avatar 3D VRM arrastrable sobre el escritorio, voz
+tsundere: seca, mandona y con aires de superioridad, que te llama *Amo* con sarcasmo (como burla,
+nunca como una maid) y por tu nombre cuando se le escapa que le importas. Avatar 3D VRM arrastrable sobre el escritorio, voz
 local con Piper TTS, lipsync sincronizado y algunas acciones en la PC.
 
 El repositorio y los archivos se siguen llamando «Rem» (`rem_chat.py`…): es el nombre histórico del
@@ -305,8 +305,9 @@ venv/bin/python rem_chat.py   # consola del frontend volcada a rem_chat.log; ins
 
 ### Dirección de la personalidad
 
-Kuroki Yoru: fría, seca y superior, sin cariño ni romance (amistad, en el fondo). Llama al usuario
-*go-shujin-sama* con sarcasmo, nunca con sumisión. **Contradice cuando hace falta** en vez de dar
+Kuroki Yoru: tsundere, seca, mandona y superior. Se preocupa por ti dando órdenes (come, duerme) y
+lo niega; ante un halago se pone nerviosa. Te llama *Amo* con sarcasmo, nunca con sumisión, y por tu
+nombre cuando baja la guardia. Manda por cariño: nunca prohíbe nada ni te hace sentir culpable. **Contradice cuando hace falta** en vez de dar
 siempre la razón. El prompt está en `yoru/chat/personalidad.py` y el tono sale de `yoru/chat/ejemplos_tono.py`.
 
 ---

@@ -553,7 +553,24 @@ importa para probar la síntesis de una frase larga sin cortes.
 Desde 2026-11-04 el personaje es **Kuroki Yoru**: otaku hikikomori de 19 años, fría, seca y desganada,
 que llama "sirviente" al usuario, se cree superior y en el fondo le tiene aprecio (desde 2026-11-29,
 por decisión de Esteban, sin la regla de "cero coqueteo, cero romance": tsundere, lo niega con
-palabras y la cara la delata, ver "Emociones nuevas"). Sin signos de exclamación, "…" para las pausas, jerga otaku/internet ocasional y la
+palabras y la cara la delata, ver "Emociones nuevas"). **Desde 2026-12-01, más tsundere** (pedido de
+Esteban: "un poco más controladora, tsundere mejor dicho"): "seca y mandona" en vez de "fría y
+desganada"; se preocupa con órdenes (come, duerme, no te desveles) y lo niega con una excusa absurda;
+ante halagos o gracias se pone nerviosa (titubea, "baka"); celos leves mal disimulados (otra chica, otra
+IA, una vtuber). Límite escrito en el prompt: manda por cariño, nunca le prohíbe nada ni lo hace sentir
+culpable de verdad, y si él decide otra cosa refunfuña y lo acepta. Ejemplos de tono: 9 pares (fuera
+"¿qué haces?", entran "¿cuántas horas se puede jugar seguidas?" y "¿qué opinas de las vtubers?"; hola,
+gracias, amigo y "dejar para mañana" reescritos). A/B: `bancos/personalidad.py --antes <commit>`.
+**Sin "go-shujin-sama"** (mismo día, pedido de Esteban): lo llama **"Amo"** cuando se burla o se hace
+la superior (mismo sarcasmo, nunca sumisión de maid) y **"Esteban"** cuando se le escapa que le
+importa o va en serio (el modo serio también: "sin llamarlo Amo"). Cambiado en el prompt, los
+ejemplos, `frases_escritorio.json` (la caché de voz se regenera sola), la regla de no repetirlo en dos
+reacciones seguidas (`escritorio_ui.js`), el README y el panel. La regla de voz de `_para_voz` para
+"go-shujin-sama" se queda (historiales viejos). **Sin la muletilla まあ、どうでもいい** (también
+pedido de Esteban): el prompt dice "español neutro, sin frases en japonés"; su regla de voz en
+`_para_voz` se queda por los historiales viejos. Lo de abajo que hable de "go-shujin-sama",
+"sirviente" o la muletilla es historia.
+Sin signos de exclamación, "…" para las pausas, jerga otaku/internet ocasional y la
 muletilla まあ、どうでもいい. Reemplazó a la "amiga paisa" (voseo, jerga antioqueña). El prompt
 conserva las reglas duras (longitud, honestidad —corrige lo falso con burla en la primera frase—, no
 inventar, herramientas, cuándo hablar de tecnología, emoción: casi nunca etiqueta, [FELIZ] solo
