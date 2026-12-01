@@ -223,6 +223,16 @@ chat aceptan la extensión.
   fps con 0 errores, boca con la voz (cerrada el 11 % de los frames), gesto, expresión, baile
   y región de clic por píxeles (83 cajas). No probado: clics reales (toques), fijado en la
   esquina y las emociones con el chat de verdad (Eco no pasa la etiqueta).
+- **Toques también en la ventana y reacción por modelo** (2026-11-30, pedidos de Esteban): con
+  `"clicVentana": true` en la ficha, la ventana reacciona a los clics sobre la silueta
+  (`motor.cajasCuerpo()`) con la misma lógica que el escritorio (`reaccionarClicVentana`, en
+  `escritorio_ui.js`); la frase sale en una nube (con voz, la pone el audio al sonar). Y
+  `"reacciones"` cambia caras y frases por nivel (contrato nuevo: `clicEnVentana()`,
+  `reaccionesClic()`; el 3D, `false`/`null`). Los dos modelos privados lo usan; uno «cariñoso
+  que disimula» (sonrojo / enamorada, frases `leveCarinosa`/`molestaCarinosa` nuevas en
+  `frases_escritorio.json`, asiente; a los 3-4 clics niega nerviosa; a los 5, enojo normal).
+  Frases revisadas con `phonemize`: «Hmph»/«Mmh» las deletreaba y un «…» en mitad de la frase
+  pega las palabras. Sin probar con clics reales (el Yoru de Esteban estaba abierto).
 - `tests/test_koro.py`: un `.koro.bin` de juguete con posiciones calculadas a mano (necesita
   `node`; sin él solo avisa).
 

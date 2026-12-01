@@ -166,19 +166,30 @@ function actualizarEscritorioInterfaz() {
 // ═══════════════════════════════════════════════════
 // REACCIONES
 // ═══════════════════════════════════════════════════
+// Desde el modo ventana (ui_ventana.js): un clic sobre el personaje, con la voz
+// como la tenga la ventana, y las preferencias de la pestaña Avatar del panel.
+function reaccionarClicVentana(x, y, vozActiva) {
+  _esc.vozActiva = !!vozActiva;
+  _reaccionarClic(x, y);
+}
+function aplicarPrefsAvatar(v) { _prefsAvatar = { ..._prefsAvatar, ...v }; }
+
 // Cara de una emoción durante `ms` (el director la pinta, ver _caraObjetivo).
 function _caraUnRato(nombre, ms) { motor.cara(nombre, performance.now() + ms); }
 
 // Burbuja; con voz=true además se pide decirla en voz alta (frase fija ya
 // sintetizada). Si ya está hablando no se pide: una reacción nunca corta una
 // respuesta (el servidor lo vuelve a comprobar, y también la voz apagada y el
-// micrófono abierto).
+// micrófono abierto). En la ventana (clics con motor.clicEnVentana()) no hay
+// burbuja: la frase sale en una nube junto a la cabeza; con voz, la pone la propia
+// voz al sonar (ui_ventana.js, alSonarAudio), así que solo se pone aquí sin voz.
 function _decir(texto, ms = CONFIG.escritorio.burbujaMs, voz = false) {
   if (!texto) return;
-  _esc.burbuja = { texto, hasta: performance.now() + ms };
-  if (voz && _prefsAvatar.frasesVoz && _esc.vozActiva && !hayVozSonando() && /\p{L}/u.test(texto) && _ws?.readyState === WebSocket.OPEN) {
-    _ws.send(JSON.stringify({ tipo: 'decir_frase', texto }));
-  }
+  const conVoz = voz && _prefsAvatar.frasesVoz && _esc.vozActiva && !hayVozSonando() && /\p{L}/u.test(texto)
+    && _ws?.readyState === WebSocket.OPEN;
+  if (conVoz) _ws.send(JSON.stringify({ tipo: 'decir_frase', texto }));
+  if (ES_ESCRITORIO) _esc.burbuja = { texto, hasta: performance.now() + ms };
+  else if (!conVoz) window.__remNubes?.reaccion?.(texto, ms);
 }
 
 function _reaccionarClic(x, y) {
@@ -188,9 +199,17 @@ function _reaccionarClic(x, y) {
               molestaDesde: Math.max(2, Math.round(_prefsAvatar.clicsEnojo * 0.6)) };
   const ahora = performance.now();
   motor.fijarPivote(x, y);
-  // Un golpecito: vaivén pequeño alrededor de donde se tocó.
-  _esc.wz += (x < (_esc.cabezaPx?.x ?? window.innerWidth / 2) ? -1 : 1) * 1.1;
-  if (ahora < _esc.enojoHasta) { _decir(_frase('enojo'), 1500, true); return; }
+  // Un golpecito: vaivén pequeño alrededor de donde se tocó (solo en el escritorio:
+  // la inclinación es de la superficie).
+  if (ES_ESCRITORIO) _esc.wz += (x < (_esc.cabezaPx?.x ?? window.innerWidth / 2) ? -1 : 1) * 1.1;
+  // Cómo reacciona ESTE modelo (su ficha, motor.reaccionesClic()): por nivel, las caras
+  // (una al azar; repetir una la hace más probable), el grupo de frases de
+  // frases_escritorio.json, la probabilidad de decir algo en un toque leve y cuánto
+  // dura la cara. Sin ficha, lo de siempre.
+  const R = motor.reaccionesClic() ?? {};
+  const caraDe = (nivel, def) => _azar(R[nivel]?.caras?.length ? R[nivel].caras : def);
+  const fraseDe = (nivel, def) => _frase(R[nivel]?.frases ?? def) || _frase(def);
+  if (ahora < _esc.enojoHasta) { _decir(fraseDe('enojo', 'enojo'), 1500, true); return; }
   _esc.clics = _esc.clics.filter(t => ahora - t < C.ventanaS * 1000);
   _esc.clics.push(ahora);
   const n = _esc.clics.length;
@@ -198,17 +217,18 @@ function _reaccionarClic(x, y) {
   if (n >= C.enojadaDesde) {
     _esc.clics = [];
     _esc.enojoHasta = ahora + C.enojoS * 1000;
-    motor.emocion('angry');                  // cara + su clip (con su enfriamiento)
-    motor.cara('angry', _esc.enojoHasta);
-    _decir(_frase('enojada'), 3500, true);
+    const cara = caraDe('enojada', ['angry']);
+    motor.emocion(cara);                     // cara + su clip (con su enfriamiento)
+    motor.cara(cara, _esc.enojoHasta);
+    _decir(fraseDe('enojada', 'enojada'), 3500, true);
     motor.toque(x, y, 'enojada');
   } else if (n >= C.molestaDesde) {
-    _caraUnRato('angry', 1800);
-    _decir(_frase('molesta'), undefined, true);
+    _caraUnRato(caraDe('molesta', ['angry']), R.molesta?.ms ?? 1800);
+    _decir(fraseDe('molesta', 'molesta'), undefined, true);
     motor.toque(x, y, 'molesta');
   } else {
-    _caraUnRato(_azar(['surprised', 'happy']), 1300);
-    if (Math.random() < 0.45) _decir(_frase('leve'), undefined, true);
+    _caraUnRato(caraDe('leve', ['surprised', 'happy']), R.leve?.ms ?? 1300);
+    if (Math.random() < (R.leve?.prob ?? 0.45)) _decir(fraseDe('leve', 'leve'), undefined, true);
     motor.toque(x, y, 'leve');
   }
 }

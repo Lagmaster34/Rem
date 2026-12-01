@@ -64,5 +64,21 @@
   "avisoSttFalla": [
     "No te entendí. Repite.",
     "…Se me perdió lo que dijiste. Otra vez."
+  ],
+  "leveCarinosa": [
+    "¿Qué, qué haces? …No es que me guste.",
+    "…Bah. Puedes seguir. Un poco.",
+    "No me toques así. Baka.",
+    "…No te emociones. Solo lo tolero.",
+    "¿Otra vez? …Bueno, si insistes.",
+    "No estoy sonrojada. Es el brillo del monitor.",
+    "…Lo permito. Solo esta vez, go-shujin-sama.",
+    "Ejem. Digo, ¿qué quieres?"
+  ],
+  "molestaCarinosa": [
+    "Ya, ya. Me vas a despeinar.",
+    "Suficiente. Me estás poniendo nerviosa.",
+    "Para un poco, tonto.",
+    "…Si sigues así me voy a enojar. Creo."
   ]
 }

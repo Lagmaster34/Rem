@@ -70,6 +70,20 @@ la quita), y `clip param:ParamBrowLY=1` fija un parámetro (`clip param:` los su
 **Baile** (`"movimientos": {"baile": "Music"}`): el grupo que repite mientras está en modo
 baile (botón de la nota, «Bailar» del menú, `/bailar`). Sin él, el Live2D no baila.
 
+**Toques** (los clics sobre ella; en el escritorio siempre, en la ventana solo con
+`"clicVentana": true`). Cuenta los clics de los últimos 4 s: `leve` (1-2), `molesta`
+(3-4) y `enojada` (5 o más, el número sale del panel); `enojo` es lo que dice si la
+tocas mientras sigue enojada. `"reacciones"` cambia, por nivel, las caras (una al azar;
+repetir una la hace más probable), el grupo de frases de `frases_escritorio.json`, la
+probabilidad de decir algo en un toque leve y cuánto dura la cara; lo que no diga, como
+siempre. Por ejemplo, una que disimula que le gusta:
+
+```json
+{ "clicVentana": true,
+  "reacciones": { "leve": { "caras": ["embarrassed", "embarrassed", "love"], "frases": "leveCarinosa", "prob": 0.8, "ms": 2600 },
+                  "molesta": { "caras": ["embarrassed"], "frases": "molestaCarinosa", "ms": 2200 } } }
+```
+
 **Modelos koro** (`<carpeta>/<nombre>.koro.bin`): una marioneta del mismo tipo que las de
 Live2D en un solo archivo (esqueleto, física, movimientos, expresiones, texturas y el ajuste
 del autor), sin `.moc3`; la anima el motor propio `web/avatar/koro.js` dentro del mismo modo

@@ -250,7 +250,20 @@ function crearUiVentana() {
   // supondría la voz activa y las nubes esperarían un audio que no va a llegar.
   window.__remPrefs = (seccion, v) => {
     if (seccion === 'voz' && typeof v?.activa === 'boolean') window.__remChat.onVozActual(v.activa);
+    else if (seccion === 'avatar' && v) aplicarPrefsAvatar(v);   // reacciones a los clics (escritorio_ui.js)
   };
+
+  // Clics sobre el personaje, si su modelo lo pide (motor.clicEnVentana(), la ficha):
+  // la misma reacción que en el escritorio (cara, frase, movimiento según dónde,
+  // enfado si se insiste). Solo cuenta lo que se ve de él (motor.cajasCuerpo(), la
+  // silueta por píxeles), no el cuarto ni la interfaz de encima.
+  document.addEventListener('click', e => {
+    if (e.button !== 0 || e.target?.tagName !== 'CANVAS' || !motor.clicEnVentana()) return;
+    const { cajas } = motor.cajasCuerpo();
+    const x = e.clientX, y = e.clientY;
+    if (!cajas.some(([cx, cy, w, h]) => x >= cx && x < cx + w && y >= cy && y < cy + h)) return;
+    reaccionarClicVentana(x, y, ctrl.voz());
+  });
 
   pintarModo(); pintarVoz(); pintarBaile(motor.bailando()); pintarEscena();
   $input.blur();   // crearPanelChat enfoca el input: la burbuja arranca cerrada
@@ -362,6 +375,8 @@ function _crearNubes() {
       if (lista.some(n => n.clase === 'pensando' && !n.saliendo)) return;
       agregar('…', 'pensando');
     },
+    // Frase de una reacción a un clic (sin voz; con voz la pone alSonarAudio).
+    reaccion(texto, ms) { agregar(texto, 'yoru', ms / 1000); },
     usuario(texto) {
       const el = crearEl(texto, 'usuario', capaEntrada);
       setTimeout(() => { el.classList.add('saliendo'); setTimeout(() => el.remove(), 500); }, N.usuarioS * 1000);

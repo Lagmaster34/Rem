@@ -18,6 +18,9 @@
 //                     "escuchar": "Listening", "saludo": "Yes",
 //                     "toques": {"cabeza": "Tap", "cuerpo": ":mtn_02", "molesta": "No"},
 //                     "baile": "Music",   (grupo que repite mientras está en modo baile)
+//     "clicVentana": true,   (reacciona a los clics también en el modo ventana)
+//     "reacciones": {"leve": {"caras": ["embarrassed", "love"], "frases": "leveCarinosa", "prob": 0.8, "ms": 2600},
+//                    "molesta": {...}, "enojada": {...}, "enojo": {"frases": "..."}}   (ver escritorio_ui.js)
 //                     "etiquetas": {":special_01": "Magia"}} }   (nombre de cada gesto en el menú)
 // Todo es opcional: la figura (lo que se dibuja en reposo) y la cara (los vértices
 // que se mueven al cerrar los ojos) se MIDEN al cargar; figura/cara de la ficha, en
@@ -928,6 +931,8 @@ window.motor = {
     if (g.length) _l2dLanzarGesto(g[Math.floor(Math.random() * g.length)], 'gesto al azar');
   },
   toque: (x, y, nivel) => _l2dToque(x, y, nivel),
+  clicEnVentana: () => _l2d.listo && _l2d.ficha.clicVentana === true,
+  reaccionesClic: () => _l2d.ficha.reacciones ?? null,
   gestosChat: () => _l2d.mov.gestos.map(g => ({ id: g.id, etiqueta: g.etiqueta })),
   hacerGesto(id) {
     const g = _l2d.mov.gestos.find(x => x.id === id);
