@@ -35,27 +35,16 @@ sudo pacman -S --needed \
 
 ---
 
-## 2. Python 3.10 para el venv
+## 2. Python 3.13 y `uv`
 
-El venv del proyecto usa Python **3.10** (es con el que está probado todo `requirements.txt`).
-
-```bash
-# Instalar pyenv
-sudo pacman -S pyenv
-
-# En tu ~/.bashrc o ~/.zshrc añade:
-export PYENV_ROOT="$HOME/.pyenv"
-export PATH="$PYENV_ROOT/bin:$PATH"
-eval "$(pyenv init -)"
-
-# Reinicia la terminal, luego:
-pyenv install 3.10.14
-```
-
-O desde AUR con `yay`:
+El venv del proyecto usa Python **3.13**, instalado por [`uv`](https://docs.astral.sh/uv/) en tu
+carpeta de usuario (`~/.local/share/uv/python/`): así una actualización del sistema no lo cambia por
+debajo. Hasta el 2026-12-05 era 3.10, elegido por RVC/torch, que ya no están en el proyecto; 3.10 dejó
+de recibir arreglos de seguridad en octubre de 2026.
 
 ```bash
-yay -S python310
+sudo pacman -S uv
+uv python install 3.13
 ```
 
 ---
@@ -64,22 +53,21 @@ yay -S python310
 
 ```bash
 cd "/ruta/al/proyecto Rem"
-
-# Con pyenv:
-pyenv local 3.10.14
-python -m venv venv
-
-# O con python310 de AUR:
-python3.10 -m venv venv
+uv venv --relocatable --python 3.13 venv
 ```
+
+`--relocatable`: el venv sigue funcionando si mueves la carpeta del proyecto.
 
 ---
 
 ## 4. Instalar dependencias Python en el venv
 
 ```bash
-venv/bin/python -m pip install -r requirements.txt
+uv pip install --python venv/bin/python -r requirements.txt
 ```
+
+(Unos 30 s; un venv de `uv` no trae `pip`: para instalar algo suelto, `uv pip install --python
+venv/bin/python <paquete>`.)
 
 Incluye `piper-tts` (voz) + `onnx` (para exponer la duración de cada fonema, de donde sale el
 lipsync), `faster-whisper` (push-to-talk) y `pygobject`/`pycairo` (los bindings de GTK3/WebKit2 que
@@ -187,7 +175,7 @@ bench_chat.py           ← (lanzador de yoru/app/bench_chat.py) REPL de depurac
 - Prueba la voz sola: `venv/bin/python lipsync.py "hola"`
 
 ### La boca no se mueve al hablar (`lipsync SIN alineación` en el log)
-- Falta el paquete `onnx`: `venv/bin/python -m pip install "piper-tts[alignment]==1.8.0"`
+- Falta el paquete `onnx`: `uv pip install --python venv/bin/python "piper-tts[alignment]==1.8.0"`
 
 ### Error de audio / PortAudio crash
 - Instala PipeWire (paso 7) en lugar de PulseAudio clásico

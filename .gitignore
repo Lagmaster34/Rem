@@ -64,6 +64,7 @@ Animaciones/*
 
 # Entorno virtual
 venv/
+venv*/
 
 # Logs en runtime (overlay GTK, WebKit console)
 *.log

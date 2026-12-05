@@ -25,7 +25,7 @@ Este proyecto **ya no es Windows**. Nació como asistente de Windows y se portó
 | Compositor | Hyprland (Wayland) |
 | Audio | PipeWire |
 | GPU | NVIDIA con CUDA (desarrollado sobre una RTX 3050 de 4 GB) |
-| Python | **3.10** (venv propio del proyecto) |
+| Python | **3.13** (venv propio del proyecto, creado con `uv`) |
 
 Ubicación del proyecto: `/mnt/extra/rem/Rem/` (partición aparte por espacio; `/home` iba justo).
 
@@ -47,13 +47,13 @@ sudo pacman -S webkit2gtk-4.1 \
 
 ## 🐍 Entorno de Python
 
-El venv vive dentro del proyecto y usa **Python 3.10.14**.
+El venv vive dentro del proyecto y usa **Python 3.13** (ver `INSTALL.md`, pasos 2-4).
 
 ```bash
 cd /mnt/extra/rem/Rem
-python3.10 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
+uv python install 3.13
+uv venv --relocatable --python 3.13 venv
+uv pip install --python venv/bin/python -r requirements.txt
 ```
 
 Sin torch ni CUDA en Python: la voz (Piper) y el oído (faster-whisper) van en CPU sobre onnxruntime /
@@ -66,7 +66,7 @@ ctranslate2. La GPU queda para Ollama.
 | numpy | 2.2.6 |
 | httpx, sounddevice, soundfile | — |
 
-> ⚠️ Si mueves el proyecto de carpeta, `venv/bin/pip` se rompe (ruta absoluta en el shebang). `venv/bin/python` sigue funcionando; recrea el venv o arregla el shebang.
+> El venv se crea con `--relocatable`: sigue funcionando si mueves la carpeta del proyecto.
 
 ---
 

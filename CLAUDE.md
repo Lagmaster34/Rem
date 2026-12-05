@@ -352,9 +352,21 @@ Habla (voz de Yoru, Piper local), escucha, recuerda, ejecuta acciones en el sist
 El proyecto vive en `/mnt/extra/rem/Rem` (movido desde `/home/esteban/Proyectos/Rem de re zero/Rem`,
 cruzando sistemas de archivos). El `venv/` se recreó desde cero tras el traslado porque los venvs de
 Python guardan rutas absolutas hardcodeadas (en el shebang de `venv/bin/pip`, `activate`, etc.) que
-apuntaban a la ruta vieja y quedaban rotas al moverse. Si el proyecto se vuelve a mover, **hay que
-recrear el venv** (`/usr/local/bin/python3.10 -m venv venv` + reinstalar desde `requirements.txt`),
-no basta con copiar la carpeta.
+apuntaban a la ruta vieja y quedaban rotas al moverse. **Desde 2026-12-05 el venv es de `uv` con
+`--relocatable`** (Python 3.13, ver "Python 3.13 con uv" justo debajo): mover la carpeta ya no lo rompe.
+
+## Python 3.13 con uv (2026-12-05)
+- `venv/` = Python **3.13.18** de `uv` (`~/.local/share/uv/python/`, no el del sistema: un `pacman -Syu`
+  no lo cambia). Creado con `uv venv --relocatable --python 3.13 venv` + `uv pip install --python
+  venv/bin/python -r requirements.txt` (32 s, mismas versiones fijadas). **No trae `pip`**: instalar con
+  `uv pip install --python venv/bin/python <paquete>`.
+- Por qué: 3.10 dejó de recibir arreglos de seguridad en octubre de 2026, y se eligió por RVC/torch, que
+  ya no están. 3.11+ trae `tomllib` de serie (`tomli` en `requirements.txt` solo aplica a < 3.11).
+- Verificado antes de cambiar: las 15 pruebas; Piper (misma duración y 68 eventos de lipsync con
+  alineación), Megumin, Whisper local (misma transcripción, 2,2 s frente a 2,7 s), GTK 3.24 + WebKit
+  2.54 + layer-shell; y la app entera en el anidado (Live2D, Eco con voz, un turno de Groq con voz).
+- **Respaldo**: el venv viejo (3.10) quedó en `venv310_respaldo/` (ignorado por git, `venv*/`). Para
+  volver atrás: `mv venv venv313 && mv venv310_respaldo venv`. Borrarlo cuando 3.13 lleve un tiempo bien.
 
 ## Stack técnico
 | Capa | Tecnología |
@@ -739,7 +751,7 @@ venv/bin/python rem_panel.py                   # panel de control (con Rem ya ab
     `enviar_estado()`/`_broadcast_ws()` devuelven el nº de clientes y logean un aviso (con
     antirrebote) cuando es 0.
 
-**El intérprete correcto es siempre `venv/bin/python` (Python 3.10.14, con piper/faster-whisper/PyGObject
+**El intérprete correcto es siempre `venv/bin/python` (Python 3.13, con piper/faster-whisper/PyGObject
 instalados) — nunca el `python`/`python3` del sistema.** Esto incluye a `rem_chat.py`: el `python3`
 del sistema no tiene ningún rol especial en el proyecto (ver "El venv sí puede tener GTK" más abajo)
 — PyGObject/pycairo están en `requirements.txt` igual que el resto.
@@ -1200,7 +1212,7 @@ volcado de consola con `os.dup2`, el inspector remoto, el retry exponencial de c
 overlay" más abajo para el diseño nuevo (click-through parcial con una caja de texto interactiva,
 algo que `rem_overlay.py` nunca tuvo, y push-to-talk).
 
-**El venv sí puede tener GTK.** `pip install pygobject pycairo` en el venv compila sin problema
+**El venv sí puede tener GTK.** `pygobject`/`pycairo` se compilan en el venv sin problema
 contra las libs GTK3/WebKit2GTK-4.1 ya instaladas en el sistema (Arch no separa paquetes `-dev`).
 `pygobject`/`pycairo` están en `requirements.txt`. El `python3` del sistema no tiene ningún rol
 especial en el proyecto.
