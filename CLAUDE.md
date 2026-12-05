@@ -500,8 +500,10 @@ un test con una API key inválida no alcanza para reproducirlo).
 
 **`yoru/config.py`** (módulo compartido, en la raíz, no en `yoru/llm/`): `cargar_dotenv()` (carga `.env` al
 entorno vía `os.environ.setdefault`, tolera valores con `=` dentro gracias a `split("=", 1)` — las
-API keys pueden llevarlo) y `leer_config_toml()` (parsea `config.toml` con `tomlkit`), más un
-`leer_*()` por sección. Un solo lugar que lee `.env`/`config.toml` — `yoru/llm/__init__.py` también lo usa,
+API keys pueden llevarlo) y `leer_config_toml()` (lee `config.toml` con `tomllib`/`tomli`, lo guarda en
+memoria y solo lo relee si el archivo cambió; devuelve una copia), más un `leer_*()` por sección.
+Antes era `tomlkit`, ~65 ms por lectura y 4 lecturas por mensaje (~250 ms) o 11 en
+`preferencias.todas()` (721 ms); medido y cambiado el 2026-12-05. Un solo lugar que lee `.env`/`config.toml` — `yoru/llm/__init__.py` también lo usa,
 en vez de tener su propia lectura duplicada.
 
 **Banco de pruebas (`bench_chat.py`)**: un REPL de depuración con dos modos alternables en caliente (`SesionChat.cambiar_modo()`, ver "bench.py
@@ -766,8 +768,8 @@ ONNX junto con el `hubert_base.pt` oficial (archivos y entradas en `models/READM
 - **Frases fijas**: cada voz su caché (`cache_frases/` Yoru, con la identidad de siempre, así que la
   caché vieja sigue valiendo; `cache_frases/voces/<id>/` las demás, con el convertidor y los
   semitonos en la identidad). Cambiar de voz no borra las de la otra.
-- **`config.leer_voces()` cachea `[tts]` por mtime** (`_seccion_tts`): se consulta en cada frase y
-  tomlkit tarda ~35 ms por lectura (sin caché, releer 36 frases ya guardadas tardaba 5,5 s).
+- **`config.leer_voces()`** se consulta en cada frase: sin caché, releer 36 frases ya guardadas
+  tardaba 5,5 s. Desde 2026-12-05 la caché por fecha del archivo es la de `leer_config_toml()`.
 - **Medido** (CPU, con la app real abierta en paralelo): conversión ≈ 0,9 s fijos + ~0,45× la
   duración (1,4 s de audio en 1,5 s; 5,6 s en 3,4 s). La primera frase de cada respuesta suena
   ~1-2,5 s más tarde; las siguientes se convierten mientras suena la anterior. Carga de los dos

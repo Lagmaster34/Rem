@@ -3,9 +3,15 @@
 Lo usan rem_chat.py, bench_chat.py, llm/ y habla.py: un solo lugar que lee
 .env (API keys) y config.toml, en vez de una lectura por script.
 """
+import copy
 import os
 
-from yoru.rutas import RAIZ, ruta
+try:
+    import tomllib            # Python 3.11+
+except ModuleNotFoundError:   # Python 3.10 (el venv de hoy): el mismo lector, como paquete
+    import tomli as tomllib
+
+from yoru.rutas import RAIZ
 
 # La raíz del proyecto (yoru/rutas.py). BASE_DIR se queda como alias: lo usan
 # muchos módulos y los docs.
@@ -49,21 +55,39 @@ def cargar_dotenv(ruta: str = ENV_PATH) -> None:
                 os.environ.setdefault(k.strip(), v.strip())
 
 
+_toml_cache: dict = {}   # ruta -> (firma del archivo, contenido ya leído)
+
+
 def leer_config_toml(ruta: str = TOML_PATH) -> dict:
-    """Devuelve config.toml parseado (dict-like, soporta .get() anidado), o
-    {} si el archivo no existe."""
-    if not os.path.exists(ruta):
+    """Devuelve config.toml como dict (tipos normales: str, int, float, bool,
+    list, dict, en el orden del archivo), o {} si el archivo no existe.
+
+    Se lee una vez y se guarda en memoria; solo se vuelve a leer si el archivo
+    cambió (fecha, tamaño o inodo), así que editarlo con la app abierta sigue
+    valiendo igual que antes. Medido 2026-12-05: con tomlkit cada lectura
+    costaba ~65 ms y un mensaje del chat leía el archivo 4 veces (~250 ms antes
+    de mandarlo a la IA); preferencias.todas(), 11 veces (721 ms). Ahora la
+    primera lectura ~2 ms y las siguientes solo la copia (~0,2 ms).
+
+    Devuelve una COPIA: quien la modifique no estropea la de los demás."""
+    try:
+        st = os.stat(ruta)
+    except FileNotFoundError:
         return {}
-    import tomlkit
-    with open(ruta, encoding="utf-8") as f:
-        return tomlkit.parse(f.read())
+    firma = (st.st_mtime_ns, st.st_size, st.st_ino)
+    guardado = _toml_cache.get(ruta)
+    if guardado is None or guardado[0] != firma:
+        with open(ruta, "rb") as f:
+            guardado = (firma, tomllib.load(f))
+        _toml_cache[ruta] = guardado
+    return copy.deepcopy(guardado[1])
 
 
 def leer_modelo_avatar() -> str:
     """Ruta (relativa a la raíz del proyecto) del modelo VRM a cargar en el
     avatar: la preferencia del panel (preferencias.json -> modelo.vrm) o, si no
     hay, config.toml [avatar].modelo (default "models/vrm/neru.vrm"). La sirve
-    rem_avatar_server.py (que sirve todo BASE_DIR) y la consume
+    rem_avatar_server.py (models/vrm/ está entre lo que sirve) y la consume
     web/rem_avatar.html vía el query param ?modelo=... que arma
     rem_avatar_server.url_avatar()."""
     from yoru import preferencias
@@ -101,21 +125,10 @@ def _ruta_abs(ruta: str) -> str:
     return ruta if os.path.isabs(ruta) else os.path.join(BASE_DIR, ruta)
 
 
-_tts_cache = (None, None)   # (mtime de config.toml, su sección [tts] como dict)
-
-
 def _seccion_tts() -> dict:
-    """[tts] de config.toml, releído solo si el archivo cambió: se consulta en
-    cada frase (qué voz habla) y tomlkit tarda ~35 ms por lectura."""
-    global _tts_cache
-    try:
-        mtime = os.path.getmtime(TOML_PATH)
-    except OSError:
-        mtime = None
-    if _tts_cache[0] != mtime or _tts_cache[1] is None:
-        _tts_cache = (mtime, leer_config_toml().get("tts", {}).unwrap()
-                      if mtime is not None else {})
-    return _tts_cache[1]
+    """[tts] de config.toml (se consulta en cada frase: qué voz habla). Ya no
+    necesita caché propia: leer_config_toml() guarda el archivo en memoria."""
+    return leer_config_toml().get("tts", {})
 
 
 def leer_hubert_rvc() -> str:
