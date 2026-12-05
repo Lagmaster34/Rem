@@ -1208,6 +1208,10 @@ proceso, sin pasar por el objeto `sys.stdout` de Python — reasignar solo ese o
 `os.dup2(log_file.fileno(), sys.stdout.fileno())` (y stderr), y `reconfigure(line_buffering=True)`
 antes, para que cada línea llegue al toque. Los `print()` de arranque (dónde quedó el log, el
 inspector) salen ANTES del `os.dup2`, a la terminal real.
+**Las 3 sesiones anteriores se guardan** (2026-12-05, `webview_comun.rotar_log`): al abrir, el log
+pasa a `.1`, el `.1` a `.2` y el `.2` a `.3` (también `rem_panel.log`; `*.log.[0-9]` en
+`.gitignore`). Antes se abría con `'w'` y, si Yoru se colgaba y se volvía a abrir, se perdía justo
+el log del cuelgue: **para diagnosticar un cuelgue, mirar `rem_chat.log.1`**. `tests/test_logs.py`.
 
 **Caché HTTP**: el servidor manda `Cache-Control: no-cache` en todo (`_LocalHandler.end_headers`).
 Antes solo mandaba `Last-Modified` y WebKit cacheaba por heurística en su caché en disco
@@ -3337,6 +3341,12 @@ chats. `panel_chat.js` ya no toca globales del avatar: recibe un anfitrión (`an
 sesión real de Esteban no reaparecía. Mostrar/ocultar/alternar: `rem_escritorio.py
 mostrar|ocultar|alternar` (por WebSocket); el lanzador lo usa si ya hay una instancia en modo
 escritorio (SIGUSR1 queda de respaldo).
+**Oculta, el bucle se para** (2026-12-05): en 3D `bucle.js` deja de pedir frames con
+`_renderPausado` y `motor.pausarDibujo(false)` lo reanuda (`reanudarBucle`), como el `ticker.stop()`
+del Live2D; antes solo dejaba de dibujar y la animación entera seguía calculándose. Medido en el
+anidado (CPU del `WebKitWebProcess`): 3D 55-63 % visible → 0,2-0,3 % oculta; Live2D 47-50 % → 3 %.
+Mientras está oculta, `vigilancia.js` manda el latido a Python desde su temporizador y no avisa
+«sin frames» (antes, un aviso cada 3 s en el log); al volver la cuenta de fps empieza de cero.
 
 **Hyprland (líneas para `hyprland.conf`, no se editan desde aquí)**: el chat flotante, sin borde y
 centrado en el monitor del avatar (`yoru/escritorio/escritorio.py` enfoca ese monitor antes de mapear la ventana;

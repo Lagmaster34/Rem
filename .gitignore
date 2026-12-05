@@ -67,6 +67,7 @@ venv/
 
 # Logs en runtime (overlay GTK, WebKit console)
 *.log
+*.log.[0-9]
 
 # Archivos de prueba/debug
 fix_pipeline.py

@@ -13,9 +13,22 @@
 // El frame va dentro de cicloDeFrame() (vigilancia.js, común a los dos motores):
 // try/catch con la pila al log, latido "[Bucle] vivo" cada 10 s y aviso de
 // "sin frames". Aquí solo lo que es del 3D: el frame y qué hacer si falla seguido.
+// Escritorio oculto (motor.pausarDibujo): el bucle se PARA del todo, como el ticker
+// del Live2D. Antes solo se dejaba de dibujar y la animación entera (clips, física
+// del pelo, mirada) seguía calculándose 60 veces por segundo sin que nadie la viera.
+// Al volver, motor.pausarDibujo(false) llama a reanudarBucle().
+let _bucleParado = false;
 function animate() {
+  if (_renderPausado) { _bucleParado = true; return; }
   requestAnimationFrame(animate);
   cicloDeFrame(_frame, _descartarAnimacion);
+}
+function reanudarBucle() {
+  if (!_bucleParado) return;   // nunca dos bucles a la vez
+  _bucleParado = false;
+  clock.getDelta();            // el tiempo oculto no cuenta como un frame larguísimo
+  reiniciarMedidaFrames();     // ni como pocos fps en el próximo "[Bucle] vivo"
+  animate();
 }
 
 // El mismo fallo en cada frame (p. ej. un clip que rompe la mezcla): se para

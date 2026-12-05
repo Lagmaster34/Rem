@@ -92,8 +92,8 @@ window.motor = {
   cajasCuerpo: () => _cajasCuerpo(),
   fijarPivote: (x, y) => _fijarPivote(x, y),
   pausarDibujo(si) {
-    _renderPausado = si;
-    if (!si) renderer.render(scene, camera);
+    _renderPausado = si;   // oculto: bucle.js para el bucle entero en el frame siguiente
+    if (!si) { renderer.render(scene, camera); reanudarBucle(); }
   },
   dibujoPausado: () => _renderPausado,
   diagnostico: () => `clip ${_accionActual?._clip?.name ?? _accionActual?.getClip?.().name ?? 'ninguno'} (peso ${(_clipPeso ?? 0).toFixed(2)})`,

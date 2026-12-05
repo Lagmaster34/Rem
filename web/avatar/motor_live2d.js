@@ -900,7 +900,7 @@ window.motor = {
   pausarDibujo(si) {
     _l2d.pausado = si;
     if (si) _l2d.app.ticker.stop();
-    else { _l2d.app.ticker.start(); _l2d.app.render(); }
+    else { reiniciarMedidaFrames(); _l2d.app.ticker.start(); _l2d.app.render(); }
   },
   dibujoPausado: () => _l2d.pausado,
   diagnostico: () => `live2d ${_l2d.carpeta}${_l2d.listo ? '' : ' (cargando)'}`,

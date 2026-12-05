@@ -15,9 +15,33 @@ gi.require_version('Gdk', '3.0')
 from gi.repository import WebKit2, Gdk, GLib
 
 
+LOGS_ANTERIORES = 3   # rem_chat.log.1 (la sesión anterior) ... .3
+
+
+def rotar_log(ruta_log, guardar=LOGS_ANTERIORES):
+    """Guarda el log de la sesión anterior antes de empezar uno nuevo:
+    ruta.2 -> ruta.3, ruta.1 -> ruta.2, ruta -> ruta.1. Antes se abría con 'w' y
+    se perdía: si Yoru se colgaba y se volvía a abrir, el log del cuelgue (el que
+    hace falta para diagnosticarlo) desaparecía. Un log vacío no se guarda.
+    Nunca falla: si no se puede rotar, se sigue como antes."""
+    try:
+        if os.path.getsize(ruta_log) == 0:
+            return
+    except OSError:
+        return
+    try:
+        for i in range(guardar - 1, 0, -1):
+            if os.path.exists(f"{ruta_log}.{i}"):
+                os.replace(f"{ruta_log}.{i}", f"{ruta_log}.{i + 1}")
+        os.replace(ruta_log, f"{ruta_log}.1")
+    except OSError as e:
+        print(f"[Log] no se pudo guardar el log anterior ({e})", file=sys.stderr)
+
+
 def redirigir_salida_a_log(ruta_log):
     """Manda stdout/stderr del proceso a `ruta_log` y devuelve una copia del
-    stderr real (la terminal), para los errores fatales posteriores.
+    stderr real (la terminal), para los errores fatales posteriores. El log de
+    la sesión anterior queda en `ruta_log`.1 (ver rotar_log).
 
     line_buffering ANTES de cualquier print(): redirigido a un archivo, Python
     pasa a buffer de bloque y un print() podía quedarse sin escribir hasta un
@@ -29,6 +53,7 @@ def redirigir_salida_a_log(ruta_log):
     sys.stdout.reconfigure(line_buffering=True)
     sys.stderr.reconfigure(line_buffering=True)
     terminal = os.fdopen(os.dup(sys.stderr.fileno()), 'w', buffering=1)
+    rotar_log(ruta_log)
     log_file = open(ruta_log, 'w', buffering=1, encoding='utf-8')
     os.dup2(log_file.fileno(), sys.stdout.fileno())
     os.dup2(log_file.fileno(), sys.stderr.fileno())

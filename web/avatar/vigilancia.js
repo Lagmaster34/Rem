@@ -12,6 +12,11 @@
 const _bucleDiag = { frames: 0, errores: 0, seguidos: 0, ultimoError: 0, latido: performance.now(),
                      ultimoFrame: performance.now(), sinFramesAvisado: false };
 const ERRORES_SEGUIDOS_MAX = 30;   // ~0,5 s fallando en cada frame: se descarta la animación
+// La cuenta de fps empieza de cero (al volver de estar oculta: el rato oculto no es "pocos fps").
+function reiniciarMedidaFrames() {
+  _bucleDiag.ultimoFrame = _bucleDiag.latido = performance.now();
+  _bucleDiag.frames = 0;
+}
 function cicloDeFrame(frame, alFallarSeguido) {
   _bucleDiag.frames++;
   _bucleDiag.ultimoFrame = performance.now();
@@ -48,6 +53,15 @@ document.addEventListener('visibilitychange', () => console.warn(`[Bucle] visibi
 // En el modo escritorio además se le avisa a Python (una vez por episodio),
 // que intenta desatascar la superficie forzando un redibujado (escritorio.py).
 setInterval(() => {
+  if (window.motor?.dibujoPausado?.()) {
+    // Oculta a propósito (escritorio): sin frames y está bien. No es un "sin frames"
+    // (antes salía un aviso cada 3 s en el log mientras estaba oculta) y el latido
+    // para Python sale de aquí, que la página sigue viva. La ventana de fps empieza
+    // de cero al volver, para que el primer "[Bucle] vivo" no cuente el rato oculto.
+    reiniciarMedidaFrames();
+    _ws?.readyState === WebSocket.OPEN && _ws.send(JSON.stringify({ tipo: 'latido_pagina' }));
+    return;
+  }
   const hace = performance.now() - _bucleDiag.ultimoFrame;
   if (hace > 3000) {
     console.warn(`[Bucle] sin frames desde hace ${(hace / 1000).toFixed(1)} s (la página sí está viva: lo dice este temporizador)`);
