@@ -156,6 +156,12 @@ class TurnoHabla:
             log(f"primer audio enviado a los {self.t_primer_audio - self.t_inicio:.2f}s{extra}")
 
 
+def _reproducir_local(audio, sr):
+    """Reproduce por el altavoz y espera a que termine (bloqueante)."""
+    sd.play(audio, sr)
+    sd.wait()
+
+
 async def decir(texto, mostrar=None):
     """Sintetiza una oración y la manda al avatar (enviar_audio, con fallback
     local a sounddevice si no hay cliente WS conectado). La síntesis corre en
@@ -194,8 +200,10 @@ async def decir(texto, mostrar=None):
         else:
             log("nadie conectado al WS — reproduciendo localmente con sounddevice")
             try:
-                sd.play(audio, sr)
-                sd.wait()
+                # En un hilo: sd.wait() espera a que termine de sonar, y aquí
+                # dentro del bucle de asyncio congelaba el servidor entero (WS,
+                # turnos, micrófono) mientras durara la frase.
+                await asyncio.to_thread(_reproducir_local, audio, sr)
                 entregado = True
             except sd.PortAudioError as e:
                 log(f"no se pudo reproducir localmente ({e}) — revisa el dispositivo de audio por defecto")

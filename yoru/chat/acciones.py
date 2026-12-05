@@ -504,6 +504,20 @@ def apagar_pc() -> str:
 # ── buscar_archivos ───────────────────────────────────────
 LIMITE_RESULTADOS_BUSQUEDA = 5
 _TOPE_CANDIDATOS = 50  # frena el recorrido del disco una vez que hay de sobra para elegir
+# Carpetas en las que no se entra: de programas, nunca documentos de nadie.
+_CARPETAS_SALTAR = {"node_modules", "venv", "__pycache__", "site-packages"}
+
+
+def _carpeta_buscable(raiz: str, nombre: str) -> bool:
+    """¿buscar_archivos entra en esta subcarpeta? No en las ocultas (.cache,
+    .ssh, .config, .local, .steam...), ni en las de programas, ni en las
+    protegidas por _ruta_segura. Medido 2026-12-05 en el HOME de Esteban: de
+    295 567 archivos, 252 887 estaban en carpetas ocultas; recorrerlo todo para
+    algo que no existe tardaba 7,3 s. Los archivos ocultos de una carpeta
+    normal (~/.bashrc) sí se ven: solo se saltan carpetas."""
+    if nombre.startswith(".") or nombre in _CARPETAS_SALTAR:
+        return False
+    return _ruta_segura(os.path.join(raiz, nombre), permitir_raiz=True)[0]
 
 
 def buscar_archivos(memoria_sistema: dict, patron: str) -> str:
@@ -524,7 +538,8 @@ def buscar_archivos(memoria_sistema: dict, patron: str) -> str:
     regex = re.compile(fnmatch.translate(patron_glob), re.IGNORECASE)
     candidatos = []
     try:
-        for raiz, _dirs, archivos in os.walk(base):
+        for raiz, dirs, archivos in os.walk(base):
+            dirs[:] = [d for d in dirs if _carpeta_buscable(raiz, d)]   # poda: no entra
             for nombre in archivos:
                 if regex.match(nombre):
                     candidatos.append(os.path.join(raiz, nombre))

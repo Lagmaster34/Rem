@@ -673,6 +673,10 @@ Si se porta algo de ahí, portar también su validación, no solo la acción.
   `_registrar_archivo_sistema()` (el único lugar que escribe en `memoria_sistema`) rechaza una ruta
   que no pase `_ruta_segura()`, y `_buscar_en_memoria_sistema()` ignora una entrada guardada que no
   pase el chequeo.
+  **Además poda el recorrido** (2026-12-05, `_carpeta_buscable`): no entra en carpetas ocultas, ni
+  en `node_modules`/`venv`/`__pycache__`/`site-packages`, ni en las protegidas (los archivos ocultos
+  sueltos, como `~/.bashrc`, sí se ven). Medido en el HOME real: 252 887 de 295 567 archivos estaban
+  en carpetas ocultas; buscar algo que no existe pasó de 7,3 s a 0,23 s.
 - `apagar_pc` pasa por confirmación (`TOOLS_QUE_CONFIRMAN`) y no se ofrece en overlay
   (`TOOLS_EXCLUIDAS_OVERLAY`): ahí no hay forma de confirmar.
 - CORS restringido a `localhost` en `yoru/servidor/rem_avatar_server.py`.
@@ -2669,9 +2673,11 @@ Anthropic):
   (la de las 16:24 tiene la de WhatsApp mal por un fallo del propio banco, ya corregido: dejaba el
   mensaje repetido en el historial en cada reintento; la de las 16:25 es en ráfaga, sin pausa).
   Sin medir: el modelo local (4B) y la app entera en el anidado.
-- Un turno que falla (429, red) deja su mensaje de usuario en el historial sin respuesta (pasaba
-  antes también); el filtro del seguimiento ya lo salta. Visto en el banco: con el mismo mensaje
-  repetido 5 veces, el modelo contestó «¿Cuántas veces? Aquí tienes.» sin usar ninguna tool.
+- **Un turno que falla (429, red, confirmación que expira) ya no deja su mensaje en el historial**
+  (2026-12-05: `procesar_turno` envuelve a `_procesar_turno` y lo quita, también si ya había dicho
+  parte de la respuesta). Antes se quedaba sin respuesta; visto en el banco: con el mismo mensaje
+  repetido 5 veces, el modelo contestó «¿Cuántas veces? Aquí tienes.». El filtro del seguimiento
+  que salta esos mensajes se queda por los historiales viejos.
 
 **`estado_pc` y `calcular` se quitaron (2026-11-05)**: con las tools en cada turno, el modelo de 4B las
 llamaba sin motivo — "me despidieron del trabajo" → `estado_pc` en 2 de 2, "examen de cálculo" →

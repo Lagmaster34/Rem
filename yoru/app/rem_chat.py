@@ -86,7 +86,7 @@ if CAPA:
         gi.require_version('GtkLayerShell', '0.1')
         # Importado ANTES que Gtk/WebKit2/Gdk (gtk-layer-shell exige enlazarse
         # antes que libwayland-client).
-        from gi.repository import GtkLayerShell
+        from gi.repository import GtkLayerShell  # noqa: F401 (solo por el orden de enlace)
     except (ValueError, ImportError):
         sys.exit(f"[Chat] ERROR: el modo {MODO} necesita gtk-layer-shell "
                  "(sudo pacman -S gtk-layer-shell).")
@@ -352,7 +352,7 @@ def main():
     # de redirigir stdout/stderr al archivo.
     print(f"[Chat] Modo: {MODO}")
     print(f"[Chat] Log: {LOG_PATH}  (tail -f para seguirlo)")
-    print(f"[Chat] Inspector remoto: http://127.0.0.1:9222")
+    print("[Chat] Inspector remoto: http://127.0.0.1:9222")
     _terminal = redirigir_salida_a_log(LOG_PATH)
 
     config.cargar_dotenv()

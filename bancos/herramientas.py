@@ -72,8 +72,7 @@ async def conversacion(turnos, proveedor, registro):
             except ErrorRemoto as e:
                 if e.tipo not in ("429", "timeout", "red"):
                     raise
-                if s.historial and s.historial[-1].role == "user":
-                    s.historial.pop()   # el intento fallido no debe quedar repetido
+                # El intento fallido ya no queda en el historial: lo quita procesar_turno.
                 espera = (e.retry_after or 10) + 1
                 print(f"  {e.tipo}: espero {espera:.0f} s", flush=True)
                 del registro[antes:]

@@ -357,7 +357,7 @@ async def _un_parrafo(chunks):
     tras_cierre = False   # acaba de cerrarse un bloque: su salto se conserva
     hay_texto = False     # ya salió algo (el salto antes de un bloque se conserva)
 
-    def _fuera(parte, ante_valla=False):
+    def _fuera(parte):
         """Aplana un trozo de fuera de los bloques."""
         nonlocal tras_cierre
         if tras_cierre and parte:
@@ -629,7 +629,28 @@ def _tool_pertinente(call, texto_usuario: str) -> bool:
     return any(len(p) >= 3 and p in t for p in re.split(r"[\s._-]+", nombre))
 
 
-async def procesar_turno(sesion, texto, memoria_larga, memoria_sistema, *,
+async def procesar_turno(sesion, texto, memoria_larga, memoria_sistema, **opciones):
+    """Un turno de chat (ver _procesar_turno, que hace el trabajo).
+
+    Si el turno falla (un 429 de Groq, la red, un error del modelo, una
+    confirmación que expira), el mensaje del usuario se QUITA del historial y el
+    error sigue su camino: antes se quedaba sin respuesta, y el siguiente turno
+    lo arrastraba (visto en el banco de herramientas: con el mismo mensaje
+    repetido 5 veces, el modelo contestó «¿Cuántas veces?»). Si el error llega
+    con parte de la respuesta ya enseñada, también se quita: el historial solo
+    guarda turnos completos."""
+    antes = sesion.historial[-1] if sesion.historial else None
+    try:
+        return await _procesar_turno(sesion, texto, memoria_larga, memoria_sistema, **opciones)
+    except BaseException:
+        h = sesion.historial
+        if h and h[-1] is not antes and h[-1].role == "user" and h[-1].content == texto:
+            h.pop()
+            print("  [Historial] turno fallido: su mensaje sale del historial", flush=True)
+        raise
+
+
+async def _procesar_turno(sesion, texto, memoria_larga, memoria_sistema, *,
                           on_delta=None, on_tool_call=None, cola_habla=None,
                           incluir_contexto=True, t_ref=None,
                           tools=None, on_confirmar_accion=None, on_emocion=None):

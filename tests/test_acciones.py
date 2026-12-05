@@ -318,6 +318,48 @@ resp = RespaldoProvider(GroqSiempre429(), LocalFalso())
 texto, _ = turno(Sesion(resp), "hola, qué tal")
 comprobar(texto == "respuesta local", "en un turno normal el 429 va al respaldo sin esperar")
 
+# buscar_archivos no entra en carpetas ocultas, de programas ni protegidas.
+casa = os.path.expanduser("~")
+comprobar(acciones._carpeta_buscable(casa, "Documentos") and acciones._carpeta_buscable(casa, "Música"),
+          "entra en las carpetas normales")
+for d in (".ssh", ".config", ".cache", ".local", "node_modules", "venv", "__pycache__"):
+    comprobar(not acciones._carpeta_buscable(casa, d), f"no entra en {d}")
+comprobar(not acciones._carpeta_buscable("/tmp", "algo"), "ni fuera de la carpeta personal")
+
+# 8) Un turno que falla no deja su mensaje en el historial sin respuesta (antes
+# se quedaba y el siguiente turno lo arrastraba), ni aunque ya hubiera dicho algo.
+class ModeloQueFalla(ModeloFalso):
+    async def stream_chat(self, system, messages, tools=None):
+        if self.guion and self.guion[0] == "falla":
+            self.guion.pop(0)
+            raise ErrorRemoto("429", "límite", retry_after=1, status=429)
+        if self.guion and self.guion[0] == "corta":
+            self.guion.pop(0)
+            yield TextDelta("Medio")
+            raise ErrorRemoto("red", "cortada", con_texto=True)
+        async for c in super().stream_chat(system, messages, tools):
+            yield c
+
+
+s = Sesion(ModeloQueFalla(["Hola, Amo.", "falla", "corta", "Ya."]))
+turno(s, "hola")
+for intento in ("qué hora es", "y ahora"):
+    try:
+        turno(s, intento)
+        comprobar(False, f"«{intento}» tenía que fallar")
+    except ErrorRemoto:
+        pass
+comprobar([(x.role, x.content) for x in s.historial] == [("user", "hola"), ("assistant", "Hola, Amo.")],
+          f"los turnos fallidos no quedan en el historial ({[(x.role, x.content) for x in s.historial]})")
+turno(s, "hola otra vez")
+comprobar([x.role for x in s.historial] == ["user", "assistant"] * 2, "y el siguiente turno va normal")
+s.historial.clear()   # un 'reset' a mitad no se toca: no hay nada que quitar
+try:
+    turno(Sesion(ModeloQueFalla(["falla"])), "solo")
+except ErrorRemoto:
+    pass
+comprobar(True, "fallar con el historial vacío no rompe nada")
+
 print()
 print("TODO BIEN" if not fallos else f"{len(fallos)} FALLOS")
 sys.exit(1 if fallos else 0)

@@ -50,6 +50,22 @@ os.makedirs(TMP_AUDIO_DIR, exist_ok=True)
 
 logger = logging.getLogger(__name__)
 
+
+# Tareas lanzadas sin esperarlas (un turno de chat, el micrófono, una frase):
+# asyncio solo guarda una referencia DÉBIL a cada tarea, así que una que nadie
+# guarda puede recogerla el recolector de basura a mitad (la documentación de
+# asyncio.create_task lo advierte). Aquí se guardan hasta que terminan.
+_tareas_sueltas: set = set()
+
+
+def _lanzar(coro) -> "asyncio.Task":
+    """asyncio.create_task() con la tarea guardada hasta que termina. Solo
+    desde _ws_loop (como create_task)."""
+    tarea = asyncio.create_task(coro)
+    _tareas_sueltas.add(tarea)
+    tarea.add_done_callback(_tareas_sueltas.discard)
+    return tarea
+
 # ── Clientes WebSocket conectados ────────────────────────────────────
 _ws_clients = set()
 # Rol con que se identificó cada cliente ({"tipo": "hola", "rol": ...}, lo
@@ -1047,7 +1063,7 @@ def _elegir_aviso(grupo: str) -> str:
 def _decir_aviso(texto: str, retraso_s: float = 0.0, en_turno: bool = False):
     """Lanza _hablar_frase sin esperarla. Solo desde _ws_loop."""
     if texto:
-        asyncio.create_task(_hablar_frase(texto, retraso_s, en_turno))
+        _lanzar(_hablar_frase(texto, retraso_s, en_turno))
 
 
 # Sonidos cortos del modo conversación (los genera y toca la página, en un
@@ -1222,7 +1238,7 @@ async def _ptt_iniciar(auto: bool = False, espera_voz_s: float | None = None, or
             if r:
                 _estado["motivo"] = r
                 _estado["t"] = time.perf_counter()
-                loop.call_soon_threadsafe(lambda: asyncio.create_task(_ptt_detener(motivo_auto=r)))
+                loop.call_soon_threadsafe(lambda: _lanzar(_ptt_detener(motivo_auto=r)))
             else:
                 _quizas_adelantar(_det, _estado, _cfg, loop)
     grabador = Grabador(max_s=tope_s, dispositivo=cfg["dispositivo_entrada"], al_bloque=al_bloque)
@@ -1241,7 +1257,7 @@ async def _ptt_iniciar(auto: bool = False, espera_voz_s: float | None = None, or
         return
     _ptt_grabador, _ptt_estado = grabador, "grabando"
     _ptt_tope_handle = asyncio.get_running_loop().call_later(
-        tope_s, lambda: asyncio.create_task(_ptt_detener(por_tope=True)))
+        tope_s, lambda: _lanzar(_ptt_detener(por_tope=True)))
     print(f"  [PTT] grabando ({'automático' if auto else 'mantenido'}, {origen})...", flush=True)
     _ptt_estado_ws("escuchando", auto=auto, origen=origen)
     if _ptt_stop_pedido:  # el stop llegó mientras se abría el micrófono
@@ -1571,7 +1587,7 @@ async def _ws_handler(websocket):
                 if texto:
                     # create_task, no await: así _ws_handler sigue leyendo el
                     # socket (p.ej. un 'reset') mientras el turno corre.
-                    asyncio.create_task(_procesar_mensaje_chat(texto))
+                    _lanzar(_procesar_mensaje_chat(texto))
 
             elif tipo == "cambiar_modo":
                 try:
@@ -1611,13 +1627,13 @@ async def _ws_handler(websocket):
                     _confirmacion_pendiente.set_result(bool(data.get("ok")))
 
             elif tipo == "ptt_start":
-                asyncio.create_task(_ptt_iniciar(origen=_origen_pulsador(data)))
+                _lanzar(_ptt_iniciar(origen=_origen_pulsador(data)))
 
             elif tipo == "mic_toque":
-                asyncio.create_task(_mic_toque())
+                _lanzar(_mic_toque())
 
             elif tipo == "ptt_stop":
-                asyncio.create_task(_ptt_stop_de(websocket, _origen_pulsador(data)))
+                _lanzar(_ptt_stop_de(websocket, _origen_pulsador(data)))
 
             elif tipo == "estado":
                 # Un cliente (p.ej. bench_chat.py conectado como cliente WS,
@@ -1679,7 +1695,7 @@ async def _ws_handler(websocket):
             elif tipo == "decir_frase":
                 texto = str(data.get("texto") or "")
                 if texto:
-                    asyncio.create_task(_decir_frase(texto))
+                    _lanzar(_decir_frase(texto))
 
             elif tipo == "latido_pagina":
                 global ultimo_latido_pagina

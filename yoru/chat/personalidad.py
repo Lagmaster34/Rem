@@ -9,8 +9,6 @@ la nota en CLAUDE.md sobre el prompt caching.
 import json
 import os
 
-
-from yoru.rutas import RAIZ as BASE_DIR
 # Nombre corto del personaje para la interfaz ("Escríbele a Yoru…"): la página lo
 # recibe por la URL (rem_avatar_server.url_avatar()). El system prompt lo nombra aparte.
 NOMBRE_PERSONAJE = "Yoru"
