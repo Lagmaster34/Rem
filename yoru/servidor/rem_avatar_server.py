@@ -375,9 +375,66 @@ def url_avatar(modo: str = "ventana", fijo: bool = False, aire: int = 0) -> str:
 
 
 # ── Servidor HTTP — solo acepta conexiones de localhost ───────────────
+# Qué se sirve: SOLO lo que piden las páginas. Antes se servía todo BASE_DIR, y
+# eso incluía .env (la API key de Groq), preferencias, memoria, logs y .git
+# (medido 2026-12-05: /.env daba 200). Escuchar en 127.0.0.1 no basta: con
+# "DNS rebinding" una página web cualquiera abierta en el navegador apunta su
+# dominio a 127.0.0.1 y lee de aquí como si fuera suya. Por eso, además, solo
+# se atiende una petición dirigida a localhost/127.0.0.1 (cabecera Host).
+# models/piper y models/rvc (las voces) no van: la página no los usa.
+PREFIJOS_SERVIDOS = ("web/", "vendor/", "models/vrm/", "models/live2d/",
+                     "Animaciones/", "tmp_audio/")
+ARCHIVOS_SERVIDOS = ("frases_escritorio.json",)
+HOSTS_PERMITIDOS = ("localhost", "127.0.0.1")
+
+
+def ruta_servible(path_url: str) -> bool:
+    """¿Se puede servir esta ruta de la URL? Normalizada antes de mirar el
+    prefijo (/web/../.env no cuela), sin directorios ocultos (.git dentro de
+    una carpeta permitida tampoco)."""
+    import posixpath
+    import urllib.parse
+    ruta = urllib.parse.unquote(urllib.parse.urlsplit(path_url).path)
+    if "\x00" in ruta or "\\" in ruta:
+        return False
+    ruta = posixpath.normpath("/" + ruta).lstrip("/")
+    if any(parte.startswith(".") for parte in ruta.split("/")):
+        return False
+    return ruta in ARCHIVOS_SERVIDOS or ruta.startswith(PREFIJOS_SERVIDOS)
+
+
+def host_permitido(host: str | None, puerto: int) -> bool:
+    """Cabecera Host de una petición a nuestro servidor: localhost o 127.0.0.1,
+    con nuestro puerto o sin él. Sin cabecera (un cliente local crudo) vale:
+    un navegador siempre la manda, y un ataque por DNS rebinding trae la de
+    su propio dominio."""
+    if not host:
+        return True
+    nombre, _, p = host.strip().lower().rpartition(":")
+    if not nombre or not p.isdigit():   # sin puerto ("localhost")
+        nombre, p = host.strip().lower(), str(puerto)
+    return nombre in HOSTS_PERMITIDOS and p == str(puerto)
+
+
 class _LocalHandler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=BASE_DIR, **kw)
+
+    def send_head(self):
+        # do_GET y do_HEAD pasan por aquí: un solo punto de control.
+        if not host_permitido(self.headers.get("Host"), self.server.server_port):
+            logger.warning("HTTP rechazado (Host %r): %s", self.headers.get("Host"), self.path)
+            self.send_error(HTTPStatus.FORBIDDEN)
+            return None
+        if not ruta_servible(self.path):
+            self.send_error(HTTPStatus.NOT_FOUND)
+            return None
+        return super().send_head()
+
+    def list_directory(self, path):
+        # Sin listados de carpetas: ninguna página los usa.
+        self.send_error(HTTPStatus.NOT_FOUND)
+        return None
 
     def log_request(self, code='-', size='-'):
         # code viene tipado desde send_response() — sin adivinar posiciones en *args.

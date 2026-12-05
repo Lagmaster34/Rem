@@ -674,6 +674,15 @@ Si se porta algo de ahí, portar también su validación, no solo la acción.
 - `apagar_pc` pasa por confirmación (`TOOLS_QUE_CONFIRMAN`) y no se ofrece en overlay
   (`TOOLS_EXCLUIDAS_OVERLAY`): ahí no hay forma de confirmar.
 - CORS restringido a `localhost` en `yoru/servidor/rem_avatar_server.py`.
+- **El HTTP solo sirve lo que piden las páginas** (2026-12-05): `PREFIJOS_SERVIDOS` (`web/`,
+  `vendor/`, `models/vrm/`, `models/live2d/`, `Animaciones/`, `tmp_audio/`) y
+  `frases_escritorio.json`; lo demás da 404 (sin listados de carpetas ni rutas con una parte
+  que empiece por punto). Antes servía todo `BASE_DIR`: `/.env` (la API key), preferencias,
+  memoria, logs y `.git` daban 200. Y solo atiende peticiones con `Host` localhost/127.0.0.1 y
+  nuestro puerto (403 si no): sin eso, una página web con DNS rebinding los leía. Un recurso
+  nuevo que cargue una página fuera de esos prefijos hay que añadirlo ahí.
+  `tests/test_servidor_http.py`. Verificado con Firefox sin ventana contra el servidor aislado
+  (Live2D, 3D, chat y panel): ninguna petición legítima rechazada.
 - **El WS valida el `Origin`** (`WS_ORIGENES_PERMITIDOS`, vía `websockets.serve(origins=...)`): un
   WebSocket no tiene CORS, así que sin esto cualquier página abierta en el navegador podía conectarse
   a `ws://localhost:18766` y mandar `chat_message` (que dispara tools). Solo se aceptan
