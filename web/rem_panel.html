@@ -272,7 +272,7 @@ const WS_URL = `ws://${location.hostname}:18766`;
 const PESTANAS = [
   { id: 'apariencia', titulo: 'Apariencia', secciones: ['apariencia'], pintar: pintarApariencia,
     desc: 'Tema de la ventana de chat, del menú y los botones del avatar y de este panel.' },
-  { id: 'avatar', titulo: 'Avatar', secciones: ['modelo', 'avatar'], pintar: pintarAvatar,
+  { id: 'avatar', titulo: 'Avatar', secciones: ['modelo', 'avatar', 'vtubing'], pintar: pintarAvatar,
     desc: 'El motor (3D o Live2D), el modelo, y cómo se comporta el avatar de escritorio: mirada, inclinación, reacciones y frases.' },
   { id: 'escritorio', titulo: 'Escritorio', secciones: ['escritorio'], pintar: pintarEscritorio,
     desc: 'Dónde vive el avatar en el escritorio: capa, barras, tamaño y posición. Se aplica al momento.' },
@@ -501,6 +501,9 @@ function recibir(d) {
   } else if (d.tipo === 'info_avatar' && (d.que === 'estado' || d.que === 'baile')) {
     estado.baile = d.que === 'estado' ? !!d.baile : !!d.activo;
     repintarSi('animaciones');
+  } else if (d.tipo === 'vtubing_estado') {
+    estado.vtubing = { activo: !!d.activo, estado: String(d.estado ?? ''), mensaje: String(d.mensaje ?? '') };
+    repintarSi('avatar');
   } else if (d.tipo === 'panel_pestana') {
     // El menú del avatar pidió abrir esta pestaña (el panel ya estaba abierto).
     const id = ALIAS_PESTANA[d.id] ?? d.id;
@@ -1010,6 +1013,29 @@ function pintarAvatar(cuerpo) {
   mod.appendChild(fila('avatar', 'lugares', 'Lugar en la ventana',
     'De izquierda (0 %) a derecha (100 %), dónde pisa en el cuarto el modelo que se ve ahora. '
     + 'También desde el icono de flechas de la ventana.', cajaL));
+
+  // VTubing (yoru/servidor/vtubing.py): la cámara no se guarda encendida.
+  const vt = estado.vtubing ?? { activo: false, estado: 'apagado', mensaje: '' };
+  const tv = tarjeta(cuerpo, 'VTubing',
+    'El avatar Live2D copia tu cara con la webcam: cabeza, ojos, cejas y boca, como una VTuber. '
+    + 'Nada de la cámara se guarda ni sale de tu PC; al cerrar Yoru se apaga. También con el botón «VTubing» de la ventana.');
+  const bv = el('button', 'boton', vt.activo ? 'Apagar la cámara' : 'Encender la cámara');
+  bv.disabled = !estado.conectado;
+  bv.addEventListener('click', () => ws.send(JSON.stringify({ tipo: 'vtubing', accion: vt.activo ? 'desactivar' : 'activar' })));
+  const que = { apagado: 'Apagado', iniciando: 'Encendiendo…', buscando: 'Buscando tu cara', siguiendo: 'Copiando tu cara', error: 'Error' }[vt.estado] ?? vt.estado;
+  tv.appendChild(fila('vtubing', 'activo', 'Cámara', `${que}${vt.mensaje ? ': ' + vt.mensaje : ''}`, bv));
+  const bc = el('button', 'boton', 'Centrar mi cara');
+  bc.disabled = !estado.conectado || !vt.activo;
+  bc.addEventListener('click', () => {
+    ws.send(JSON.stringify({ tipo: 'vtubing', accion: 'centrar' }));
+    ponerMensaje('vtubing', 'centrar', 'Listo: así es mirar de frente', 'ok');
+  });
+  tv.appendChild(fila('vtubing', 'centrar', 'Mirar de frente',
+    'Al encender, la pose del primer segundo es «de frente». Si mira torcida, mira a la pantalla y pulsa aquí.', bc));
+  tv.appendChild(fila('vtubing', 'espejo', 'Como un espejo',
+    'Giras a tu izquierda y ella gira a ese lado de la pantalla, como tu reflejo.', ctlBool('vtubing', 'espejo', 'Como un espejo')));
+  tv.appendChild(fila('vtubing', 'camara', 'Qué cámara', 'La 0 es la primera (/dev/video0).',
+    ctlRango('vtubing', 'camara', 0, 9, 1, v => String(v))));
 
   const t = tarjeta(cuerpo, 'Comportamiento en el escritorio', null);
   avisoSoloEscritorio(t);

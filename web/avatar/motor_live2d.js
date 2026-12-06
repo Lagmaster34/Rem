@@ -63,6 +63,9 @@ const _l2d = {
   // 1 = la del timeline) y unas cifras por frase para el log.
   boca: { abrir: null, forma: null, vocales: {}, k: null, v: { abre: 0, forma: 0 }, voc: {}, peso: 0,
           frase: null },
+  // VTubing (ver "VTUBING"): la última pose y cuándo llegó, el peso (0 = el modelo a lo
+  // suyo, 1 = copia la cara), los valores suavizados y los ids que mueve.
+  vt: { d: null, t: -1e9, peso: 0, v: null, ids: {}, soltar: false, fija: null },
 };
 
 // ═══════════════════════════════════════════════════
@@ -150,6 +153,7 @@ function _l2dPreparar(m, ms) {
   const emociones = _l2dPrepararEmociones();
   _l2d.mov.reposo = reposo;
   const movimientos = _l2dPrepararMovimientos(json);
+  const vtubing = _l2dPrepararVt();
   im.on('beforeModelUpdate', _l2dAntesDeActualizar);
   _l2d.listo = true;
   _l2dEncuadrar();
@@ -159,7 +163,7 @@ function _l2dPreparar(m, ms) {
   console.log(`[Live2D] OK | ${_l2d.carpeta} en ${ms} ms | figura ${f.w.toFixed(0)}x${f.h.toFixed(0)} px `
     + `| cara (${c.x.toFixed(0)}, ${c.y.toFixed(0)}) r=${c.r.toFixed(0)} ${_l2d.carasMedida ? 'medida por los ojos' : 'estimada'} `
     + `| parpadeo ${_l2d.parpadeoPropio ? 'propio' : im.eyeBlink ? 'del modelo' : 'ninguno'} `
-    + `| boca ${boca} | emociones ${emociones} | movimientos ${movimientos} | reposo ${reposo ?? '—'} | ${expr} expresiones | grupos: ${grupos.join(', ') || '—'}`);
+    + `| boca ${boca} | emociones ${emociones} | movimientos ${movimientos} | VTubing ${vtubing} | reposo ${reposo ?? '—'} | ${expr} expresiones | grupos: ${grupos.join(', ') || '—'}`);
   // Para que el panel y el chat sepan qué hay (mismo aviso que modelo_cargado del 3D).
   window.__remChat?.onModeloCargado?.(MODELO_ACTIVO, _l2d.ficha.titulo ?? _l2d.carpeta, '');
   _l2d.alListo();
@@ -785,6 +789,114 @@ function _l2dDibujarRegion(cajas) {
 }
 
 // ═══════════════════════════════════════════════════
+// VTUBING: el modelo copia tu cara (la webcam; ver web/avatar/vtubing.js)
+// ═══════════════════════════════════════════════════
+// Cada pose ({ax, ay, az, ojoL, ojoR, ex, ey, cejaL, cejaR, boca, forma, embudo, x, y},
+// de yoru/camara/rastreo.py, ya en el idioma de Live2D) llega a la velocidad de la
+// cámara (7-30 por segundo: con poca luz frena); aquí se suaviza a cada frame y se
+// escribe en dos tiempos:
+//   - cabeza y cuerpo, justo después del movimiento (afterMotionUpdate): la física
+//     (pelo, ropa) se calcula después y así se mueve con ellos;
+//   - ojos, cejas, mirada y boca, en beforeModelUpdate (antes que la boca de la voz:
+//     mientras habla Yoru, manda la voz).
+// Todo con un peso (0..1, fundido): al perder la cara o apagar, vuelve a su reposo.
+// Lo que se escribe tras el movimiento queda guardado de un frame al siguiente (así
+// funciona el núcleo de Live2D); si ningún movimiento lo pisa, se quedaría en la
+// última pose: al soltar, esos parámetros vuelven a su valor por defecto.
+const _L2D_VT_RAPIDEZ = { ojoL: 30, ojoR: 30, boca: 22, embudo: 18, forma: 14 };   // el resto: CONFIG.live2d.vtubing.rapidez
+
+function _l2dPrepararVt() {
+  const vt = _l2d.vt, P = _l2dPrimerParam;
+  vt.ids = {
+    angX: P('ParamAngleX', 'PARAM_ANGLE_X'), angY: P('ParamAngleY', 'PARAM_ANGLE_Y'), angZ: P('ParamAngleZ', 'PARAM_ANGLE_Z'),
+    cuerpoX: P('ParamBodyAngleX', 'PARAM_BODY_ANGLE_X'), cuerpoY: P('ParamBodyAngleY', 'PARAM_BODY_ANGLE_Y'),
+    cuerpoZ: _l2d.param.cuerpoZ,
+    ojoL: _l2d.param.ojoI, ojoR: _l2d.param.ojoD,
+    ejeX: P('ParamEyeBallX', 'PARAM_EYE_BALL_X'), ejeY: P('ParamEyeBallY', 'PARAM_EYE_BALL_Y'),
+    cejaL: P('ParamBrowLY', 'PARAM_BROW_L_Y'), cejaR: P('ParamBrowRY', 'PARAM_BROW_R_Y'),
+  };
+  _l2d.modelo.internalModel.on('afterMotionUpdate', _l2dVtCabeza);
+  const hay = Object.entries(vt.ids).filter(([, id]) => id).map(([k]) => k);
+  return hay.length ? hay.join(' ') : 'nada (el modelo no tiene parámetros de cabeza ni de ojos conocidos)';
+}
+
+function _l2dDefecto(id) {
+  const P = _l2d.modelo.internalModel.coreModel._model.parameters;
+  const i = P.ids.indexOf(id);
+  return i >= 0 && P.defaultValues ? P.defaultValues[i] : 0;
+}
+
+// motor.rastreo(d): una pose, o null (se perdió la cara o se apagó).
+function _l2dRastreo(d) {
+  const vt = _l2d.vt;
+  if (!d) { vt.d = null; return; }
+  if (!vt.d && vt.peso === 0) console.log('[Live2D] VTubing: copiando la cara');
+  vt.d = d;
+  vt.t = performance.now();
+}
+
+// Cada frame: el peso y los valores suavizados.
+function _l2dVtubing(dt) {
+  const vt = _l2d.vt, C = CONFIG.live2d.vtubing;
+  if (vt.fija) {   // depuración (clipDebug "vt:"): una pose fija, sin cámara
+    if (performance.now() < vt.fija.hasta) { vt.d = vt.fija.pose; vt.t = performance.now(); }
+    else { vt.fija = null; vt.d = null; }
+  }
+  const fresco = !!vt.d && performance.now() - vt.t < C.caducaMs;
+  vt.peso = fresco ? Math.min(1, vt.peso + dt / C.entraS) : Math.max(0, vt.peso - dt / C.saleS);
+  if (fresco) {
+    if (!vt.v) vt.v = { ...vt.d };
+    else for (const k in vt.d) vt.v[k] += (vt.d[k] - vt.v[k]) * (1 - Math.exp(-dt * (_L2D_VT_RAPIDEZ[k] ?? C.rapidez)));
+  }
+  if (vt.peso === 0 && vt.v) {
+    vt.v = null;
+    vt.soltar = true;
+    console.log('[Live2D] VTubing: el modelo vuelve a lo suyo');
+  }
+}
+
+// afterMotionUpdate: la cabeza y el cuerpo (antes de la física).
+function _l2dVtCabeza() {
+  const vt = _l2d.vt, I = vt.ids, core = _l2d.modelo.internalModel.coreModel;
+  const cabeza = ['angX', 'angY', 'angZ', 'cuerpoX', 'cuerpoY', 'cuerpoZ'];
+  if (vt.soltar) {
+    vt.soltar = false;
+    for (const k of cabeza) if (I[k]) core.setParameterValueById(I[k], _l2dDefecto(I[k]));
+  }
+  const w = vt.peso, v = vt.v;
+  if (!(w > 0) || !v) return;
+  const C = CONFIG.live2d.vtubing, z = v.az * C.signoZ;
+  const mezclar = (id, x) => { if (id) core.setParameterValueById(id, core.getParameterValueById(id) * (1 - w) + x * w); };
+  mezclar(I.angX, v.ax);
+  mezclar(I.angY, v.ay);
+  mezclar(I.angZ, z);
+  // El cuerpo acompaña: una parte del giro y algo de lo que se mueve la cabeza.
+  mezclar(I.cuerpoX, clamp(v.ax * C.cuerpo + v.x * C.cuerpoPorPosicion, -10, 10));
+  mezclar(I.cuerpoY, clamp(v.ay * C.cuerpo, -10, 10));
+  mezclar(I.cuerpoZ, clamp(z * C.cuerpo, -10, 10));
+}
+
+// beforeModelUpdate (lo primero): ojos, mirada, cejas y boca.
+function _l2dVtCara(core) {
+  const vt = _l2d.vt, I = vt.ids, w = vt.peso, v = vt.v;
+  if (!(w > 0) || !v) return;
+  const mezclar = (id, x) => { if (id) core.setParameterValueById(id, core.getParameterValueById(id) * (1 - w) + x * w); };
+  mezclar(I.ojoL, v.ojoL);
+  mezclar(I.ojoR, v.ojoR);
+  mezclar(I.ejeX, v.ex);
+  mezclar(I.ejeY, v.ey);
+  mezclar(I.cejaL, v.cejaL);
+  mezclar(I.cejaR, v.cejaR);
+  const b = _l2d.boca;
+  if (b.abrir) mezclar(b.abrir, v.boca);
+  if (b.forma) mezclar(b.forma, v.forma);
+  // Modelos «de vocales» (sin abrir): la boca abierta es una a, con los labios en
+  // «o» pasa a o, y casi cerrada con los labios en «o», a u.
+  const voc = { aa: v.boca * (1 - v.embudo), oh: v.boca * v.embudo, ou: v.embudo * (1 - v.boca) * 0.6, ih: 0, ee: 0 };
+  if (!b.abrir) for (const k in b.vocales) mezclar(b.vocales[k], voc[k] ?? 0);
+}
+
+// ═══════════════════════════════════════════════════
 // CADA FRAME
 // ═══════════════════════════════════════════════════
 function _l2dParpadeo(dt) {
@@ -818,6 +930,7 @@ function _l2dMirada(dt) {
     objetivo = _l2d.ratonVentana;
   }
   let fx = 0, fy = 0;
+  if (_l2d.vt.peso > 0) objetivo = null;   // VTubing: la cabeza y los ojos son los tuyos
   const c = objetivo && _l2dCaraEnPantalla();
   if (c) {
     const g = 180 / Math.PI, peso = ES_ESCRITORIO ? _prefsAvatar.mirarPeso : M.peso;
@@ -845,12 +958,14 @@ function _l2dAplicarInclinacion() {
 // mirada, respiración y física): parpadeo propio, boca y ladeo del cuerpo al arrastrar.
 function _l2dAntesDeActualizar() {
   const core = _l2d.modelo.internalModel.coreModel;
+  _l2dVtCara(core);
   _l2dEscribirCara(core);
   _l2dEscribirBoca(core);
   for (const [id, v] of Object.entries(_l2d.dbgParams)) if (_l2dTieneParam(id)) core.setParameterValueById(id, v);
   if (_l2d.parpadeoPropio) {
     for (const id of [_l2d.param.ojoI, _l2d.param.ojoD]) {
-      if (id) core.setParameterValueById(id, core.getParameterValueById(id) * _l2d.parp.v);
+      // Con el VTubing, los ojos son los tuyos: el parpadeo propio se desvanece.
+      if (id) core.setParameterValueById(id, core.getParameterValueById(id) * lerp(_l2d.parp.v, 1, _l2d.vt.peso));
     }
   }
   if (ES_ESCRITORIO && _l2d.param.cuerpoZ && _esc.tz) {
@@ -864,6 +979,7 @@ function _l2dFrame() {
   if (!_l2d.listo) return;
   const dt = Math.min(_l2d.app.ticker.deltaMS / 1000, 0.05);
   if (_l2d.parpadeoPropio) _l2dParpadeo(dt);
+  _l2dVtubing(dt);
   _l2dMirada(dt);
   _l2dEmociones(dt);
   _l2dMovimientos();
@@ -956,6 +1072,19 @@ window.motor = {
   // tal cual ("exp:" la quita); "param:<id>=<valor>" fija un parámetro ("param:" los
   // suelta). Los clips VRMA no existen aquí.
   clipDebug(nombre) {
+    // "vt:ax=20,az=10,ojoL=0": esa pose del VTubing durante 6 s, sin cámara ("vt:" la quita).
+    const vtd = /^vt:(.*)$/.exec(nombre);
+    if (vtd) {
+      const pose = { ax: 0, ay: 0, az: 0, ojoL: 1, ojoR: 1, ex: 0, ey: 0, cejaL: 0, cejaR: 0, boca: 0, forma: 0, embudo: 0, x: 0, y: 0 };
+      for (const par of vtd[1].split(',')) {
+        const [k, v] = par.split('=');
+        if (k in pose && isFinite(parseFloat(v))) pose[k] = parseFloat(v);
+      }
+      _l2d.vt.fija = vtd[1] ? { pose, hasta: performance.now() + 6000 } : null;
+      if (!vtd[1]) _l2d.vt.d = null;
+      console.log(`[Live2D] VTubing de depuración: ${vtd[1] ? JSON.stringify(pose) : 'quitado'}`);
+      return;
+    }
     const p = /^param:(?:([^=]+)=(-?[\d.]+))?$/.exec(nombre);
     if (p) {
       if (p[1]) _l2d.dbgParams[p[1]] = parseFloat(p[2]); else _l2d.dbgParams = {};
@@ -984,6 +1113,9 @@ window.motor = {
   },
   alTerminarVoz() {},
   escena: l2dEscena,
+  // VTubing: el modelo copia tu cara (web/avatar/vtubing.js).
+  rastreoSoportado: true,
+  rastreo: d => _l2dRastreo(d),
 };
 
 _l2d.listoPromesa = new Promise(r => { _l2d.alListo = r; });

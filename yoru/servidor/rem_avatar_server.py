@@ -243,6 +243,27 @@ def _emitir_ws(payload: dict, que: str, destino=DESTINO_AVATAR, avisar=True) -> 
     return utiles
 
 
+def _emitir_a_roles(payload: dict, roles) -> int:
+    """Como _emitir_ws, pero SOLO a los clientes con uno de esos roles y sin aviso
+    de "no llega a nadie": para lo frecuente que solo usa el avatar (las poses del
+    VTubing, ~30 por segundo), que no tiene por qué cruzar el panel ni el chat."""
+    if not _ws_ready.is_set() or _ws_loop is None:
+        return 0
+    with _ws_lock:
+        clientes = [ws for ws in _ws_clients if _ws_roles.get(ws) in roles]
+    if not clientes:
+        return 0
+    msg = json.dumps(payload)
+    async def _enviar():
+        for ws in clientes:
+            try:
+                await ws.send(msg)
+            except Exception:
+                pass
+    asyncio.run_coroutine_threadsafe(_enviar(), _ws_loop)
+    return len(clientes)
+
+
 def enviar_estado(estado: str) -> int:
     """Llamar desde cualquier hilo para mandar el estado al browser. Devuelve
     a cuántos clientes llegó (0 = nadie, con aviso en el log)."""
@@ -682,6 +703,19 @@ def _iniciar_proveedores_desde_prefs():
     preferencias.al_cambiar("proveedores", _al_cambiar_proveedores)
 
 
+def _iniciar_vtubing():
+    """El botón «VTubing»: a quién manda el estado y las poses (vtubing.py), y el
+    oyente de sus preferencias. La cámara arranca apagada."""
+    import atexit
+    from yoru import preferencias
+    from yoru.servidor import vtubing
+    vtubing.configurar(
+        lambda p: _broadcast_ws(p, destino=("avatar", "panel", "chat"), avisar=False),
+        lambda p: _emitir_a_roles(p, ("avatar",)))
+    preferencias.al_cambiar("vtubing", vtubing.al_cambiar_prefs)
+    atexit.register(vtubing.apagar_al_salir)
+
+
 def _obtener_cola_habla():
     """Crea la cola + worker de voz del panel la primera vez que hace falta.
     Debe llamarse siempre desde una coroutine que ya corre en _ws_loop (ver
@@ -921,6 +955,8 @@ async def _saludar_chat(websocket):
         await websocket.send(json.dumps(_confirmacion_payload))
     if _historial_recuperado:
         await websocket.send(json.dumps({"tipo": "historial", "mensajes": _historial_recuperado}))
+    from yoru.servidor import vtubing
+    await websocket.send(json.dumps(vtubing.estado()))
 
 
 def _registrar_voz_sonando():
@@ -1735,6 +1771,15 @@ async def _ws_handler(websocket):
                 if isinstance(info, dict) and info.get("que") in INFOS_DEL_AVATAR:
                     _broadcast_ws({**info, "tipo": "info_avatar"}, destino=("chat",), avisar=False)
 
+            elif tipo == "vtubing":
+                # El botón «VTubing» (ventana, menú del escritorio, panel): encender o
+                # apagar la cámara, o tomar la pose de ahora como la de frente.
+                from yoru.servidor import vtubing
+                fn = {"activar": vtubing.activar, "desactivar": vtubing.desactivar,
+                      "alternar": vtubing.alternar, "centrar": vtubing.centrar}.get(data.get("accion"))
+                if fn is not None:
+                    await asyncio.to_thread(fn)
+
             elif tipo == "prefs_set":
                 await _aplicar_prefs(websocket, data.get("seccion"), data.get("cambios"),
                                      data.get("id"))
@@ -1823,6 +1868,7 @@ def iniciar_servidor_avatar(permitir_reuso: bool = True) -> bool:
 
     _iniciar_voz_desde_prefs()
     _iniciar_proveedores_desde_prefs()
+    _iniciar_vtubing()
     th_http = threading.Thread(target=_iniciar_http, daemon=True, name="AvatarHTTP")
     th_http.start()
     # Sin esperar el bind, un fallo (otra instancia ganó la carrera por el

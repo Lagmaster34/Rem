@@ -59,6 +59,7 @@ comprueba la regla de arriba y que los dos motores publiquen las mismas claves.
 | `comun.js` | `estado` del avatar, `lerp`/`clamp`, `fetchConReintentos` |
 | `config.js` | Modo (ventana/escritorio) y `FIJADO` (escritorio fijado en la esquina), `CONFIG` y selección de modelo |
 | `vigilancia.js` | `cicloDeFrame()`: el frame en try/catch, latido «[Bucle] vivo» + `latido_pagina` a Python, aviso de «sin frames» y errores de la página |
+| `vtubing.js` | El botón «VTubing»: estado de la cámara (`vtubing_estado`), `pedirVtubing(accion)`, `alVtubing(fn)` para los botones, y cada pose (`rastreo`) a `motor.rastreo(d)`. El motor Live2D la copia (`motor_live2d.js`, "VTUBING"); el 3D aún no (`rastreoSoportado: false`) |
 | `voz.js` | La voz: cola de frases en un `<audio>`, `voz_estado`/`voz_sonando` al servidor, nubes, sonidos del micrófono, línea de tiempo del lipsync y `hayVozSonando()` |
 | `chat_local.js` | Anfitrión del panel de chat en la página del avatar |
 | `panel_chat.js` / `panel_chat.css` | Panel de chat (el historial de la ventana y `web/rem_chat_ventana.html`); lo que depende del avatar lo da `anfitrionChat()`; devuelve un control para montarlo en otra disposición |

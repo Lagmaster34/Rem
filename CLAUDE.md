@@ -121,6 +121,7 @@ venv/bin/python rem_escritorio.py mostrar|ocultar|alternar
 | `yoru/llm/` | Contrato `LLMProvider` + Groq, Ollama, Claude, eco y `respaldo.py` (Groq → Ollama por turno) |
 | `yoru/stt/` | Contrato STT + Groq, faster-whisper local, respaldo, micrófono y `analisis.py` (fin de frase, veredictos) |
 | `yoru/voz/` | `habla.py` (Piper → WAV → `enviar_audio`), `lipsync.py` (fonemas → visemas), `rvc.py` (voz de Megumin en ONNX), `frases_voz.py` (frases fijas con caché) |
+| `yoru/camara/rastreo.py`, `yoru/servidor/vtubing.py` | **VTubing**: proceso aparte (OpenCV + MediaPipe Face Landmarker, CPU) que sigue la cara por la webcam y saca la pose en el idioma de Live2D; el servidor lo enciende/apaga con el botón y manda las poses solo a la página del avatar (`rastreo`) |
 | `yoru/escritorio/` | `escritorio.py` (layer surface arrastrable, fijar en la esquina, chat aparte), `webview_comun.py` (WebView y logs) |
 | `web/rem_avatar.html` + `web/avatar/` | La página del avatar: capa **común** (interfaz, chat, voz, WS) y **motor** (`motor_vrm.js` 3D o `motor_live2d.js` 2D/koro). Ver `web/avatar/README.md` |
 | `web/rem_chat_ventana.html`, `web/rem_panel.html` | Chat aparte del escritorio; panel de control |
@@ -207,6 +208,11 @@ Megumin, herramientas con bucle, personalidad tsundere («Amo»/«Esteban»).
 calcular; `buscar_archivos` no recorre carpetas ocultas (7,3 s → 0,23 s); los turnos fallidos salen
 del historial; Python 3.13 con `uv`; este archivo recortado.
 
+**Hecho el 2026-12-05** (pedido de Esteban): **VTubing** — botón «VTubing» (barra de la ventana,
+clic derecho de la ventana y del escritorio, panel → Avatar): el modelo Live2D (también koro) copia
+cabeza, ojos, mirada, cejas y boca por la webcam, en espejo. La cámara nunca arranca sola. Ver
+`docs/historia/live2d.md`, "VTubing".
+
 **Pendientes**
 1. `initial_prompt` de `[stt.local]`: falta grabar con la voz de Esteban las 16 frases del banco
    (`bancos/banco_wer.py`) y compararlo (los WAV con su voz, **nunca en git**).
@@ -223,6 +229,8 @@ del historial; Python 3.13 con `uv`; este archivo recortado.
    tipos con `// @ts-check` en `web/avatar/`; resolver morphs por nombre real del glTF.
 7. Personalidad: el modo serio copia su ejemplo en ~60 % de los turnos; «¿qué sabes de mí?» inventa
    caracterizaciones.
+8. VTubing: que el 3D (VRM) también copie la cara (`motor.rastreo` del motor 3D es un no-op);
+   fondo de color liso para recortarla en OBS al hacer directos.
 
 ---
 

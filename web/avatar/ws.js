@@ -49,7 +49,11 @@ function nombreVoz(id = _vozModelo) { return _vocesLista.find(v => v.id === id)?
   _ws.onmessage = e => {
     try {
       const d = JSON.parse(e.data);
-      if (d.tipo === 'audio') {
+      if (d.tipo === 'rastreo') {
+        recibirRastreo(d.d);   // VTubing: una pose de la cara (~30 por segundo)
+      } else if (d.tipo === 'vtubing_estado') {
+        recibirVtubingEstado(d);
+      } else if (d.tipo === 'audio') {
         console.log('[Lipsync] mensaje de audio recibido, url=', d.url, '| eventos de timeline:', d.timeline?.length);
         encolarAudio(d.url, d.timeline, typeof d.texto === 'string' ? d.texto : '');
       } else if (d.tipo === 'chat_delta') {

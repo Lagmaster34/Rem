@@ -36,3 +36,13 @@ Origen: el modelo de Megumin viene de Hugging Face (`Kuma6/Megumin`, `Megumin_e6
 comprobados contra PyTorch. Está entrenado con la voz de una actriz real: uso privado, nunca se
 versiona ni se redistribuye. El `.index` no se usa (acerca los rasgos al audio de entrenamiento,
 japonés, y empeora el español).
+
+## `mediapipe/` — caras para el VTubing
+
+| Archivo | Qué es |
+|---|---|
+| `face_landmarker.task` | Face Landmarker de MediaPipe (Google, **Apache 2.0**), float16, versión 1: 478 puntos de la cara, 52 gestos al estilo ARKit y la pose de la cabeza. SHA-256 `64184e22…bc9ff` |
+
+Lo usa `yoru/camara/rastreo.py` (el botón «VTubing») y lo descarga él mismo la primera vez, de
+`storage.googleapis.com/mediapipe-models/` (comprueba el SHA-256). Corre en la CPU (~5-12 ms por
+imagen de 640×480); no usa la NVIDIA.

@@ -61,6 +61,17 @@ html.escena[data-escena="atardecer"] {
   border: 1.5px solid currentColor; line-height: 1.1;
 }
 .vt-modo.eco { color: var(--vt-icono-activo); }
+/* VTubing: más ancho (texto); encendido, con un punto rojo (la cámara graba) que
+   parpadea mientras busca la cara. */
+.vt-vtubing { width: auto; padding: 0 3px; }
+.vt-vtubing.activo span { position: relative; padding-left: 15px; }
+.vt-vtubing.activo span::before {
+  content: ''; position: absolute; left: 5px; top: 50%; width: 6px; height: 6px; margin-top: -3px;
+  border-radius: 50%; background: #ff4d5e; box-shadow: 0 0 6px #ff4d5e;
+}
+.vt-vtubing.buscando span::before { animation: vt-parpadeo 1.1s ease-in-out infinite; }
+@keyframes vt-parpadeo { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .vt-vtubing.buscando span::before { animation: none; opacity: 0.6; } }
 
 /* Tooltips (data-tip), debajo del icono. */
 [data-tip]::after {

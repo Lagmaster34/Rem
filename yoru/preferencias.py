@@ -192,6 +192,14 @@ def _rango(nombre, minimo, maximo):
     return lambda v: _numero(v, nombre, minimo, maximo)
 
 
+def _entero(nombre, minimo, maximo):
+    def validar(v):
+        if not isinstance(v, int) or isinstance(v, bool) or not (minimo <= v <= maximo):
+            raise PreferenciaInvalida(f"{nombre}: número entero entre {minimo} y {maximo}, no {v!r}")
+        return v
+    return validar
+
+
 def _mapa_modelos(nombre, minimo, maximo):
     """Validador de {ruta de un modelo (.vrm, .model3.json o .koro.bin, relativa): número entre
     minimo y maximo}, hasta 60 modelos: un valor por modelo (la distancia y el lugar
@@ -299,6 +307,12 @@ ESQUEMA: dict[str, dict[str, Campo]] = {
         "capa": Campo(_opcion("Capa", CAPAS), lambda: _toml_opcion("escritorio", "capa", CAPAS, "top")),
         "respetarBarras": Campo(_bool_campo("Respetar las barras"), _toml_zona_exclusiva),
         "tamano": Campo(_rango("Tamaño (%)", 60, 160), lambda: 100),
+    },
+    # VTubing (el avatar copia tu cara por la webcam, yoru/servidor/vtubing.py). El
+    # encendido NO se guarda: al arrancar, la cámara siempre está apagada.
+    "vtubing": {
+        "espejo": Campo(_bool_campo("Como un espejo"), lambda: True),
+        "camara": Campo(_entero("Cámara", 0, 9), lambda: 0),
     },
     # Pestaña Voz. `activa` es el interruptor de voz de siempre (chat, menú):
     # ahora se guarda, así que sobrevive a un reinicio.

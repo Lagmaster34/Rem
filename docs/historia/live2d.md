@@ -225,3 +225,56 @@ chat aceptan la extensión.
   pega las palabras. Sin probar con clics reales (el Yoru de Esteban estaba abierto).
 - `tests/test_koro.py`: un `.koro.bin` de juguete con posiciones calculadas a mano (necesita
   `node`; sin él solo avisa).
+
+## VTubing: el modelo Live2D copia tu cara por la webcam (2026-12-05)
+
+Pedido de Esteban: «usar mis modelos como si yo fuera streamer o VTuber», activado con un botón que
+diga **VTubing**. Idea de VTube Studio con el iPhone (gestos tipo ARKit + pose de la cabeza),
+escrita desde cero.
+- **Dónde corre**: proceso aparte en Python (`yoru/camara/rastreo.py`, lanzado por
+  `yoru/servidor/vtubing.py`): OpenCV lee `/dev/videoN` (MJPG 640×480) y el **Face Landmarker de
+  MediaPipe 1.3.0** (Apache 2.0, `models/mediapipe/face_landmarker.task`, se descarga solo con
+  SHA-256) da 52 gestos y la matriz de la cabeza. Se descartó hacerlo en la página (getUserMedia en
+  WebKitGTK necesita permisos y GStreamer, y MediaPipe en WASM dentro de WebKitGTK era una incógnita);
+  así, si la cámara o MediaPipe fallan o se cuelgan, Yoru sigue. Lo que imprime MediaPipe (C++) va a
+  stderr: el fd 1 se redirige y las líneas JSON salen por una copia del stdout original.
+- **Protocolo**: líneas JSON (`listo`, `p` = una pose, `cara`/`sin_cara`, `stats` cada 5 s,
+  `aviso`/`error`); órdenes por stdin (`centrar`, `espejo 0|1`); al cerrarse stdin suelta la cámara y
+  sale. El servidor manda las poses **solo a las páginas con rol `avatar`** (`_emitir_a_roles`, ~15-30
+  por segundo; no cruzan el panel ni el chat) y el estado (`vtubing_estado`: apagado / iniciando /
+  buscando / siguiendo / error + mensaje) a todas, también al conectar. El encendido **no se
+  guarda**: al arrancar Yoru la cámara siempre está apagada. Preferencias `vtubing`: `espejo` (sí),
+  `camara` (0-9).
+- **Sentidos, medidos** con la nariz y los ojos en la imagen de Esteban (85 cuadros, correlaciones
+  0,98 giro / 0,93 cabeceo / −0,99 ladeo): giro + = gira hacia SU izquierda; cabeceo + = abajo; ladeo
+  + = su ojo izquierdo más alto. Los gestos `...Left` de MediaPipe son de SU lado izquierdo (como
+  ARKit): verificado con Esteban guiñando el ojo izquierdo → en espejo el avatar cierra el ojo que se
+  ve a la izquierda de la pantalla. En Live2D (mao y koro, capturas con poses fijas): ParamAngleX + =
+  mira a la derecha de la pantalla, ParamAngleZ + = la cabeza se inclina hacia la derecha de la
+  pantalla (`CONFIG.live2d.vtubing.signoZ` = 1).
+- **Cálculo** (`a_live2d`, probado en `tests/test_vtubing.py`): ángulos relativos a la pose neutra
+  (media de los primeros 12 cuadros con cara, o «Centrar mi cara»), ±30°; ojos por el parpadeo
+  relativo al de reposo (hay ojos que en reposo dan 0,2-0,3); los dos ojos juntos salvo un guiño
+  (párpados que difieren ≥ 0,3: comparando DESPUÉS de la curva de apertura, una diferencia pequeña
+  parecía un guiño); boca = jawOpen ×2,2; forma = sonrisa − comisuras abajo; cejas, mirada. Filtro 1€
+  por valor (cuadros irregulares) y, en la página, persecución exponencial a cada frame.
+- **En el motor** (`motor_live2d.js`, "VTUBING"): cabeza y cuerpo en **`afterMotionUpdate`** (antes de
+  la física: así el pelo acompaña; en `beforeModelUpdate` la física ya está calculada), ojos, mirada,
+  cejas y boca en `beforeModelUpdate` antes de la cara de las emociones y de la boca de la voz (si
+  habla Yoru, manda la voz). Con un peso que entra en 0,35 s y sale en 0,8 s (sin pose en 0,7 s). Lo
+  escrito tras el movimiento queda guardado (`saveParameters`): al soltar, esos parámetros vuelven a
+  su valor por defecto. El parpadeo propio y la mirada al cursor se apagan mientras tanto. koro.js
+  ganó el mismo evento (`trasMovimiento`) y `defaultValues`. Depuración: `clip vt:ax=20,az=10,ojoL=0`
+  = esa pose 6 s sin cámara.
+- **Botones**: «VTubing» en la barra de la ventana (punto rojo = cámara encendida; parpadea mientras
+  busca), en el clic derecho de la ventana y del escritorio (con «VTubing: centrar mi cara»), y una
+  tarjeta en el panel → Avatar (encender/apagar, centrar, espejo, qué cámara). Con el 3D avisa de que
+  es solo para Live2D (`motor.rastreoSoportado`).
+- **Medido** (webcam USB 2.0 HD de Esteban): a oscuras la cámara alarga la exposición y baja a **7-7,5
+  imágenes/s** (`exposure_dynamic_framerate` = 1); forzándola a 30 la imagen queda tan oscura (brillo
+  9/255) que MediaPipe no encuentra la cara (0 %), así que no se toca: el estado avisa «Hay poca luz»
+  (luz < 35/255 y < 15 imágenes/s). Con la luz encendida: 15 imágenes/s, cara en el 100 %, 11 ms por
+  imagen en la CPU (~17 % de un núcleo). Sin VRAM. Verificado en el anidado + entorno aislado: mao en
+  ventana y el modelo koro en escritorio con poses fijas (capturas), botón y menús con clics reales,
+  la cámara de verdad (encender → buscando → apagar suelta `/dev/video0`), y Esteban delante (giro,
+  guiño y boca, como un espejo).

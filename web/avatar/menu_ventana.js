@@ -83,6 +83,15 @@ function crearMenuVentana() {
         menu.appendChild(lista);
       }
     }
+    // VTubing (vtubing.js): encender/apagar la cámara y, encendido, «Centrar mi cara»
+    // (la pose de ahora pasa a ser la de mirar de frente).
+    const vt = vtubingEstado();
+    menu.appendChild(boton('esc-item', vt.activo ? 'VTubing: apagar la cámara' : 'VTubing: copiar mi cara', () => {
+      cerrar();
+      const problema = pedirVtubing('alternar');
+      if (problema) window.__remChat?.onSistema?.(problema);
+    }));
+    if (vt.activo) menu.appendChild(boton('esc-item', 'VTubing: centrar mi cara', () => { cerrar(); pedirVtubing('centrar'); }));
     // Lugar y distancia: abre la tarjeta de las dos barras (ui_ventana.js), que mueve
     // a Yoru de lado y la acerca o aleja en directo.
     menu.appendChild(boton('esc-item', `Lugar y distancia… (${Math.round(tamanoModelo() * 100)} %)`, () => {

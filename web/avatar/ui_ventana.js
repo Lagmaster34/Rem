@@ -44,6 +44,7 @@ function crearUiVentana() {
   barra.setAttribute('role', 'toolbar');
   barra.innerHTML = `
     <button type="button" class="vt-btn vt-modo" data-tip="Modo IA (pulsa para Eco: repite lo que escribes)"><span>IA</span></button>
+    <button type="button" class="vt-btn vt-modo vt-vtubing" data-accion="vtubing" data-tip=""><span>VTubing</span></button>
     <button type="button" class="vt-btn" data-accion="modelo" data-tip="Modelo del avatar">${_svgVt('modelo')}</button>
     <button type="button" class="vt-btn" data-accion="bailar" data-tip="Bailar">${_svgVt('bailar')}</button>
     <button type="button" class="vt-btn" data-accion="voz" data-tip="Silenciar la voz">${_svgVt('vozOn')}</button>
@@ -208,6 +209,33 @@ function crearUiVentana() {
     clearTimeout(avisoTimer);
     avisoTimer = setTimeout(() => $aviso.classList.remove('visible'), ms);
   }
+
+  // ── VTubing (vtubing.js): el botón enciende/apaga la cámara; encendido se marca ──
+  const $vtubing = $('[data-accion="vtubing"]');
+  let vtEstadoVisto = 'apagado';
+  const pintarVtubing = vt => {
+    const on = vt.activo;
+    $vtubing.classList.toggle('activo', on);
+    $vtubing.classList.toggle('buscando', on && vt.estado !== 'siguiendo');
+    $vtubing.dataset.tip = on
+      ? `VTubing encendido: ${vt.mensaje || 'la cámara está encendida'} (pulsa para apagar la cámara; clic derecho ▸ «Centrar mi cara» si mira torcida)`
+      : vt.estado === 'error' ? `VTubing: ${vt.mensaje} (pulsa para reintentar)`
+      : `VTubing: ${NOMBRE_PERSONAJE} copia tu cara con la webcam, como una VTuber (pulsa para encender la cámara)`;
+    // Un aviso al cambiar de verdad (no por cada mensaje de luz).
+    if (vt.estado !== vtEstadoVisto) {
+      if (vt.estado === 'siguiendo') aviso(vt.mensaje && vt.mensaje !== 'Siguiendo tu cara.' ? vt.mensaje : 'VTubing: te estoy copiando', 4000);
+      else if (vt.estado === 'buscando' && vtEstadoVisto !== 'siguiendo') aviso('VTubing: buscando tu cara…');
+      else if (vt.estado === 'error') aviso(`VTubing: ${vt.mensaje}`, 6000);
+      else if (vt.estado === 'apagado' && vtEstadoVisto !== 'apagado') aviso('VTubing apagado: la cámara está apagada');
+      vtEstadoVisto = vt.estado;
+    }
+  };
+  $vtubing.addEventListener('click', () => {
+    const problema = pedirVtubing('alternar');
+    if (problema) aviso(problema, 4500);
+  });
+  alVtubing(pintarVtubing);
+  pintarVtubing(vtubingEstado());
 
   // ── Mensajes del WebSocket: el panel (historial) y además las nubes ──
   const base = window.__remChat;

@@ -904,6 +904,7 @@ void main() {
       this.respirar = opciones.respirar !== false;
       this.t = 0;
       this.antesDeDeformar = [];   // fn(): justo antes de deformar (como beforeModelUpdate)
+      this.trasMovimiento = [];    // fn(): tras el movimiento, antes de guardar (como afterMotionUpdate)
     }
 
     // Un frame: como el modelo Cubism de pixi-live2d-display.
@@ -912,6 +913,7 @@ void main() {
       this.t += dt;
       m.restaurar();
       this.movimientos.actualizar(m, this.t);
+      for (const fn of this.trasMovimiento) fn();
       m.guardar();
       this.expresiones.actualizar(m, dt);
       const f = this.foco;
@@ -969,11 +971,12 @@ void main() {
     const K = ficha?.koro ?? {};
     const { marioneta: mar, imagenes } = await cargar(url, { grupos: K.grupos, quitar: K.quitar, respirar: K.respirar });
     const mod = mar.modelo;
-    const oyentes = { beforeModelUpdate: [] };
+    const oyentes = { beforeModelUpdate: [], afterMotionUpdate: [] };
     mar.antesDeDeformar.push(() => { for (const fn of oyentes.beforeModelUpdate) fn(); });
+    mar.trasMovimiento.push(() => { for (const fn of oyentes.afterMotionUpdate) fn(); });
 
     const coreModel = {
-      _model: { parameters: { ids: mod.ids } },
+      _model: { parameters: { ids: mod.ids, defaultValues: mod.defecto } },
       update: () => mod.actualizar(),
       getDrawableCount: () => mod.mallas.length,
       getDrawableOpacity: i => mod.mallas[i].opac,

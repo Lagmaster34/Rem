@@ -72,6 +72,8 @@ venv/bin/python <paquete>`.)
 Incluye `piper-tts` (voz) + `onnx` (para exponer la duración de cada fonema, de donde sale el
 lipsync), `faster-whisper` (push-to-talk) y `pygobject`/`pycairo` (los bindings de GTK3/WebKit2 que
 usa `rem_chat.py`, compilados contra las libs del paso 1). No hace falta torch ni CUDA en Python.
+También `mediapipe` y OpenCV, para el **VTubing** (el avatar Live2D copia tu cara con la webcam);
+van en la CPU.
 
 ---
 
@@ -84,6 +86,10 @@ ollama pull hf.co/HauhauCS/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive:Q4_K_M
 
 El modelo de faster-whisper (`small`) se descarga solo la **primera vez** que arranca Rem (unos
 460 MB, a `~/.cache/huggingface`); desde ahí carga de la caché sin tocar la red.
+
+El del VTubing (el Face Landmarker de MediaPipe, 4 MB, Apache 2.0) también se descarga solo la
+primera vez que se pulsa «VTubing», a `models/mediapipe/face_landmarker.task` (se comprueba su
+SHA-256; no va a git).
 
 La voz: pon tu propio modelo Piper (`.onnx` + `.onnx.json`, con el mismo nombre más `.json`) en la
 ruta de `[tts].modelo` de `config.toml`. Del `.onnx.json` salen el sample rate y los parámetros de

@@ -305,6 +305,7 @@ const _ICONOS = {
   capas: _svg('<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/>'),
   ventanas: _svg('<rect x="3" y="4" width="13" height="10" rx="1.5"/><rect x="8" y="10" width="13" height="10" rx="1.5"/>'),
   chincheta: _svg('<path d="M9 3h6l-1 6 4 4H6l4-4-1-6z"/><path d="M12 13v8"/>'),
+  camara: _svg('<path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.5"/>'),
   panel: _svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M12 9h6M12 13h6"/>'),
 };
 
@@ -358,6 +359,12 @@ function _accionEscritorio(acc, arg) {
     const m = _modelosLista.find(x => x.ruta === arg);
     const cambios = m?.motor === 'live2d' ? { motor: 'live2d', live2d: arg } : { motor: 'vrm', vrm: arg };
     if (arg && arg !== MODELO_ACTIVO) _enviarWS({ tipo: 'prefs_set', seccion: 'modelo', cambios });
+  } else if (acc === 'vtubing') {
+    const problema = pedirVtubing('alternar');
+    if (problema) _decir(problema, 5000);
+  } else if (acc === 'vtubing_centrar') {
+    pedirVtubing('centrar');
+    _decir('Vale: así es mirar de frente.', 2500);
   } else if (acc === 'saludar') {
     motor.saludar();
   } else if (acc === 'gesto') {
@@ -389,6 +396,8 @@ function _itemsMenu() {
     { accion: 'bailar', texto: motor.bailando() ? 'Dejar de bailar' : 'Bailar', icono: _ICONOS.nota },
     { sub: 'modelos', texto: 'Avatar', icono: _ICONOS.modelo },
     { sub: 'gestos', texto: 'Gesto', icono: _ICONOS.mano },
+    { accion: 'vtubing', texto: 'VTubing', icono: _ICONOS.camara, marcado: vtubingEstado().activo },
+    ...(vtubingEstado().activo ? [{ accion: 'vtubing_centrar', texto: 'VTubing: centrar mi cara', icono: _ICONOS.camara }] : []),
     { sub: 'tamano', texto: `Tamaño (${_prefsEscritorio.tamano ?? 100} %)`, icono: _ICONOS.tamano },
     { accion: 'fijar', texto: 'Fijar en la esquina', icono: _ICONOS.chincheta, marcado: FIJADO },
     ...(FIJADO ? [] : [{ sub: 'posicion', texto: 'Posición', icono: _ICONOS.posicion }]),
@@ -553,6 +562,18 @@ let _caja = null;   // caja de texto del escritorio fijado (web/avatar/overlay_u
 function crearEscritorioUI() {
   _crearInterfazEscritorio();
   _caja = crearCajaTexto(_aPython);
+
+  // VTubing (vtubing.js): en la burbuja, solo los cambios de verdad.
+  let vtVisto = vtubingEstado().estado;
+  alVtubing(vt => {
+    if (_esc.menuAbierto) _pintarMenu(_menuSub);
+    if (vt.estado === vtVisto) return;
+    if (vt.estado === 'siguiendo') _decir(vt.mensaje !== 'Siguiendo tu cara.' ? vt.mensaje : 'VTubing: te estoy copiando.', 4000);
+    else if (vt.estado === 'buscando' && vtVisto !== 'siguiendo') _decir('VTubing: buscando tu cara…', 3000);
+    else if (vt.estado === 'error') _decir(`VTubing: ${vt.mensaje}`, 6000);
+    else if (vt.estado === 'apagado' && vtVisto !== 'apagado') _decir('Cámara apagada.', 2500);
+    vtVisto = vt.estado;
+  });
 
   window.__remPrefs = (seccion, v) => {
     if (seccion === 'avatar') _prefsAvatar = { ..._prefsAvatar, ...v };

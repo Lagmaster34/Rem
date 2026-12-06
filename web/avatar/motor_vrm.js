@@ -42,6 +42,9 @@
 //                             recargó la página si p.motor no es este motor
 //   alTerminarVoz()           la cola de voz se vació (voz.js)
 //   escena.preferida() / escena.efectiva() / escena.aplicar(p)   fondo pintado de la ventana
+//   rastreoSoportado          ¿sabe copiar la cara de la webcam (VTubing, vtubing.js)? (el 3D aún no)
+//   rastreo(d)                una pose de la cara ({ax, ay, az, ojoL, ojoR, ex, ey, cejaL, cejaR, boca,
+//                             forma, embudo, x, y}, ver yoru/camara/rastreo.py), o null: se perdió o se apagó
 //
 // Cada frame el bucle del motor va dentro de cicloDeFrame() (vigilancia.js) y llama, en modo escritorio: actualizarEscritorioFisica(dt),
 // su propio aplicar (aquí aplicarEscritorioVrm), actualizarEscritorioInterfaz(); y en
@@ -140,6 +143,8 @@ window.motor = {
   prefsAnim: p => aplicarPrefsAnim(p),
   prefsModelo(p) { if (p?.vrm) cambiarModelo(p.vrm); },
   alTerminarVoz: () => _intentarLanzarClipEnEspera(),
+  rastreoSoportado: false,
+  rastreo() {},
   escena: {
     preferida: () => _ESC.escena,
     efectiva: () => escenaEfectiva(),

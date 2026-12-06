@@ -302,6 +302,12 @@ const CONFIG = {
     region: { escala: 7, alfaMin: 24, maxRects: 200, hueco: 1, fusion: 0, dibujar: false },
     // Parpadeo propio, para los modelos sin grupo EyeBlink (p. ej. cyrene).
     parpadeo: { cadaMinS: 2.2, cadaMaxS: 6, cierreS: 0.07, aperturaS: 0.13, dobleProb: 0.15 },
+    // VTubing (motor_live2d.js, "VTUBING"): sin pose en caducaMs, el modelo vuelve a lo
+    // suyo en saleS (y entra en entraS); rapidez: cuánto persigue cada frame la última
+    // pose (1/s; ojos y boca van más rápido); el cuerpo gira cuerpo × la cabeza (+ hasta
+    // cuerpoPorPosicion grados si te mueves de lado); signoZ: el sentido de ParamAngleZ
+    // (+ = la cabeza se inclina hacia la derecha de la pantalla).
+    vtubing: { caducaMs: 700, entraS: 0.35, saleS: 0.8, rapidez: 12, cuerpo: 0.35, cuerpoPorPosicion: 4, signoZ: 1 },
     // Inclinación al arrastrar: además de girar la figura, el cuerpo se ladea
     // (ParamBodyAngleZ, en grados por radián de inclinación).
     ladeoCuerpo: 25,
