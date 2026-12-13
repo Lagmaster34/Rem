@@ -308,6 +308,13 @@ dedos, gesticulación al hablar, y se agregó una animación de reposo puntual (
   curvatura se ve natural (dedos plegados hacia la palma, no un abanico ni una torsión rara) — el eje
   (`rotation.z`) y el signo espejado (`signo = left?-1:1`) confirmados correctos a simple vista, no
   quedó como una suposición sin probar.
+  **Corregido el 2026-12-13: ese signo estaba al revés.** Medido en los 5 modelos (VRM 0 y 1): con
+  los brazos en T, la raíz del pulgar queda 14-19 mm por debajo de los nudillos y las uñas se ven
+  desde arriba (palma hacia abajo), y con `left?-1:1` la punta del dedo medio subía 28-38 mm: los
+  dedos se doblaban hacia el dorso (de lejos pasaba por una mano relajada; de cerca, al hacer los
+  videos, se veía rota). Ahora `signo = left?1:-1` (en la convención 0.x de antes del espejo) y la
+  punta baja; el `rotation.y` del pulgar conserva su valor (`signo * 0.25`). Para comprobarlo hay
+  que mirar con la cámara pegada a la mano, no la ventana entera.
 - **Gesticulación al hablar**: el caso `talking` de `getStatePose()` combina dos señales para la
   amplitud del gesto (`gestoAmp`, 0..1): un envolvente de ruido con `Math.max(0, ruido(...))` (da
   pausas reales de arranca/para, no oscilación continua) y `_hablaEnergia` (una señal nueva, suavizada

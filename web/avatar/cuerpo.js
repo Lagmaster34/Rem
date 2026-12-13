@@ -486,9 +486,10 @@ function updateSaccades(dt) {
 // ver CONFIG.dedos) + una única deriva de ruido muy lenta por mano (no una
 // por dedo — con una alcanza para que no se vean congeladas, sin que cada
 // dedo se mueva por su cuenta como una araña). Eje de curvado: rotation.z,
-// con signo espejado entre manos (confirmado en vivo con captura de
-// pantalla — si algún día el modelo cambia y las manos se ven mal, es acá
-// donde revisar el signo).
+// con signo espejado entre manos. En la pose T de los VRM la palma mira hacia
+// abajo; el signo correcto es el que baja la punta de los dedos (medido el
+// 2026-12-13 en los 5 modelos, VRM 0 y 1: con el signo de antes la punta subía
+// 28-38 mm y los dedos se doblaban hacia el dorso).
 const _DEDOS_NOMBRE = ['Index', 'Middle', 'Ring', 'Little'];
 const _FALANGES = ['Proximal', 'Intermediate', 'Distal'];
 
@@ -496,7 +497,7 @@ function aplicarCurvaturaDedos(t) {
   const D = CONFIG.dedos;
   const curls = { Proximal: D.curlProximal, Intermediate: D.curlIntermedio, Distal: D.curlDistal };
   for (const lado of ['left', 'right']) {
-    const signo = lado === 'left' ? -1 : 1;
+    const signo = lado === 'left' ? 1 : -1;
     const deriva = ruido(lado === 'left' ? 900 : 901, D.derivaFreq, t) * D.derivaAmp;
     for (const dedo of _DEDOS_NOMBRE) {
       for (const falange of _FALANGES) {
@@ -512,7 +513,7 @@ function aplicarCurvaturaDedos(t) {
       const bone = getB(`${lado}Thumb${falange}`);
       if (bone) {
         bone.rotation.z = signo * (D.curlPulgar + derivaPulgar);
-        bone.rotation.y = -signo * 0.25;
+        bone.rotation.y = signo * 0.25;   // la oposición no cambió de lado al corregir el signo
       }
     }
   }
