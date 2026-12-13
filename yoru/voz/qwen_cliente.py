@@ -287,6 +287,11 @@ def ceder_gpu(keep_alive=0):
     time.sleep(0.5)   # que el driver suelte la memoria
 
 
+def gpu_cedida() -> bool:
+    """¿Tiene Ollama la GPU (y las voces Qwen hablan con Piper)?"""
+    return time.monotonic() < _gpu_cedida_hasta
+
+
 def gpu_devuelta():
     """Ollama descargó su modelo: la voz Qwen puede volver (la próxima frase
     arranca el servidor)."""

@@ -311,6 +311,27 @@ def test_interruptor_japones():
         preferencias.obtener = real
 
 
+def test_sin_traducir_con_gpu_cedida():
+    """Mientras Ollama tiene la GPU, la voz Qwen sale con Piper en español:
+    no se gasta una llamada a Groq en traducir."""
+    from yoru.voz import habla, qwen_cliente
+    voces = config.leer_voces()
+    vid = next((v for v, d in voces.items() if d["idioma"] == "ja"), None)
+    if not vid:
+        print("  (sin voz japonesa: se salta)")
+        return
+    real_hj, real_hasta = habla.habla_japones, qwen_cliente._gpu_cedida_hasta
+    try:
+        habla.habla_japones = lambda datos: True
+        qwen_cliente._gpu_cedida_hasta = 0.0
+        assert habla.traducir_ahora(voces[vid]) is True
+        qwen_cliente._gpu_cedida_hasta = float("inf")
+        assert qwen_cliente.gpu_cedida()
+        assert habla.traducir_ahora(voces[vid]) is False
+    finally:
+        habla.habla_japones, qwen_cliente._gpu_cedida_hasta = real_hj, real_hasta
+
+
 if __name__ == "__main__":
     for nombre, f in list(globals().items()):
         if nombre.startswith("test_") and callable(f):

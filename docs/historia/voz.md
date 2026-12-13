@@ -117,6 +117,12 @@ corriente: con Qwen cargado, Ollama sin `num_gpu` quedó 97 % en CPU (8 tok/s, c
 no se relanza hasta pasado el keep_alive + 30 s o hasta `gpu_devuelta()` (al descargar Ollama).
 Probado: Ollama quedó 100 % GPU (3,6 GB) y, al descargarlo, Qwen volvió en la frase siguiente.
 `dispositivo = "auto"` no cae a la CPU: sin 3 GB libres sale con código 3 y se reintenta en 30 s.
+Repetido con los grafos CUDA (mismo día, app cerrada, `tests/entorno_aislado.sh`): Qwen 3272 MiB
+(total 3348) → Ollama precarga en 2,0 s con `num_gpu 99`, 3568 MiB (total 3644, Qwen ya cerrado) →
+una frase de la voz japonesa sale con Piper → Ollama descarga: **72 MiB** → Qwen vuelve en 8,0 s →
+al cerrarlo, 72 MiB. Mientras Ollama tiene la GPU, la voz japonesa no traduce
+(`habla.traducir_ahora`, `qwen_cliente.gpu_cedida()`): Piper recibe el español y la traducción
+sería una llamada a Groq tirada.
 
 **Mediciones (2026-12-12, con corriente, GPU P0, antes de los grafos CUDA)**: servidor listo en ~7 s (modelo 1,5 s +
 referencias + calentamiento). Solo el servidor: ~1× lo que dura la frase (5,0 s de audio en

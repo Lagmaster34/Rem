@@ -313,6 +313,17 @@ def habla_japones(datos) -> bool:
         return True
 
 
+def traducir_ahora(datos) -> bool:
+    """¿Hay que traducir al japonés la oración que viene? Como habla_japones(),
+    pero no mientras Ollama tenga la GPU: entonces la voz Qwen está cerrada y
+    la frase sale con Piper en español, así que la traducción (una llamada a
+    Groq por oración) no se usaría."""
+    if not habla_japones(datos):
+        return False
+    from yoru.voz import qwen_cliente
+    return not qwen_cliente.gpu_cedida()
+
+
 def anticipar(mostrar):
     """La oración acaba de salir del LLM (chat_sesion la encola): con una voz
     que habla en japonés, se empieza a traducir ya, en paralelo con lo que
@@ -320,7 +331,7 @@ def anticipar(mostrar):
     asyncio. No hace nada con las demás voces."""
     try:
         _vid, datos = _datos_voz(voz_actual())
-        if habla_japones(datos) and mostrar:
+        if mostrar and traducir_ahora(datos):
             from yoru.voz import traduccion
             traduccion.anticipar(mostrar)
     except Exception as e:
@@ -366,7 +377,7 @@ async def decir(texto, mostrar=None, primera=False, al_entregar=None):
     marcar_actividad()
     voz_id, datos = _datos_voz(voz_actual())
     original = mostrar
-    if habla_japones(datos):
+    if traducir_ahora(datos):
         # La voz habla en japonés; la nube (mostrar) sigue en español.
         from yoru.voz import traduccion
         original = await traduccion.a_japones(mostrar or texto) or mostrar
