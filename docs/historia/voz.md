@@ -69,8 +69,41 @@ japonés 4,8 → 3,4 s. Solo la primera: partir todas suma ~0,5 s fijos por peti
 lento que el audio, alarga los huecos. (2) Con una voz japonesa, cada oración empieza a traducirse
 en cuanto sale del LLM (`habla.anticipar` desde `chat_sesion`), mientras suena la anterior.
 En la app, Qwen va a 1,4-1,9× lo que dura el audio (solo, ~1×): la CPU (cada paso del modelo lanza
-muchos kernels pequeños) compite con WebKit. Lo siguiente para ganar más sería CUDA graphs o
-`torch.compile` en el servidor (sin probar: hace falta la GPU libre).
+muchos kernels pequeños) compite con WebKit. (Resuelto con grafos CUDA: ver abajo.)
+
+**Grafos CUDA en el servidor (mismo día, «que las voces sean rápidas»)**:
+`herramientas/qwen_rapido.py`, lo llama el servidor tras cargar el modelo (`[tts.qwen] acelerar`,
+`compilar`, ambos `true`). Diagnóstico: por cada 1/12 s de voz, un paso del talker (28 capas) y 15
+del code predictor (5 capas), cada uno con su `generate()` de transformers: ~4000 kernels chicos por
+paso, y el tiempo se iba en Python y en lanzarlos (por eso en la app, con la CPU ocupada, iba más
+lento que solo). Perfil con el code predictor ya en grafo: 15 ms de matrices (el piso de ancho de
+banda de la 3050 es ~12 ms) + 7 ms de operaciones chicas (3900 kernels) por paso.
+- Code predictor: sus 15 pasos desenrollados en **un** grafo, con caché K/V fija de 16 posiciones y
+  el muestreo dentro (temperatura 0,9 + top-k 50 como la librería; muestra con el truco de la
+  exponencial, misma distribución que `multinomial` y sin sincronizar). Con muestreo voraz da los
+  mismos códigos que la librería (15 de 15).
+- Talker: solo `talker.model.forward` de a una posición, en un grafo con caché K/V fija (`LMAX` =
+  1536 posiciones) y máscara; el prefill, la penalización por repetición, el muestreo y la parada
+  siguen en `generate()` de la librería, y también el gancho que corta las síntesis de fondo. Al
+  primer paso de cada generación copia el prefill desde la `DynamicCache`. Salida igual a la de la
+  librería a precisión de bf16 (coseno 0,99995). Si la frase no cabe en `LMAX`, esa generación va
+  por la librería.
+- `torch.compile` solo funde las operaciones chicas (RMSNorm, norma+RoPE de q/k, suma+norma,
+  SiLU×): ~15 % más. Sus kernels quedan en `/mnt/datos/apps/qwen-tts/inductor-cache` (junto a
+  `hf_home`; en `/tmp` se perderían al apagar): arranque en frío +6 s, luego +2 s. Si compilar
+  falla, prueba sin compilar; si eso falla, el modelo queda como venía.
+- Trampa: la comparación voraz (sin muestreo) de toda la frase NO sirve para validar: con ruido de
+  bf16 se desvía en el 2.º paso y nunca para (31 s de audio para una frase de 5 s), incluso dejando
+  la caché de la librería al día. Con muestreo (lo que usa la app) es estable.
+- Calidad: 12 generaciones por variante (3 frases × 4 semillas) transcritas con Whisper `small`:
+  96,2 % del texto exacto con grafos y 97,1 % con la librería; la única que falla es la misma frase
+  con la misma semilla en las dos («Hmph.» se pierde). Duraciones parecidas, ninguna desbocada.
+- Medido (2026-12-12, con corriente, GPU P0), solo el modelo: librería 0,99× lo que dura el audio;
+  predictor en grafo 0,55×; + talker en grafo 0,45×; + `torch.compile` **0,40×** (japonés 0,36×).
+  En la app (anidado, Live2D dibujando): **0,45-0,55×** (antes 1,4-1,9×); primer audio con voz
+  japonesa 3,62 → **1,86 s** (traducción incluida), con voz española **1,21 s**. Ya no quedan
+  pausas entre oraciones: cada una se genera más rápido de lo que suena la anterior.
+- VRAM del servidor: 3,26 GB (antes ~3,1): +130 MB de cachés fijas y grafos.
 
 **Botón «Elegir la voz»** en la barra de la ventana (`ui_ventana.js`): lista con la elegida
 marcada y una línea por voz (`voces_disponibles()` manda `tipo` e `idioma`). Oculto con una sola
@@ -85,7 +118,7 @@ no se relanza hasta pasado el keep_alive + 30 s o hasta `gpu_devuelta()` (al des
 Probado: Ollama quedó 100 % GPU (3,6 GB) y, al descargarlo, Qwen volvió en la frase siguiente.
 `dispositivo = "auto"` no cae a la CPU: sin 3 GB libres sale con código 3 y se reintenta en 30 s.
 
-**Mediciones (2026-12-12, con corriente, GPU P0)**: servidor listo en ~7 s (modelo 1,5 s +
+**Mediciones (2026-12-12, con corriente, GPU P0, antes de los grafos CUDA)**: servidor listo en ~7 s (modelo 1,5 s +
 referencias + calentamiento). Solo el servidor: ~1× lo que dura la frase (5,0 s de audio en
 4,9 s). En la app (Live2D dibujando, WebKit): 1,1-1,4× (2,86 s de audio en 4,06 s) y ~0,8-1,5 s
 fijos por petición (0,4 s de audio en 1,0 s). Primer audio con Groq, 3 turnos: s42 1,99 / 3,79 /

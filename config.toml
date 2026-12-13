@@ -164,11 +164,18 @@ modelo = "Qwen/Qwen3-TTS-12Hz-0.6B-Base"   # el 1.7B no cabe en los 4 GB de la G
 hf_home = "/mnt/datos/apps/qwen-tts/hf-cache"
 host = "127.0.0.1"
 puerto = 18767
-# "auto": la GPU si tiene memoria libre de sobra (~2 GB que ocupa el modelo);
-# si no (p. ej. Ollama ya cargado), la CPU. También "cuda" o "cpu".
+# "auto": la GPU si tiene memoria libre de sobra (~3 GB que ocupa el modelo);
+# si no (p. ej. Ollama ya cargado), no arranca y esas voces hablan con Piper
+# hasta que haya sitio (en la CPU tarda 6-11 veces lo que dura la frase).
+# También "cuda" o "cpu".
 dispositivo = "auto"
 semilla = 1          # misma frase, mismo audio
 timeout = 40         # segundos por frase antes de rendirse y hablar con Piper
+# Grafos CUDA (herramientas/qwen_rapido.py): ~2,5 veces más rápido, misma voz.
+# compilar = true además funde operaciones con torch.compile (~15 % más; el
+# primer arranque tarda ~8 s más, los siguientes ~2 s). false: la librería tal cual.
+acelerar = true
+compilar = true
 
 
 [avatar]

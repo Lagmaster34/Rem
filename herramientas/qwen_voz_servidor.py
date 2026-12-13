@@ -153,6 +153,11 @@ def main():
     qwen_cfg, _voces = leer_config()
     if qwen_cfg.get("hf_home"):
         os.environ.setdefault("HF_HOME", os.path.expanduser(qwen_cfg["hf_home"]))
+        # Los kernels que compila torch.compile (ver qwen_rapido.py) se guardan
+        # junto al modelo: en /tmp (lo de por defecto) se perderían al apagar y
+        # cada arranque tardaría ~6 s más.
+        os.environ.setdefault("TORCHINDUCTOR_CACHE_DIR", os.path.join(
+            os.path.dirname(os.path.expanduser(qwen_cfg["hf_home"]).rstrip("/")), "inductor-cache"))
     # El modelo ya está descargado: nunca ir a internet desde aquí.
     os.environ.setdefault("HF_HUB_OFFLINE", "1")
     os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
@@ -181,6 +186,15 @@ def main():
         modelo = Qwen3TTSModel.from_pretrained(ruta_modelo, device_map="cuda:0", dtype=torch.bfloat16,
                                                attn_implementation="sdpa")
     log(f"modelo {modelo_id} cargado en {dispositivo} en {time.perf_counter() - t0:.1f}s")
+    if dispositivo != "cpu" and qwen_cfg.get("acelerar", True):
+        # Grafos CUDA: ~2,5 veces más rápido (ver qwen_rapido.py). Si fallan,
+        # el modelo sigue como venía.
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        try:
+            import qwen_rapido
+            qwen_rapido.acelerar(modelo, compilar_ops=bool(qwen_cfg.get("compilar", True)), log=log)
+        except Exception as e:
+            log(f"sin grafos CUDA ({type(e).__name__}: {e}): sigo con la librería tal cual")
 
     # {voz: {"es": prompt, "ja": prompt}}: cada referencia se procesa una vez
     # (y se guarda por su ruta, texto y fecha: dos voces con la misma no la

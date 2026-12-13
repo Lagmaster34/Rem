@@ -121,7 +121,7 @@ venv/bin/python rem_escritorio.py mostrar|ocultar|alternar
 | `yoru/llm/` | Contrato `LLMProvider` + Groq, Ollama, Claude, eco y `respaldo.py` (Groq → Ollama por turno) |
 | `yoru/stt/` | Contrato STT + Groq, faster-whisper local, respaldo, micrófono y `analisis.py` (fin de frase, veredictos) |
 | `yoru/voz/` | `habla.py` (Piper → WAV → `enviar_audio`), `lipsync.py` (fonemas → visemas), `rvc.py` (voz de Megumin en ONNX), `frases_voz.py` (frases fijas con caché), `qwen_cliente.py` (voces Qwen3-TTS: arranca su servidor, parte por idioma), `traduccion.py` (voces que hablan japonés: Groq por oración; frases fijas de `frases_escritorio_ja.json`) |
-| `herramientas/qwen_voz_servidor.py` | Servidor HTTP `:18767` de las voces Qwen3-TTS (clonación, español y japonés). Corre con **otro Python** (`[tts.qwen].python`, su propio venv con torch+CUDA); lo lanza la app sola |
+| `herramientas/qwen_voz_servidor.py`, `qwen_rapido.py` | Servidor HTTP `:18767` de las voces Qwen3-TTS (clonación, español y japonés), acelerado con grafos CUDA (`qwen_rapido`, ~2,5×). Corre con **otro Python** (`[tts.qwen].python`, su propio venv con torch+CUDA); lo lanza la app sola |
 | `yoru/camara/rastreo.py`, `yoru/servidor/vtubing.py` | **VTubing**: proceso aparte (OpenCV + MediaPipe Face Landmarker, CPU) que sigue la cara por la webcam y saca la pose en el idioma de Live2D; el servidor lo enciende/apaga con el botón y manda las poses solo a la página del avatar (`rastreo`) |
 | `yoru/escritorio/` | `escritorio.py` (layer surface arrastrable, fijar en la esquina, chat aparte), `webview_comun.py` (WebView y logs) |
 | `web/rem_avatar.html` + `web/avatar/` | La página del avatar: capa **común** (interfaz, chat, voz, WS) y **motor** (`motor_vrm.js` 3D o `motor_live2d.js` 2D/koro). Ver `web/avatar/README.md` |
@@ -226,7 +226,9 @@ japonesa)», «Yoru (s42, voz española)» y «Yoru (s7, voz japonesa)». Las do
 "ja"`) **hablan en japonés** (cada oración traducida con Groq, ~0,3-1,4 s; las nubes y el chat
 siguen en español), con el interruptor «Hablar en japonés» (`voz.japones`; apagado, hablan español
 con ese timbre). Frases mezcladas se parten por idioma. La primera oración larga se parte en su
-primera coma para empezar antes. Primer audio con Groq ~1,5-3,8 s (Piper ~0,5-0,7 s). Botón
+primera coma para empezar antes. Con grafos CUDA (`herramientas/qwen_rapido.py`) Qwen genera a
+~0,4-0,55× lo que dura el audio; primer audio ~1,2 s (voz española) y ~1,9 s (japonesa, con la
+traducción); Piper ~0,5-0,7 s. Botón
 «Elegir la voz» en la barra de la ventana. Ver `docs/historia/voz.md`, "Voces
 Qwen3-TTS".
 
@@ -246,9 +248,8 @@ Qwen3-TTS".
    tipos con `// @ts-check` en `web/avatar/`; resolver morphs por nombre real del glTF.
 7. Personalidad: el modo serio copia su ejemplo en ~60 % de los turnos; «¿qué sabes de mí?» inventa
    caracterizaciones.
-8. Voces Qwen: en la app tardan ~1,1-1,4× lo que dura la frase (solo, ~1×): entre oraciones largas
-   queda una pausa de 1-3 s. Probar referencias más cortas (cada petición procesa la referencia
-   entera) o la generación por trozos; medir en batería.
+8. Voces Qwen: medir en batería (la GPU baja a P5) y con Ollama recién descargado; si hace falta
+   aún más rapidez, fundir las matrices q/k/v y gate/up en `qwen_rapido.py`.
 9. VTubing: que el 3D (VRM) también copie la cara (`motor.rastreo` del motor 3D es un no-op);
    fondo de color liso para recortarla en OBS al hacer directos.
 
