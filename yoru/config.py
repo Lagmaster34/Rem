@@ -137,22 +137,70 @@ def leer_hubert_rvc() -> str:
     return _ruta_abs(_seccion_tts().get("hubert", "models/rvc/hubert_base_v2_layer12.onnx"))
 
 
+IDIOMAS_QWEN = ("es", "ja")
+
+
+def leer_config_qwen() -> dict:
+    """[tts.qwen] de config.toml con defaults: el servidor de voz de Qwen3-TTS
+    (herramientas/qwen_voz_servidor.py), que corre con el Python de su propio
+    entorno. Ver yoru/voz/qwen_cliente.py."""
+    cfg = dict(_seccion_tts().get("qwen", {}))
+    def _num(clave, default, tipo=int):
+        try:
+            return tipo(cfg.get(clave, default))
+        except (TypeError, ValueError):
+            return default
+    host = str(cfg.get("host", "127.0.0.1")).strip()
+    return {
+        "python": os.path.expanduser(str(cfg.get("python", "")).strip()),
+        "modelo": str(cfg.get("modelo", "Qwen/Qwen3-TTS-12Hz-0.6B-Base")),
+        "hf_home": os.path.expanduser(str(cfg.get("hf_home", "")).strip()),
+        "host": host if host in ("127.0.0.1", "localhost") else "127.0.0.1",
+        "puerto": _num("puerto", 18767),
+        "dispositivo": str(cfg.get("dispositivo", "auto")).strip().lower(),
+        "semilla": _num("semilla", 1),
+        "timeout": max(5.0, _num("timeout", 40, float)),
+        "servidor": os.path.join(BASE_DIR, "herramientas", "qwen_voz_servidor.py"),
+    }
+
+
 def leer_voces() -> dict:
-    """{id: {nombre, rvc, semitonos, disponible}} de config.toml [tts.voces].
+    """{id: {nombre, motor, rvc, semitonos, refs, disponible}} de config.toml
+    [tts.voces]. `motor`: "piper" (Piper, y si trae `rvc` pasado por el
+    convertidor) o "qwen" (Qwen3-TTS por clonación, servidor aparte).
     `rvc` es la ruta absoluta del generador ONNX o None (Piper tal cual).
-    `disponible`: están sus archivos (una voz RVC necesita también el HuBERT).
+    `refs` (solo Qwen): {idioma: (ruta absoluta del audio, su texto exacto)}.
+    `disponible`: están sus archivos (una voz RVC necesita también el HuBERT;
+    una Qwen, al menos una referencia y el Python de su entorno).
     Siempre hay una "yoru" (Piper sola), aunque config.toml no la declare."""
     tts = _seccion_tts()
-    voces = {"yoru": {"nombre": "Yoru", "rvc": None, "semitonos": 0.0, "disponible": True}}
+    voces = {"yoru": {"nombre": "Yoru", "motor": "piper", "rvc": None, "semitonos": 0.0,
+                      "refs": {}, "disponible": True}}
     hubert_ok = os.path.isfile(leer_hubert_rvc())
+    qwen_ok = None
     for vid, d in dict(tts.get("voces", {})).items():
         vid = str(vid)
+        if str(d.get("motor", "piper")).strip().lower() == "qwen":
+            if qwen_ok is None:
+                q = leer_config_qwen()
+                qwen_ok = bool(q["python"]) and os.path.isfile(q["python"]) and os.path.isfile(q["servidor"])
+            refs = {}
+            for cod in IDIOMAS_QWEN:
+                ruta, texto = d.get(f"ref_{cod}"), str(d.get(f"texto_ref_{cod}", "")).strip()
+                if ruta and texto:
+                    ruta = _ruta_abs(os.path.expanduser(str(ruta)))
+                    if os.path.isfile(ruta):
+                        refs[cod] = (ruta, texto)
+            voces[vid] = {"nombre": str(d.get("nombre", vid)), "motor": "qwen", "rvc": None,
+                          "semitonos": 0.0, "refs": refs, "disponible": qwen_ok and bool(refs)}
+            continue
         rvc = _ruta_abs(d["rvc"]) if d.get("rvc") else None
         try:
             semitonos = float(d.get("semitonos", 0))
         except (TypeError, ValueError):
             semitonos = 0.0
-        voces[vid] = {"nombre": str(d.get("nombre", vid)), "rvc": rvc, "semitonos": semitonos,
+        voces[vid] = {"nombre": str(d.get("nombre", vid)), "motor": "piper", "rvc": rvc,
+                      "semitonos": semitonos, "refs": {},
                       "disponible": rvc is None or (hubert_ok and os.path.isfile(rvc))}
     return voces
 

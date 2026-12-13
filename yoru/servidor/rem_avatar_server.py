@@ -783,6 +783,8 @@ async def _procesar_mensaje_chat(texto: str, t_ref: float | None = None, por_voz
     conversación mira si termina en "?". Un mensaje escrito (`por_voz=False`)
     cierra el modo conversación."""
     global _chat_turno_activo
+    from yoru.voz import habla as _habla
+    _habla.marcar_actividad()   # que la precarga de frases Qwen no ocupe la GPU ahora
     if not por_voz and _conv_activa:
         _conversacion(False, "mensaje escrito")
     if _ptt_estado in ("iniciando", "grabando", "deteniendo"):
@@ -1230,6 +1232,8 @@ async def _reabrir_conversacion():
 
 async def _ptt_iniciar(auto: bool = False, espera_voz_s: float | None = None, origen: str = "tecla"):
     global _ptt_estado, _ptt_grabador, _ptt_tope_handle, _ptt_stop_pedido, _ptt_auto, _ptt_origen
+    from yoru.voz import habla as _habla
+    _habla.marcar_actividad()   # viene un turno: la GPU, para su voz
     if time.monotonic() - _ptt_stop_huerfano_t < 0.3 and origen == "tecla":
         # El stop de un toque corto llegó ANTES que su start (son dos procesos
         # de rem_ptt.py): grabar ahora dejaría el micrófono abierto hasta el tope.

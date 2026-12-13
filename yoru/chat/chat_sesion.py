@@ -477,7 +477,12 @@ _SUSTITUCIONES_VOZ = (
 )
 
 
-def _para_voz(texto: str) -> str:
+# Las dos primeras pasan el japonés a letras para Piper, que no lee kana ni
+# kanji; una voz que sí habla japonés (Qwen) lo recibe tal cual (japones=True).
+_SUSTITUCIONES_SOLO_PIPER = _SUSTITUCIONES_VOZ[:2]
+
+
+def _para_voz(texto: str, japones: bool = False) -> str:
     # Red de seguridad: el stream ya viene sin marcas (_quitar_marcas), pero
     # nada entre corchetes ni ninguna llamada a función debe llegar a Piper.
     texto, quitados = _limpiar_marcas(texto)
@@ -485,7 +490,10 @@ def _para_voz(texto: str) -> str:
         print(f"  [Marcas] quitado antes del TTS: {quitados}", flush=True)
     # La voz va siempre en un párrafo, también lo que fuera un bloque de código.
     texto = re.sub(r"\s*\n\s*", " ", texto.replace("```", " "))
-    for patron, reemplazo in _SUSTITUCIONES_VOZ:
+    for sustitucion in _SUSTITUCIONES_VOZ:
+        if japones and sustitucion in _SUSTITUCIONES_SOLO_PIPER:
+            continue
+        patron, reemplazo = sustitucion
         texto = patron.sub(reemplazo, texto)
     # "¡Hola" quedaría ".Hola": sin punto suelto al inicio.
     return texto.lstrip(". ").strip() or texto.strip()

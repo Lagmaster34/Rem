@@ -113,11 +113,22 @@ class OllamaProvider(LLMProvider):
             return False
         return any(self._model in (m.get("name"), m.get("model")) for m in ps)
 
+    def _ceder_gpu(self):
+        """La voz Qwen (yoru/voz/qwen_cliente.py) ocupa ~3 GB de la GPU y con
+        ella Ollama no carga: antes de cargar, se le pide que la suelte (las
+        voces Qwen hablan con Piper mientras tanto). Bloqueante."""
+        try:
+            from yoru.voz import qwen_cliente
+            qwen_cliente.ceder_gpu(self._keep_alive)
+        except Exception as e:
+            print(f"[Ollama] no se pudo liberar la GPU de la voz Qwen ({type(e).__name__}: {e})", flush=True)
+
     def descargar(self) -> bool:
         """Saca el modelo de la VRAM si está cargado (keep_alive 0). No lo carga
         si no lo estaba: primero mira /api/ps. Devuelve True si lo descargó.
         Bloqueante: desde asyncio, con asyncio.to_thread()."""
         if not self.esta_cargado():
+            self._gpu_devuelta()
             return False
         try:
             httpx.post(f"{self._base_url}/api/generate",
@@ -126,7 +137,16 @@ class OllamaProvider(LLMProvider):
             print(f"[Ollama] no se pudo descargar el modelo ({type(e).__name__})", flush=True)
             return False
         print("[Ollama] modelo descargado de la VRAM", flush=True)
+        self._gpu_devuelta()
         return True
+
+    @staticmethod
+    def _gpu_devuelta():
+        try:
+            from yoru.voz import qwen_cliente
+            qwen_cliente.gpu_devuelta()
+        except Exception:
+            pass
 
     @property
     def num_ctx(self) -> int | None:
@@ -164,6 +184,7 @@ class OllamaProvider(LLMProvider):
         si cambia cualquiera de ellas — por eso se reusa self._options tal cual
         (num_predict no es opción de carga, no provoca recarga)."""
         import time
+        self._ceder_gpu()
         t0 = time.perf_counter()
         if system is None:
             payload = {"model": self._model, "messages": [], "think": False,
@@ -228,6 +249,7 @@ class OllamaProvider(LLMProvider):
         tools: list[ToolSpec] | None = None,
     ) -> AsyncIterator[Chunk]:
         self.ultimo_turno = {"proveedor": "ollama", "modelo": self._model}
+        await asyncio.to_thread(self._ceder_gpu)
         client = self._obtener_cliente()
         payload = self._payload(system, messages, tools, stream=True)
 

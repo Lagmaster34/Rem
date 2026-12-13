@@ -118,6 +118,54 @@ nombre = "Megumin"
 rvc = "models/rvc/megumin/Megumin_v2_48k.onnx"
 semitonos = 0
 
+# Voces de Yoru con Qwen3-TTS (clonación de voz, español y japonés con la
+# misma voz). No usan Piper para el audio, solo para el lipsync. Corren en un
+# servidor aparte (herramientas/qwen_voz_servidor.py) con el Python de su
+# propio entorno ([tts.qwen] abajo): la app lo arranca sola al elegir una de
+# estas voces y, si no responde, la frase sale con la Yoru de Piper. Una
+# referencia por idioma (audio + su texto exacto); sin la de un idioma, usa la
+# otra. Los audios de referencia, como los modelos, no se versionan.
+[tts.voces.yoru_qwen]
+nombre = "Yoru (s42)"
+motor = "qwen"
+ref_es = "/mnt/datos/yoru/voz/qwen/ref_es/s42/normal_semilla1.wav"
+texto_ref_es = "Mira, no es que me importe mucho, pero tu computador lleva tres horas encendido y ni siquiera has abierto el juego. Qué productivo. Bueno, avísame cuando quieras que haga algo útil."
+ref_ja = "/mnt/datos/yoru/voz/qwen/b_hikikomori_s42_ja.wav"
+texto_ref_ja = "まあ、どうでもいい。ご主人様、また徹夜ですか。"
+
+# La misma voz s42, pero con una sola referencia para todo lo que diga (en
+# los dos idiomas): para elegir entre la voz japonesa y la española.
+[tts.voces.yoru_qwen_ja]
+nombre = "Yoru (s42, voz japonesa)"
+motor = "qwen"
+ref_ja = "/mnt/datos/yoru/voz/qwen/b_hikikomori_s42_ja.wav"
+texto_ref_ja = "まあ、どうでもいい。ご主人様、また徹夜ですか。"
+
+[tts.voces.yoru_qwen_es]
+nombre = "Yoru (s42, voz española)"
+motor = "qwen"
+ref_es = "/mnt/datos/yoru/voz/qwen/ref_es/s42/normal_semilla1.wav"
+texto_ref_es = "Mira, no es que me importe mucho, pero tu computador lleva tres horas encendido y ni siquiera has abierto el juego. Qué productivo. Bueno, avísame cuando quieras que haga algo útil."
+
+[tts.voces.yoru_qwen_s7]
+nombre = "Yoru (s7)"
+motor = "qwen"
+ref_ja = "/mnt/datos/yoru/voz/qwen/b_hikikomori_s7_ja.wav"
+texto_ref_ja = "まあ、どうでもいい。ご主人様、また徹夜ですか。"
+
+[tts.qwen]
+# Entorno de Qwen3-TTS (Python 3.12 + torch con CUDA), separado del venv.
+python = "/mnt/datos/apps/qwen-tts/venv/bin/python"
+modelo = "Qwen/Qwen3-TTS-12Hz-0.6B-Base"   # el 1.7B no cabe en los 4 GB de la GPU
+hf_home = "/mnt/datos/apps/qwen-tts/hf-cache"
+host = "127.0.0.1"
+puerto = 18767
+# "auto": la GPU si tiene memoria libre de sobra (~2 GB que ocupa el modelo);
+# si no (p. ej. Ollama ya cargado), la CPU. También "cuda" o "cpu".
+dispositivo = "auto"
+semilla = 1          # misma frase, mismo audio
+timeout = 40         # segundos por frase antes de rendirse y hablar con Piper
+
 
 [avatar]
 # Modelo VRM con el que arranca el avatar — ruta relativa a la raíz del

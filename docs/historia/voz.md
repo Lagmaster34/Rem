@@ -5,6 +5,61 @@
 > superado**: lo vigente y las reglas están en `CLAUDE.md`, que manda si algo no coincide.
 > Las secciones van en el orden en que estaban en `CLAUDE.md`.
 
+## Voces Qwen3-TTS (clonación, español y japonés) — 2026-12-12
+Pedido de Esteban: voces nuevas con Qwen3-TTS directo (clonación, sin entrenar Piper), **añadidas**
+al selector sin tocar Yoru (Piper), Megumin ni la voz por defecto. Referencias elegidas por él
+escuchando (los audios están fuera del repo, en `/mnt/datos/yoru/voz/qwen/`): s42 con una en
+español (`ref_es/s42/normal_semilla1.wav`) y otra en japonés; s7 solo en japonés. Clonando desde
+el japonés, el español desvía el timbre: por eso una referencia por idioma. A mitad del trabajo
+pidió poder elegir entre la voz japonesa y la española: son dos voces más con una sola referencia
+(«s42, voz japonesa» / «s42, voz española»), y sin código nuevo (un idioma sin referencia propia
+usa la otra).
+
+**Diseño**
+- `herramientas/qwen_voz_servidor.py` corre con el Python del entorno de Qwen
+  (`/mnt/datos/apps/qwen-tts/venv`, 3.12, qwen-tts 0.1.1, torch con CUDA): qwen-tts no entra en el
+  venv de la app. Modelo `Qwen3-TTS-12Hz-0.6B-Base` en bf16 (el 1.7B no cabe). Carga el modelo
+  desde la carpeta del snapshot (por nombre, `transformers` llama a la web aunque esté descargado:
+  con `HF_HUB_OFFLINE=1` era un error). Calcula el `voice_clone_prompt` de cada referencia una vez
+  y relee `config.toml` si cambia. Solo Host localhost y sin `Origin`. Semilla fija (1). Tope de
+  `max_new_tokens` según el largo del texto (por defecto deja 2048 ≈ 3 min).
+- `yoru/voz/qwen_cliente.py` lo arranca (`--padre <pid de la app>`: se cierra solo si la app
+  muere; atexit lo cierra al salir), le pide `/sintetizar` y parte por idioma (hiragana, katakana o
+  kanji = japonés; signos y espacios van con el trozo anterior). Mientras arranca (~7 s) o si cae,
+  la frase sale con Piper (`habla.sintetizar`); tras una caída se relanza enseguida, tras un
+  arranque fallido espera 60 s.
+- `habla.sintetizar_qwen`: cada trozo con su idioma; el texto japonés va tal cual a Qwen
+  (`chat_sesion._para_voz(japones=True)` salta las dos sustituciones que lo pasan a letras para
+  Piper; las demás, p. ej. «npc» → «enpisí», se aplican igual). Lipsync: los trozos en español se
+  sintetizan también con Piper (0,1-0,3 s) y su timeline se estira a la duración del audio de Qwen
+  (recortado el silencio de los bordes); los japoneses, por volumen (Piper con fonemas de español
+  no lee kana). 0,15 s de pausa entre trozos.
+- `frases_voz`: cada voz Qwen tiene su caché, con identidad = Piper + modelo + semilla + refs
+  (ruta, tamaño, fecha, texto). Una frase fija sin generar suena con la de Yoru al instante. La
+  precarga espera 20 s de calma (sin mensaje, tecla de voz ni frase dicha) y va como «fondo»: si
+  llega una frase de la conversación, el servidor corta la de fondo en el siguiente paso del modelo
+  (un `forward_pre_hook` en el talker; reemplazar `forward` rompía la validación de kwargs de
+  `generate`) y la precarga la repite luego. Antes de eso, una frase fija a medias hizo esperar
+  10 s a la primera respuesta.
+
+**GPU**: el servidor ocupa ~2,9 GB y ~3,4 GB generando (no los ~2 GB estimados). Medido con
+corriente: con Qwen cargado, Ollama sin `num_gpu` quedó 97 % en CPU (8 tok/s, contra ~50) y con el
+`num_gpu 99` de la app **no cargó** (`cudaMalloc failed: out of memory`). Qwen en CPU: 13,4 s para
+1,2 s de audio y 33,9 s para 5,7 s (inservible). Solución: `OllamaProvider` llama a
+`qwen_cliente.ceder_gpu(keep_alive)` antes de cargar (precarga o turno) y el servidor se cierra;
+no se relanza hasta pasado el keep_alive + 30 s o hasta `gpu_devuelta()` (al descargar Ollama).
+Probado: Ollama quedó 100 % GPU (3,6 GB) y, al descargarlo, Qwen volvió en la frase siguiente.
+`dispositivo = "auto"` no cae a la CPU: sin 3 GB libres sale con código 3 y se reintenta en 30 s.
+
+**Mediciones (2026-12-12, con corriente, GPU P0)**: servidor listo en ~7 s (modelo 1,5 s +
+referencias + calentamiento). Solo el servidor: ~1× lo que dura la frase (5,0 s de audio en
+4,9 s). En la app (Live2D dibujando, WebKit): 1,1-1,4× (2,86 s de audio en 4,06 s) y ~0,8-1,5 s
+fijos por petición (0,4 s de audio en 1,0 s). Primer audio con Groq, 3 turnos: s42 1,99 / 3,79 /
+1,52 s; Piper 0,66 / 0,57 / 0,49 s. Entre oraciones largas queda una pausa de 1-3 s (la oración
+siguiente aún se genera). Probado en el anidado: cambio s42 → s7 en caliente, frase mezclada
+(«Mira, ご主人様, ya está listo.» → es+ja+es), boca moviéndose con el audio de Qwen (capturas) y
+`kill -9` del servidor con la app abierta (esa frase con Piper, la siguiente ya con Qwen).
+
 ## Segunda voz: Megumin (RVC en ONNX, sin torch) — 2026-11-29, rama `feat/voz-megumin`
 Pedido de Esteban: tener dos voces sin reinstalar RVC (torch, fairseq). El zip de Hugging Face
 (`Kuma6/Megumin`) era un **RVC v2** (`.pth` 48 kHz con tono + `.index`); Claude chat lo exportó a

@@ -120,7 +120,8 @@ venv/bin/python rem_escritorio.py mostrar|ocultar|alternar
 | `yoru/chat/` | `chat_sesion.py` (sesión y `procesar_turno`: filtros del stream, bucle de herramientas), `personalidad.py` (system prompt), `ejemplos_tono.py`, `acciones.py` (tools), `tokens_contexto.py` (recorte para `num_ctx`) |
 | `yoru/llm/` | Contrato `LLMProvider` + Groq, Ollama, Claude, eco y `respaldo.py` (Groq → Ollama por turno) |
 | `yoru/stt/` | Contrato STT + Groq, faster-whisper local, respaldo, micrófono y `analisis.py` (fin de frase, veredictos) |
-| `yoru/voz/` | `habla.py` (Piper → WAV → `enviar_audio`), `lipsync.py` (fonemas → visemas), `rvc.py` (voz de Megumin en ONNX), `frases_voz.py` (frases fijas con caché) |
+| `yoru/voz/` | `habla.py` (Piper → WAV → `enviar_audio`), `lipsync.py` (fonemas → visemas), `rvc.py` (voz de Megumin en ONNX), `frases_voz.py` (frases fijas con caché), `qwen_cliente.py` (voces Qwen3-TTS: arranca su servidor, parte por idioma) |
+| `herramientas/qwen_voz_servidor.py` | Servidor HTTP `:18767` de las voces Qwen3-TTS (clonación, español y japonés). Corre con **otro Python** (`[tts.qwen].python`, su propio venv con torch+CUDA); lo lanza la app sola |
 | `yoru/camara/rastreo.py`, `yoru/servidor/vtubing.py` | **VTubing**: proceso aparte (OpenCV + MediaPipe Face Landmarker, CPU) que sigue la cara por la webcam y saca la pose en el idioma de Live2D; el servidor lo enciende/apaga con el botón y manda las poses solo a la página del avatar (`rastreo`) |
 | `yoru/escritorio/` | `escritorio.py` (layer surface arrastrable, fijar en la esquina, chat aparte), `webview_comun.py` (WebView y logs) |
 | `web/rem_avatar.html` + `web/avatar/` | La página del avatar: capa **común** (interfaz, chat, voz, WS) y **motor** (`motor_vrm.js` 3D o `motor_live2d.js` 2D/koro). Ver `web/avatar/README.md` |
@@ -153,7 +154,8 @@ orden por `web/rem_avatar.html`. **Un archivo común nunca usa un nombre del mot
 4. Si el modelo pide una tool: se ejecuta (`acciones.py`), el resultado vuelve como `role="tool"` y
    el modelo cuenta lo que pasó (máx. 3 llamadas). Las tool calls no quedan en el historial. Si el
    turno falla, su mensaje sale del historial.
-5. Cada oración completa va a la cola de voz: Piper (+ RVC si es Megumin) → WAV en `tmp_audio/` →
+5. Cada oración completa va a la cola de voz: Piper (+ RVC si es Megumin; o Qwen3-TTS con el
+   timeline de Piper estirado, ver "Voces Qwen" abajo) → WAV en `tmp_audio/` →
    mensaje `audio` con el timeline de visemas → la página lo toca en un `<audio>` y mueve la boca.
 6. El micrófono **nunca** está abierto mientras suena Yoru (`_ptt_motivo_ocupada`, `voz_estado`,
    final estimado del audio despachado).
@@ -186,6 +188,11 @@ Qwen3.5-4B / faster-whisper `small`). Límite del plan de Groq: ~8000 tokens/min
 - **Ollama**: `think=false` fijo; la precarga lleva las mismas `options` que los turnos (si no,
   recarga); no cortar `aiter_lines()` con `break`; clientes HTTP perezosos y por event loop.
 - **Piper/espeak** es estado C global: `habla._voz_lock` serializa carga y síntesis.
+- **Voces Qwen**: Qwen (~3 GB) y Ollama (~3,6 GB) **no caben juntos** en la GPU (Ollama con
+  `num_gpu 99` falla con OOM): `OllamaProvider` llama a `qwen_cliente.ceder_gpu()` antes de cargar
+  y `gpu_devuelta()` al descargar; mientras, las voces Qwen hablan con Piper. En CPU, Qwen tarda
+  6-11× lo que dura la frase: no se usa. `transformers` consulta la web aunque el modelo esté
+  descargado si se carga por nombre: el servidor lo carga desde la carpeta del snapshot.
 - **Nada bloqueante dentro del bucle de asyncio** del servidor (`asyncio.to_thread`); las tareas
   sueltas se lanzan con `_lanzar()` (asyncio solo guarda referencias débiles).
 - **Hyprland anidado**: con la sintaxis vieja (`.conf`) arranca en modo de emergencia; usar
@@ -213,6 +220,12 @@ clic derecho de la ventana y del escritorio, panel → Avatar): el modelo Live2D
 cabeza, ojos, mirada, cejas y boca por la webcam, en espejo. La cámara nunca arranca sola. Ver
 `docs/historia/live2d.md`, "VTubing".
 
+**Hecho el 2026-12-12** (pedido de Esteban): **voces Qwen3-TTS** (clonación) como opciones
+nuevas del selector, sin tocar las de antes: «Yoru (s42)» (referencia por idioma), «Yoru (s42, voz
+japonesa)», «Yoru (s42, voz española)» y «Yoru (s7)». Español y japonés con la misma voz; frases
+mezcladas se parten por idioma. Primer audio con Groq ~1,5-3,8 s (Piper ~0,5-0,7 s). Ver
+`docs/historia/voz.md`, "Voces Qwen3-TTS".
+
 **Pendientes**
 1. `initial_prompt` de `[stt.local]`: falta grabar con la voz de Esteban las 16 frases del banco
    (`bancos/banco_wer.py`) y compararlo (los WAV con su voz, **nunca en git**).
@@ -229,7 +242,10 @@ cabeza, ojos, mirada, cejas y boca por la webcam, en espejo. La cámara nunca ar
    tipos con `// @ts-check` en `web/avatar/`; resolver morphs por nombre real del glTF.
 7. Personalidad: el modo serio copia su ejemplo en ~60 % de los turnos; «¿qué sabes de mí?» inventa
    caracterizaciones.
-8. VTubing: que el 3D (VRM) también copie la cara (`motor.rastreo` del motor 3D es un no-op);
+8. Voces Qwen: en la app tardan ~1,1-1,4× lo que dura la frase (solo, ~1×): entre oraciones largas
+   queda una pausa de 1-3 s. Probar referencias más cortas (cada petición procesa la referencia
+   entera) o la generación por trozos; medir en batería.
+9. VTubing: que el 3D (VRM) también copie la cara (`motor.rastreo` del motor 3D es un no-op);
    fondo de color liso para recortarla en OBS al hacer directos.
 
 ---
@@ -241,7 +257,7 @@ cabeza, ojos, mirada, cejas y boca por la webcam, en espejo. La cámara nunca ar
 | `fase2_y_pruebas.md` | Nota de traspaso de la fase 2 (decisiones, reglas, pendientes con detalle), entorno aislado y su auditoría de escrituras |
 | `app_y_ventanas.md` | Paquete `yoru/`, servidor y puertos, seguridad, ventana, overlay (historia), modo escritorio, lanzador y fijado, panel y preferencias, roles del WS, crash de WebKit, congelamientos |
 | `chat_e_ia.md` | Capa LLM, Groq y respaldo, eco, personalidad, prompt y caché, contexto dinámico, herramientas, recorte por `num_ctx`, modo serio, ejemplos de tono, protocolo del WS del chat, paleta `/` |
-| `voz.md` | Piper y lipsync por alineaciones, Megumin (RVC en ONNX), `<audio>` y autoplay, voz del panel |
+| `voz.md` | Piper y lipsync por alineaciones, Megumin (RVC en ONNX), voces Qwen3-TTS, `<audio>` y autoplay, voz del panel |
 | `microfono.md` | Push-to-talk, STT, binds de Hyprland, fin de frase, veredictos, transcripción adelantada, modo conversación, latencias |
 | `avatar_3d.md` | VRM, encuadre, animación procedural, mirada, clips VRMA y catálogo, multimodelo, morphs, render (iGPU), escena pintada |
 | `live2d.md` | Motor Live2D (F0-F7: boca, emociones, movimientos, toques, gestos, distancia) y motor koro |

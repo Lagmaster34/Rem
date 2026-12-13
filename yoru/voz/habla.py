@@ -43,6 +43,22 @@ def log(msg):
     print(f"  {msg}", flush=True)
 
 
+# Última vez que hubo conversación (mensaje, tecla de voz, frase dicha). La
+# precarga de frases fijas de una voz Qwen solo trabaja con la conversación
+# quieta: el servidor genera una frase a la vez y no puede interrumpirla, así
+# que una frase fija a medias hacía esperar hasta ~9 s a la respuesta.
+_ultima_actividad = 0.0
+
+
+def marcar_actividad():
+    global _ultima_actividad
+    _ultima_actividad = time.monotonic()
+
+
+def segundos_sin_actividad() -> float:
+    return time.monotonic() - _ultima_actividad
+
+
 def _obtener_voz():
     """Carga la PiperVoice si hace falta y devuelve la instancia cacheada.
     include_alignments=True parchea el modelo EN MEMORIA (paquete onnx) para
@@ -81,14 +97,119 @@ def _datos_voz(voz_id):
     return voz_id, d
 
 
-def sintetizar(texto, voz=None):
+# Pausa entre los trozos de una frase que mezcla idiomas (voces Qwen).
+PAUSA_ENTRE_IDIOMAS_S = 0.15
+# Lipsync por volumen (los trozos en japonés, ver _timeline_por_volumen).
+PASO_VOLUMEN_S = 0.08
+_VOCALES_VOLUMEN = ("a", "o", "e", "a", "i", "o", "u")
+
+
+def _timeline_por_volumen(audio, sr, t0=0.0):
+    """Timeline de la boca a partir del volumen del audio: abierta (vocales
+    que van rotando) donde suena, cerrada donde no. Para el japonés de Qwen:
+    Piper (con fonemas de español) no lee kana ni kanji, así que de ahí no
+    sale una alineación con sentido."""
+    timeline = []
+    paso = max(1, int(sr * PASO_VOLUMEN_S))
+    a = audio.astype(np.float32) / 32768.0
+    pico = float(np.abs(a).max()) if len(a) else 0.0
+    umbral = max(0.02, 0.12 * pico)
+    n_vocal = 0
+    for i in range(0, len(a), paso):
+        rms = float(np.sqrt(np.mean(a[i:i + paso] ** 2))) if len(a[i:i + paso]) else 0.0
+        if rms > umbral:
+            fonema = _VOCALES_VOLUMEN[n_vocal % len(_VOCALES_VOLUMEN)]
+            n_vocal += 1
+        else:
+            fonema = "silencio"
+        if fonema == "silencio" and timeline and timeline[-1]["viseme"] == "vrc.v_sil":
+            continue
+        timeline.append(lipsync._construir_evento(t0 + i / sr, fonema))
+    timeline.append(lipsync._construir_evento(t0 + len(a) / sr, "silencio"))
+    return timeline
+
+
+def sintetizar_qwen(texto, voz_id, original=None, fondo=False, esperar=0.0):
+    """Como sintetizar(), con una voz Qwen (config.toml motor = "qwen"): el
+    audio sale del servidor de Qwen3-TTS (qwen_cliente.py). Una frase que
+    mezcla español y japonés se parte por idioma; cada trozo va con su idioma
+    (y la referencia de la voz para ese idioma) y los audios se unen.
+
+    Lipsync: Qwen no da la duración de cada fonema. Los trozos en español se
+    sintetizan TAMBIÉN con Piper (solo para el timeline: 0,1-0,3 s en CPU) y
+    sus tiempos se estiran a la duración del audio de Qwen; los de japonés,
+    por volumen (_timeline_por_volumen).
+
+    `original`: la oración tal como la escribió el modelo (con el japonés en
+    kana/kanji); `texto` es la forma para Piper (japonés pasado a letras). Sin
+    `original`, todo se trata como `texto`. Lanza QwenNoDisponible si el
+    servidor no está o falla: quien llama decide (Piper, o la frase de Yoru)."""
+    from yoru.chat import chat_sesion
+    from yoru.voz import qwen_cliente
+    t0 = time.perf_counter()
+    trozos = qwen_cliente.partir_por_idioma(original if original else texto)
+    partes, timeline, con_alineacion, sr, t = [], [], True, None, 0.0
+    for idioma, trozo in trozos:
+        if original:
+            t_qwen = chat_sesion._para_voz(trozo, japones=(idioma == "ja"))
+            t_piper = chat_sesion._para_voz(trozo)
+        else:
+            t_qwen = t_piper = trozo
+        if not qwen_cliente.hablable(t_qwen):
+            continue
+        audio, sr_q = qwen_cliente.sintetizar(t_qwen, voz_id, idioma, fondo=fondo, esperar=esperar)
+        audio = qwen_cliente.recortar_silencio(audio, sr_q)
+        if sr is not None and sr_q != sr:
+            raise qwen_cliente.QwenNoDisponible(f"sample rate distinto entre trozos ({sr} y {sr_q})")
+        sr = sr_q
+        if len(audio) == 0:
+            continue
+        if partes:
+            pausa = np.zeros(int(sr * PAUSA_ENTRE_IDIOMAS_S), dtype=np.int16)
+            partes.append(pausa)
+            timeline.append(lipsync._construir_evento(t, "silencio"))
+            t += len(pausa) / sr
+        dur = len(audio) / sr
+        tl = None
+        if idioma == "es":
+            with _voz_lock:
+                piper = _obtener_voz()
+                chunks = list(piper.synthesize(t_piper, include_alignments=True))
+            n_piper = sum(len(c.audio_int16_array) for c in chunks)
+            if chunks and n_piper:
+                tl_p, alin = lipsync.construir_timeline(chunks)
+                escala = dur / (n_piper / chunks[0].sample_rate)
+                tl = [dict(ev, t=t + ev["t"] * escala) for ev in tl_p]
+                con_alineacion = con_alineacion and alin
+        if tl is None:
+            tl = _timeline_por_volumen(audio, sr, t)
+        timeline.extend(tl)
+        partes.append(audio)
+        t += dur
+    if not partes:
+        return np.zeros(0, dtype=np.int16), sr or 24000, [], True
+    audio = np.concatenate(partes)
+    idiomas = "+".join(i for i, _ in trozos)
+    log(f"voz Qwen {voz_id} ({idiomas}): {time.perf_counter() - t0:.2f}s para {len(audio) / sr:.2f}s de audio")
+    return audio, sr, timeline, con_alineacion
+
+
+def sintetizar(texto, voz=None, original=None):
     """Texto -> (audio int16, sample_rate, timeline, con_alineacion). Bloqueante
     (CPU): desde el loop de asyncio, llamarlo con asyncio.to_thread(). El
     sample rate sale del .onnx.json del modelo (vía AudioChunk), no está fijo.
     `voz`: id de config.toml [tts.voces] (None = la elegida en el panel). Una
     voz con `rvc` pasa el audio de Piper por el convertidor (rvc.py): sale a
-    48 kHz con la misma duración, así que el timeline vale igual."""
+    48 kHz con la misma duración, así que el timeline vale igual. Una voz Qwen
+    va por sintetizar_qwen() (`original`: la oración sin pasar el japonés a
+    letras); si su servidor no está listo o falla, la frase sale con Piper."""
     voz_id, datos = _datos_voz(voz or voz_actual())
+    if datos["motor"] == "qwen":
+        from yoru.voz import qwen_cliente
+        try:
+            return sintetizar_qwen(texto, voz_id, original)
+        except qwen_cliente.QwenNoDisponible as e:
+            log(f"voz Qwen {voz_id} no disponible ({e}): esta frase sale con Piper")
     with _voz_lock:
         piper = _obtener_voz()
         chunks = list(piper.synthesize(texto, include_alignments=True))
@@ -109,8 +230,18 @@ def sintetizar(texto, voz=None):
 
 def precargar_voz(voz=None):
     """Deja lista la conversión de una voz RVC (carga los ONNX y hace una
-    conversión de calentamiento). No hace nada con la de Yoru."""
+    conversión de calentamiento), o arranca el servidor de una voz Qwen y
+    espera a que esté listo (él mismo se calienta). No hace nada con la de
+    Yoru."""
     voz_id, datos = _datos_voz(voz or voz_actual())
+    if datos["motor"] == "qwen":
+        from yoru.voz import qwen_cliente
+        t0 = time.perf_counter()
+        if qwen_cliente.asegurar(esperar=qwen_cliente.ARRANQUE_MAX_S):
+            log(f"voz {datos['nombre']} lista en {time.perf_counter() - t0:.2f}s (servidor de Qwen)")
+        else:
+            log(f"el servidor de la voz {datos['nombre']} no arrancó: hablo con Piper")
+        return
     if not datos["rvc"]:
         return
     try:
@@ -172,8 +303,9 @@ async def decir(texto, mostrar=None):
     `mostrar`: la oración tal como se enseña (texto es la forma para la voz);
     va con el audio para la nube de diálogo de la ventana."""
     log(f'hablando: "{texto}"')
+    marcar_actividad()
     t0 = time.perf_counter()
-    audio, sr, timeline, con_alineacion = await asyncio.to_thread(sintetizar, texto)
+    audio, sr, timeline, con_alineacion = await asyncio.to_thread(sintetizar, texto, None, mostrar)
     dt = time.perf_counter() - t0
     dur = len(audio) / sr if sr else 0.0
     log(f"síntesis: {dt:.3f}s para {dur:.2f}s de audio ({sr} Hz"

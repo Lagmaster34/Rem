@@ -14,7 +14,10 @@ hilo al arrancar, para que suenen al instante.
 Cada voz (config.toml [tts.voces]) tiene su caché: la de Yoru en cache_frases/
 y las demás en cache_frases/voces/<id>/, con el convertidor RVC (ruta, tamaño,
 fecha) y los semitonos dentro de la identidad. Cambiar de voz no borra las
-frases de la otra.
+frases de la otra. Una voz Qwen (motor = "qwen") lleva en la suya el modelo,
+la semilla y sus audios de referencia (ruta, tamaño, fecha y texto): nunca
+reutiliza lo de Piper. Mientras una frase suya no está generada (el servidor
+de Qwen arrancando, o todavía precargando), suena la de Yoru al instante.
 
 Nada de esto llama al LLM: son textos fijos de interfaz.
 """
@@ -33,6 +36,11 @@ FRASES_PATH = os.path.join(config.BASE_DIR, "frases_escritorio.json")
 CACHE_DIR = config.ruta_datos("cache_frases")
 
 _lock = threading.Lock()
+_lock_qwen = threading.Lock()   # aparte: generar con Qwen tarda segundos por frase
+# Versión del formato de las frases de Qwen (cambiarla las regenera todas).
+_VERSION_QWEN = "qwen1"
+# Las frases de una voz Qwen se precargan solo tras este rato sin conversación.
+CALMA_QWEN_S = 20.0
 _id_modelo = None
 _id_voces: dict = {}
 
@@ -87,6 +95,8 @@ def _identidad_voz(voz_id: str) -> str:
     """La de Piper para Yoru (la de siempre: no invalida la caché que ya
     había); para una voz RVC, además su convertidor, el HuBERT y los semitonos."""
     datos = config.leer_voces().get(voz_id)
+    if datos and datos.get("motor") == "qwen":
+        return _identidad_qwen(voz_id, datos)
     if not datos or not datos["rvc"]:
         return _identidad_modelo()
     if voz_id not in _id_voces:
@@ -101,6 +111,27 @@ def _identidad_voz(voz_id: str) -> str:
         h.update(f"semitonos={datos['semitonos']}".encode())
         _id_voces[voz_id] = h.hexdigest()[:16]
     return _id_voces[voz_id]
+
+
+def _identidad_qwen(voz_id: str, datos: dict) -> str:
+    """Piper (sale de ahí el timeline) + el modelo de Qwen, la semilla y las
+    referencias. Sin caché en memoria: si cambia una referencia en
+    config.toml, la siguiente frase ya va con la identidad nueva."""
+    q = config.leer_config_qwen()
+    h = hashlib.sha256(f"{_VERSION_QWEN}|{_identidad_modelo()}|{q['modelo']}|"
+                       f"semilla={q['semilla']}".encode())
+    for cod, (ruta, texto) in sorted(datos["refs"].items()):
+        h.update(f"|{cod}|{os.path.abspath(ruta)}|{texto}".encode())
+        try:
+            st = os.stat(ruta)
+            h.update(f"{st.st_size}:{int(st.st_mtime)}".encode())
+        except OSError:
+            pass
+    return h.hexdigest()[:16]
+
+
+def _es_qwen(voz_id: str) -> bool:
+    return config.leer_voces().get(voz_id, {}).get("motor") == "qwen"
 
 
 def _dir_cache(voz_id: str) -> str:
@@ -120,10 +151,52 @@ def _hablable(texto_voz: str) -> bool:
     return any(c.isalpha() for c in texto_voz)
 
 
-def obtener(texto: str, voz_id: str | None = None):
+def _leer_cache(wav, meta):
+    if os.path.exists(wav) and os.path.exists(meta):
+        try:
+            with open(meta, encoding="utf-8") as f:
+                return wav, json.load(f)["timeline"]
+        except (OSError, ValueError, KeyError):
+            pass
+    return None
+
+
+def _guardar(carpeta, wav, meta, texto, voz, audio, sr, timeline):
+    os.makedirs(carpeta, exist_ok=True)
+    sf.write(wav, np.asarray(audio), sr, subtype="PCM_16")
+    with open(meta + ".tmp", "w", encoding="utf-8") as f:
+        json.dump({"texto": texto, "voz": voz, "timeline": timeline}, f, ensure_ascii=False)
+    os.replace(meta + ".tmp", meta)
+
+
+def _obtener_qwen(texto, voz, voz_id, carpeta, wav, meta, precargando):
+    """Una frase de una voz Qwen: de su caché; si no está y es para decirla
+    ya, la de Yoru (generarla tardaría segundos); al precargar, se genera."""
+    r = _leer_cache(wav, meta)
+    if r:
+        return r
+    if not precargando:
+        return obtener(texto, "yoru")
+    from yoru.voz import habla, qwen_cliente
+    with _lock_qwen:
+        r = _leer_cache(wav, meta)
+        if r:
+            return r
+        t0 = time.perf_counter()
+        audio, sr, timeline, _alin = habla.sintetizar_qwen(
+            voz, voz_id, original=texto, fondo=True, esperar=qwen_cliente.ARRANQUE_MAX_S)
+        if len(audio) == 0:
+            return None
+        _guardar(carpeta, wav, meta, texto, voz, audio, sr, timeline)
+        _log(f'generada "{texto}" ({voz_id}) en {time.perf_counter() - t0:.2f}s')
+        return wav, timeline
+
+
+def obtener(texto: str, voz_id: str | None = None, precargando: bool = False):
     """(ruta_wav, timeline) de `texto`, de la caché o sintetizándolo ahora.
     None si el texto no tiene nada que decir ("…"). `voz_id`: None = la
-    elegida en el panel."""
+    elegida en el panel. Con una voz Qwen, si la frase no está en su caché,
+    la de Yoru (y se genera solo al precargar)."""
     voz = _texto_voz(texto)
     if not _hablable(voz):
         return None
@@ -132,6 +205,8 @@ def obtener(texto: str, voz_id: str | None = None):
     clave = _clave(voz, voz_id)
     wav = os.path.join(carpeta, f"{clave}.wav")
     meta = os.path.join(carpeta, f"{clave}.json")
+    if _es_qwen(voz_id):
+        return _obtener_qwen(texto, voz, voz_id, carpeta, wav, meta, precargando)
     with _lock:
         if os.path.exists(wav) and os.path.exists(meta):
             try:
@@ -153,6 +228,27 @@ def obtener(texto: str, voz_id: str | None = None):
         return wav, timeline
 
 
+class _OtraVoz(Exception):
+    pass
+
+
+def _obtener_qwen_con_calma(texto, voz_id):
+    """Para la precarga de una voz Qwen: espera a que la conversación lleve un
+    rato quieta y genera la frase; si el servidor la corta porque llegó una de
+    la conversación, la repite cuando vuelva la calma."""
+    from yoru.voz import habla, qwen_cliente
+    for _intento in range(10):
+        while habla.segundos_sin_actividad() < CALMA_QWEN_S and _voz_efectiva() == voz_id:
+            time.sleep(1.0)
+        if _voz_efectiva() != voz_id:
+            raise _OtraVoz()
+        try:
+            return obtener(texto, voz_id, precargando=True)
+        except qwen_cliente.QwenCortada:
+            continue
+    raise qwen_cliente.QwenNoDisponible("cortada demasiadas veces")
+
+
 def precargar(voz_id: str | None = None):
     """Genera las que falten de la voz (None = la elegida) y borra de su
     caché las que ya no corresponden a ninguna frase (texto cambiado o la
@@ -161,10 +257,20 @@ def precargar(voz_id: str | None = None):
     voz_id = _voz_efectiva(voz_id)
     carpeta = _dir_cache(voz_id)
     vigentes = set()
+    qwen = _es_qwen(voz_id)
     for t in sorted(textos()):
         try:
-            r = obtener(t, voz_id)
+            r = _obtener_qwen_con_calma(t, voz_id) if qwen else obtener(t, voz_id, precargando=True)
+        except _OtraVoz:
+            # Ya eligieron otra voz: no gastar la GPU en esta (ni borrar nada).
+            _log(f"precarga de {voz_id} interrumpida: ahora suena otra voz")
+            return
         except Exception as e:
+            if qwen:
+                # Servidor de Qwen caído: lo que falta se genera la próxima vez
+                # que se elija la voz; mientras, esas frases suenan con Yoru.
+                _log(f"precarga de {voz_id} interrumpida ({type(e).__name__}: {e})")
+                return
             _log(f'no se pudo generar "{t}" ({type(e).__name__}: {e})')
             continue
         if r:
