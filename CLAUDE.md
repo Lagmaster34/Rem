@@ -193,6 +193,13 @@ Qwen3.5-4B / faster-whisper `small`). Límite del plan de Groq: ~8000 tokens/min
   y `gpu_devuelta()` al descargar; mientras, las voces Qwen hablan con Piper. En CPU, Qwen tarda
   6-11× lo que dura la frase: no se usa. `transformers` consulta la web aunque el modelo esté
   descargado si se carga por nombre: el servidor lo carga desde la carpeta del snapshot.
+  Mientras Ollama tiene la GPU no se traduce al japonés (`habla.traducir_ahora`): Piper recibe el
+  español. Probado con grafos (2026-12-12): la VRAM vuelve a 72 MiB al cerrarse cada uno.
+- **Grafos CUDA de Qwen** (`herramientas/qwen_rapido.py`): dependen de las tripas de qwen-tts 0.1.1
+  y transformers 4.57 (`DynamicCache.layers`, nombres de módulos, firma de `generate`). Si se
+  actualiza el entorno de Qwen, repetir la verificación (`docs/historia/voz.md`, "Grafos CUDA").
+  No reemplazar `talker.forward` (rompe la validación de kwargs de `generate`; usar ganchos) y no
+  validar con muestreo voraz (con ruido de bf16 nunca para): comparar con muestreo + Whisper.
 - **Nada bloqueante dentro del bucle de asyncio** del servidor (`asyncio.to_thread`); las tareas
   sueltas se lanzan con `_lanzar()` (asyncio solo guarda referencias débiles).
 - **Hyprland anidado**: con la sintaxis vieja (`.conf`) arranca en modo de emergencia; usar
@@ -204,7 +211,7 @@ Qwen3.5-4B / faster-whisper `small`). Límite del plan de Groq: ~8000 tokens/min
 
 ---
 
-## Estado y pendientes (2026-12-05)
+## Estado y pendientes (2026-12-12)
 
 **Terminado**: fase 2 (modo escritorio, panel con temas, micrófono con fin de frase y modo
 conversación), Live2D F0-F7 + motor koro, Groq con respaldo, escena pintada de la ventana, voz de
@@ -228,8 +235,10 @@ siguen en español), con el interruptor «Hablar en japonés» (`voz.japones`; a
 con ese timbre). Frases mezcladas se parten por idioma. La primera oración larga se parte en su
 primera coma para empezar antes. Con grafos CUDA (`herramientas/qwen_rapido.py`) Qwen genera a
 ~0,4-0,55× lo que dura el audio; primer audio ~1,2 s (voz española) y ~1,9 s (japonesa, con la
-traducción); Piper ~0,5-0,7 s. Botón
-«Elegir la voz» en la barra de la ventana. Ver `docs/historia/voz.md`, "Voces
+traducción); Piper ~0,5-0,7 s (antes de los grafos: 1,4-1,9× y primer audio 2,1 / 3,6 s). La
+traducción gasta 1 llamada a Groq por oración dicha (máx. 3 por respuesta, ~250-300 tokens cada
+una; 0 con frases repetidas o fijas, voces en español, el interruptor apagado o la GPU cedida a
+Ollama). Botón «Elegir la voz» en la barra de la ventana. Ver `docs/historia/voz.md`, "Voces
 Qwen3-TTS".
 
 **Pendientes**
@@ -248,10 +257,16 @@ Qwen3-TTS".
    tipos con `// @ts-check` en `web/avatar/`; resolver morphs por nombre real del glTF.
 7. Personalidad: el modo serio copia su ejemplo en ~60 % de los turnos; «¿qué sabes de mí?» inventa
    caracterizaciones.
-8. Voces Qwen: medir en batería (la GPU baja a P5) y con Ollama recién descargado; si hace falta
+8. Voces Qwen: medir en batería (la GPU baja a P5); si hace falta
    aún más rapidez, fundir las matrices q/k/v y gate/up en `qwen_rapido.py`.
 9. VTubing: que el 3D (VRM) también copie la cara (`motor.rastreo` del motor 3D es un no-op);
    fondo de color liso para recortarla en OBS al hacer directos.
+10. Idea de Esteban (2026-12-12), sin decidir: más servicios gratis en la cadena de respaldo
+   (Groq → otro → Ollama) para no depender del límite de uno. Antes: que él diga cuál vio o si el
+   límite de Groq se le acaba seguido; preferir un servicio con el mismo modelo (`qwen3.8-27b`) y
+   medir personalidad/emociones/tools con los bancos; cada servicio con su cuenta y clave en
+   `.env` (nunca varias cuentas del mismo servicio); avisarle de la privacidad (más empresas ven
+   sus conversaciones; algunos planes gratis entrenan con ellas).
 
 ---
 
