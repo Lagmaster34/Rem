@@ -88,3 +88,6 @@ notas_fase2/
 # imágenes del usuario, solo locales (ver web/fondos/README.md). Sin ellas, fondo plano.
 web/fondos/*
 !web/fondos/README.md
+
+# Salidas de herramientas/yoru_narrar.py (audios, tiempos, reporte)
+salida/
