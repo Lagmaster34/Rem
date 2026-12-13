@@ -28,6 +28,7 @@ import difflib
 import importlib.util
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -60,6 +61,12 @@ def aviso(msg):
 
 # ---------------------------------------------------------------- entrada
 
+def quitar_pesos(cap):
+    """Quita los pesos de duración de los guiones viejos («96|3» → «96»): aquí
+    los tiempos de cada palabra son reales (Whisper), no se reparten por pesos."""
+    return " ".join(re.sub(r"\|\s*\d+(?:[.,]\d+)?", "", cap).split())
+
+
 def leer_script(ruta):
     with open(ruta, encoding="utf-8") as f:
         lineas = json.load(f)
@@ -81,7 +88,7 @@ def leer_script(ruta):
             raise ValueError(f"línea {lid}: text vacío")
         l["id"] = lid
         l["text"] = str(l["text"]).strip()
-        l["cap"] = str(l.get("cap") or l["text"]).strip()
+        l["cap"] = quitar_pesos(str(l.get("cap") or l["text"]))
         l["seccion"] = l.get("seccion", "")
         l["pausa_despues"] = float(l.get("pausa_despues") or 0.0)
         if l["pausa_despues"] < 0:
@@ -152,7 +159,6 @@ def claves_es(palabra):
     comparar: minúsculas, sin puntuación ni tildes, y además lo que Whisper (o
     `cap`) escribe distinto de como suena: «96%» → noventa y seis por ciento,
     «TTS» → te te ese, «Chuen3» → chuen tres."""
-    import re
     p = unicodedata.normalize("NFKC", palabra).replace("%", " por ciento ")
     res = []
     for trozo in re.findall(r"\d+|[^\W\d_]+", p):
