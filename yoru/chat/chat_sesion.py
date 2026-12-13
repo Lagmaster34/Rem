@@ -499,6 +499,13 @@ def _para_voz(texto: str, japones: bool = False) -> str:
     return texto.lstrip(". ").strip() or texto.strip()
 
 
+def _anticipar_voz(oracion: str) -> None:
+    """Con una voz que habla en japonés, la traducción de la oración empieza
+    ya, mientras suena la anterior (ver habla.anticipar)."""
+    from yoru.voz import habla
+    habla.anticipar(oracion)
+
+
 async def _pasar_por(chunks, on_chunk):
     """Deja pasar cada chunk tal cual, pero además llama on_chunk(chunk) al
     vuelo. Los async generators son de un solo consumidor — esto es lo que
@@ -840,6 +847,7 @@ async def _procesar_turno(sesion, texto, memoria_larga, memoria_sistema, *,
                     f"  [Longitud] corte tras {n} oraciones: el resto no se genera", flush=True))
         if cola_habla is not None:
             async for oracion in dividir_en_oraciones(_pasar_por(stream, _on_chunk)):
+                _anticipar_voz(oracion)
                 cola_habla.put_nowait((_para_voz(oracion), turno_habla, oracion))
         else:
             async for chunk in stream:
@@ -927,6 +935,7 @@ async def _procesar_turno(sesion, texto, memoria_larga, memoria_sistema, *,
             if turno_habla is None:
                 from yoru.voz.habla import TurnoHabla
                 turno_habla = TurnoHabla(t_ref)
+            _anticipar_voz(texto_completo)
             cola_habla.put_nowait((_para_voz(texto_completo), turno_habla, texto_completo))
     if con_tools_posibles:
         sesion.tools_turno_anterior = bool(disparo_tools) or bool(hechas)

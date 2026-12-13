@@ -1093,8 +1093,12 @@ function pintarVoz(cuerpo) {
                      ctlRango('voz', 'volumen', 0, 1, 0.05, v => `${Math.round(v * 100)} %`)));
   if (estado.voces.length > 1)
     t.appendChild(fila('voz', 'modelo', 'Voz',
-      'Todas leen con la voz de Yoru; las demás le cambian el timbre (convertidor RVC). La primera frase de cada respuesta tarda un poco más con ellas.',
+      'Yoru y Megumin salen al instante (Piper, en tu PC). Las «Yoru (s…)» son de Qwen: más naturales, en español y japonés, pero tardan un poco más en empezar a hablar.',
       ctlSelect('voz', 'modelo', estado.voces.map(v => [v.id, v.nombre]))));
+  if (estado.voces.some(v => v.idioma === 'ja'))
+    t.appendChild(fila('voz', 'japones', 'Hablar en japonés',
+      'Las voces japonesas (s42 japonesa, s7) dicen en japonés lo que en el chat sale en español: cada frase se traduce antes de decirla. Apagado, hablan en español con la misma voz.',
+      ctlBool('voz', 'japones', 'Hablar en japonés')));
 }
 
 // ═══ Micrófono ═══════════════════════════════════════════════════════

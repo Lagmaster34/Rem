@@ -577,12 +577,15 @@ def _iniciar_voz_desde_prefs():
         prefs_voz = preferencias.obtener("voz")
         _chat_voz_activa = bool(prefs_voz["activa"])
         _voz_modelo_visto = prefs_voz["modelo"]
+        global _voz_japones_visto
+        _voz_japones_visto = prefs_voz.get("japones")
     except Exception as e:
         logger.warning("[Prefs] no se pudo leer la voz guardada (%s)", e)
     preferencias.al_cambiar("voz", _al_cambiar_voz)
 
 
 _voz_modelo_visto = None   # última voz (voz.modelo) aplicada
+_voz_japones_visto = None  # último «Hablar en japonés» (voz.japones) aplicado
 
 
 def _al_cambiar_voz(v):
@@ -591,6 +594,19 @@ def _al_cambiar_voz(v):
     carga su convertidor y se generan sus frases fijas."""
     global _voz_modelo_visto
     set_voz_chat_activa(v["activa"])
+    global _voz_japones_visto
+    if v.get("japones") != _voz_japones_visto:
+        primera_vez = _voz_japones_visto is None
+        _voz_japones_visto = v.get("japones")
+        if not primera_vez and v["modelo"] == _voz_modelo_visto:
+            # «Hablar en japonés» cambió con la misma voz: sus frases fijas en el
+            # otro idioma, de fondo (si la voz no habla japonés, no hace nada nuevo).
+            logger.info("[Voz] hablar en japonés: %s", "sí" if v.get("japones") else "no")
+
+            def preparar_frases(voz_id=v["modelo"]):
+                from yoru.voz import frases_voz
+                frases_voz.precargar(voz_id)
+            threading.Thread(target=preparar_frases, daemon=True, name="voz-precarga").start()
     if v["modelo"] != _voz_modelo_visto:
         _voz_modelo_visto = v["modelo"]
         logger.info("[Voz] voz elegida: %s", v["modelo"])
@@ -603,9 +619,13 @@ def _al_cambiar_voz(v):
 
 
 def voces_disponibles() -> list:
-    """[{id, nombre}] de las voces con sus archivos (panel, menús)."""
+    """[{id, nombre, tipo, idioma}] de las voces con sus archivos (panel,
+    menús, botón de voces de la ventana). `tipo`: "piper", "rvc" (Piper +
+    convertidor) o "qwen"; `idioma`: "ja" si habla siempre en japonés. La
+    página lo usa para describirlas."""
     from yoru import config as _config
-    return [{"id": vid, "nombre": d["nombre"]}
+    return [{"id": vid, "nombre": d["nombre"], "idioma": d["idioma"],
+             "tipo": "qwen" if d["motor"] == "qwen" else ("rvc" if d["rvc"] else "piper")}
             for vid, d in _config.leer_voces().items() if d["disponible"]]
 
 

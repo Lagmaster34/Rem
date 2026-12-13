@@ -55,6 +55,7 @@ html.escena[data-escena="atardecer"] {
 .vt-btn:active { transform: scale(0.92); }
 .vt-btn:focus-visible { outline: 2px solid var(--vt-icono-activo); outline-offset: 1px; }
 .vt-btn.activo { color: var(--vt-icono-activo); background: rgba(255, 210, 160, 0.16); }
+.vt-btn[hidden] { display: none; }
 .vt-btn.apagado { color: rgba(239, 227, 246, 0.5); }
 .vt-modo span {
   padding: 2px 7px; border-radius: 8px;
@@ -115,6 +116,24 @@ html.escena[data-escena="atardecer"] {
   border: 1px solid var(--vt-cristal-borde); }
 .vt-enc-reset:hover { border-color: var(--vt-icono-activo); }
 .vt-pop #chat-modelos { border: none; padding: 0; background: transparent; }
+/* Elegir la voz: una fila por voz, con una línea que dice cómo es. */
+#vt-voces { width: min(320px, calc(100vw - 24px)); padding: 12px 10px 8px; max-height: calc(100vh - 90px); }
+/* Con la lista abierta, la etiqueta del botón taparía su título. */
+.vt-btn[data-accion="voces"].activo::after { display: none; }
+#vt-voces .vt-enc-titulo { padding: 0 6px; }
+.vt-voz-item { appearance: none; display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  width: 100%; margin-bottom: 3px; padding: 7px 10px; border-radius: 10px; cursor: pointer; text-align: left;
+  font: inherit; font-size: 13px; font-weight: 700; color: var(--t-texto);
+  background: transparent; border: 1px solid transparent; }
+.vt-voz-item small { font-size: 11.5px; font-weight: 500; color: var(--t-tenue); }
+.vt-voz-item:hover { background: rgba(255, 240, 225, 0.08); }
+.vt-voz-item:focus-visible { outline: 2px solid var(--vt-icono-activo); outline-offset: 1px; }
+.vt-voz-item.actual { border-color: var(--vt-icono-activo); color: var(--vt-icono-activo); cursor: default; }
+.vt-voz-japones { display: flex; gap: 10px; align-items: flex-start; margin: 6px 0 2px; padding: 9px 10px 4px;
+  border-top: 1px solid var(--vt-cristal-borde); cursor: pointer; }
+.vt-voz-japones input { margin-top: 2px; accent-color: var(--vt-icono-activo); cursor: pointer; width: 16px; height: 16px; flex: none; }
+.vt-voz-japones span { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.vt-voz-japones small { font-size: 11.5px; color: var(--t-tenue); line-height: 1.35; }
 .vt-pop .modelo-item { font: inherit; font-size: 13px; }
 
 /* ── Aviso breve (modelo cargado, modo...), arriba al centro ── */

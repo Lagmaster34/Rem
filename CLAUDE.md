@@ -120,7 +120,7 @@ venv/bin/python rem_escritorio.py mostrar|ocultar|alternar
 | `yoru/chat/` | `chat_sesion.py` (sesión y `procesar_turno`: filtros del stream, bucle de herramientas), `personalidad.py` (system prompt), `ejemplos_tono.py`, `acciones.py` (tools), `tokens_contexto.py` (recorte para `num_ctx`) |
 | `yoru/llm/` | Contrato `LLMProvider` + Groq, Ollama, Claude, eco y `respaldo.py` (Groq → Ollama por turno) |
 | `yoru/stt/` | Contrato STT + Groq, faster-whisper local, respaldo, micrófono y `analisis.py` (fin de frase, veredictos) |
-| `yoru/voz/` | `habla.py` (Piper → WAV → `enviar_audio`), `lipsync.py` (fonemas → visemas), `rvc.py` (voz de Megumin en ONNX), `frases_voz.py` (frases fijas con caché), `qwen_cliente.py` (voces Qwen3-TTS: arranca su servidor, parte por idioma) |
+| `yoru/voz/` | `habla.py` (Piper → WAV → `enviar_audio`), `lipsync.py` (fonemas → visemas), `rvc.py` (voz de Megumin en ONNX), `frases_voz.py` (frases fijas con caché), `qwen_cliente.py` (voces Qwen3-TTS: arranca su servidor, parte por idioma), `traduccion.py` (voces que hablan japonés: Groq por oración; frases fijas de `frases_escritorio_ja.json`) |
 | `herramientas/qwen_voz_servidor.py` | Servidor HTTP `:18767` de las voces Qwen3-TTS (clonación, español y japonés). Corre con **otro Python** (`[tts.qwen].python`, su propio venv con torch+CUDA); lo lanza la app sola |
 | `yoru/camara/rastreo.py`, `yoru/servidor/vtubing.py` | **VTubing**: proceso aparte (OpenCV + MediaPipe Face Landmarker, CPU) que sigue la cara por la webcam y saca la pose en el idioma de Live2D; el servidor lo enciende/apaga con el botón y manda las poses solo a la página del avatar (`rastreo`) |
 | `yoru/escritorio/` | `escritorio.py` (layer surface arrastrable, fijar en la esquina, chat aparte), `webview_comun.py` (WebView y logs) |
@@ -222,9 +222,13 @@ cabeza, ojos, mirada, cejas y boca por la webcam, en espejo. La cámara nunca ar
 
 **Hecho el 2026-12-12** (pedido de Esteban): **voces Qwen3-TTS** (clonación) como opciones
 nuevas del selector, sin tocar las de antes: «Yoru (s42)» (referencia por idioma), «Yoru (s42, voz
-japonesa)», «Yoru (s42, voz española)» y «Yoru (s7)». Español y japonés con la misma voz; frases
-mezcladas se parten por idioma. Primer audio con Groq ~1,5-3,8 s (Piper ~0,5-0,7 s). Ver
-`docs/historia/voz.md`, "Voces Qwen3-TTS".
+japonesa)», «Yoru (s42, voz española)» y «Yoru (s7, voz japonesa)». Las dos japonesas (`idioma =
+"ja"`) **hablan en japonés** (cada oración traducida con Groq, ~0,3-1,4 s; las nubes y el chat
+siguen en español), con el interruptor «Hablar en japonés» (`voz.japones`; apagado, hablan español
+con ese timbre). Frases mezcladas se parten por idioma. La primera oración larga se parte en su
+primera coma para empezar antes. Primer audio con Groq ~1,5-3,8 s (Piper ~0,5-0,7 s). Botón
+«Elegir la voz» en la barra de la ventana. Ver `docs/historia/voz.md`, "Voces
+Qwen3-TTS".
 
 **Pendientes**
 1. `initial_prompt` de `[stt.local]`: falta grabar con la voz de Esteban las 16 frases del banco

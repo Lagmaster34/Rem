@@ -133,11 +133,14 @@ texto_ref_es = "Mira, no es que me importe mucho, pero tu computador lleva tres 
 ref_ja = "/mnt/datos/yoru/voz/qwen/b_hikikomori_s42_ja.wav"
 texto_ref_ja = "まあ、どうでもいい。ご主人様、また徹夜ですか。"
 
-# La misma voz s42, pero con una sola referencia para todo lo que diga (en
-# los dos idiomas): para elegir entre la voz japonesa y la española.
+# La misma voz s42 con una sola referencia. La japonesa HABLA en japonés
+# (idioma = "ja"): cada oración se traduce con Groq antes de decirla y las
+# frases fijas salen de frases_escritorio_ja.json; el chat y las nubes siguen
+# en español. Si la traducción falla, esa oración va en español.
 [tts.voces.yoru_qwen_ja]
 nombre = "Yoru (s42, voz japonesa)"
 motor = "qwen"
+idioma = "ja"
 ref_ja = "/mnt/datos/yoru/voz/qwen/b_hikikomori_s42_ja.wav"
 texto_ref_ja = "まあ、どうでもいい。ご主人様、また徹夜ですか。"
 
@@ -148,8 +151,9 @@ ref_es = "/mnt/datos/yoru/voz/qwen/ref_es/s42/normal_semilla1.wav"
 texto_ref_es = "Mira, no es que me importe mucho, pero tu computador lleva tres horas encendido y ni siquiera has abierto el juego. Qué productivo. Bueno, avísame cuando quieras que haga algo útil."
 
 [tts.voces.yoru_qwen_s7]
-nombre = "Yoru (s7)"
+nombre = "Yoru (s7, voz japonesa)"
 motor = "qwen"
+idioma = "ja"
 ref_ja = "/mnt/datos/yoru/voz/qwen/b_hikikomori_s7_ja.wav"
 texto_ref_ja = "まあ、どうでもいい。ご主人様、また徹夜ですか。"
 

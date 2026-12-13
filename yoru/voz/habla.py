@@ -16,6 +16,7 @@ pero comparten esta MISMA PiperVoice — cargarla dos veces no tiene sentido.
 """
 import asyncio
 import os
+import re
 import threading
 import time
 
@@ -148,6 +149,11 @@ def sintetizar_qwen(texto, voz_id, original=None, fondo=False, esperar=0.0):
     from yoru.voz import qwen_cliente
     t0 = time.perf_counter()
     trozos = qwen_cliente.partir_por_idioma(original if original else texto)
+    # Una voz que habla en japonés (idioma = "ja") recibe la oración ya
+    # traducida: entera en japonés, aunque traiga siglas en letras ("FPS").
+    if (original and config.leer_voces().get(voz_id, {}).get("idioma") == "ja"
+            and any(i == "ja" for i, _ in trozos)):
+        trozos = [("ja", original)]
     partes, timeline, con_alineacion, sr, t = [], [], True, None, 0.0
     for idioma, trozo in trozos:
         if original:
@@ -293,7 +299,58 @@ def _reproducir_local(audio, sr):
     sd.wait()
 
 
-async def decir(texto, mostrar=None):
+def habla_japones(datos) -> bool:
+    """¿Esta voz dice en japonés lo que en el chat sale en español? Las voces
+    con idioma = "ja" (config.toml), si el interruptor «Hablar en japonés»
+    (preferencia voz.japones) está encendido; apagado, hablan en español con
+    su mismo timbre."""
+    if datos.get("idioma") != "ja":
+        return False
+    try:
+        from yoru import preferencias
+        return bool(preferencias.obtener("voz")["japones"])
+    except Exception:
+        return True
+
+
+def anticipar(mostrar):
+    """La oración acaba de salir del LLM (chat_sesion la encola): con una voz
+    que habla en japonés, se empieza a traducir ya, en paralelo con lo que
+    esté sonando, y decir() la encuentra hecha o a medias. Desde el bucle de
+    asyncio. No hace nada con las demás voces."""
+    try:
+        _vid, datos = _datos_voz(voz_actual())
+        if habla_japones(datos) and mostrar:
+            from yoru.voz import traduccion
+            traduccion.anticipar(mostrar)
+    except Exception as e:
+        log(f"no se pudo anticipar la traducción ({type(e).__name__}: {e})")
+
+
+# Primera oración de cada respuesta con una voz Qwen: si es larga, se parte en
+# su primera coma y la primera parte empieza a sonar mientras se genera el
+# resto (Qwen entrega cada audio entero: la espera es proporcional al largo).
+# (mínimo de la primera parte, mínimo del resto), en caracteres.
+_CORTE_ES = (14, 12)
+_CORTE_JA = (6, 5)
+_RE_CORTE_ES = re.compile(r"[,;:](?=\s)")
+_RE_CORTE_JA = re.compile(r"[、。！？!?](?!$)")
+
+
+def partir_primera(texto: str, idioma: str):
+    """(primera parte, resto) cortando en la primera coma que deje las dos
+    partes con sentido, o None si la oración es corta o no tiene dónde."""
+    texto = texto.strip()
+    minimo, minimo_resto = _CORTE_JA if idioma == "ja" else _CORTE_ES
+    regex = _RE_CORTE_JA if idioma == "ja" else _RE_CORTE_ES
+    for m in regex.finditer(texto):
+        cabeza, resto = texto[:m.end()].strip(), texto[m.end():].strip()
+        if len(cabeza) >= minimo and len(resto) >= minimo_resto:
+            return cabeza, resto
+    return None
+
+
+async def decir(texto, mostrar=None, primera=False, al_entregar=None):
     """Sintetiza una oración y la manda al avatar (enviar_audio, con fallback
     local a sounddevice si no hay cliente WS conectado). La síntesis corre en
     un hilo aparte (asyncio.to_thread): es CPU bloqueante, y en el loop
@@ -301,11 +358,45 @@ async def decir(texto, mostrar=None):
     siguiente chunk). Devuelve True si el audio se entregó (por WS o local),
     para que el llamador pueda medir "tiempo hasta el primer audio".
     `mostrar`: la oración tal como se enseña (texto es la forma para la voz);
-    va con el audio para la nube de diálogo de la ventana."""
+    va con el audio para la nube de diálogo de la ventana.
+    `primera`: es la primera oración de la respuesta (con una voz Qwen larga,
+    se parte en dos: ver partir_primera). `al_entregar`: se llama en cuanto
+    sale el primer audio (con la oración partida, antes de generar el resto)."""
     log(f'hablando: "{texto}"')
     marcar_actividad()
+    voz_id, datos = _datos_voz(voz_actual())
+    original = mostrar
+    if habla_japones(datos):
+        # La voz habla en japonés; la nube (mostrar) sigue en español.
+        from yoru.voz import traduccion
+        original = await traduccion.a_japones(mostrar or texto) or mostrar
+    # Piezas: (texto para Piper, lo que dice Qwen, lo que enseña la nube). La
+    # segunda pieza de una oración partida no trae nube: la página alarga la
+    # de la primera.
+    piezas = [(texto, original, mostrar)]
+    if primera and datos["motor"] == "qwen" and original:
+        from yoru.chat import chat_sesion
+        from yoru.voz import qwen_cliente
+        idioma = qwen_cliente.detectar_idioma(original)
+        corte = partir_primera(original, idioma)
+        if corte:
+            if idioma == "ja":
+                piezas = [(texto, corte[0], mostrar), ("", corte[1], "")]
+            else:
+                piezas = [(chat_sesion._para_voz(c), c, m) for c, m in ((corte[0], mostrar), (corte[1], ""))]
+            log(f"primera oración partida: {corte[0]!r} + {corte[1]!r}")
+    entregado = False
+    for t_piper, t_original, t_mostrar in piezas:
+        if await _decir_pieza(t_piper, voz_id, t_original, t_mostrar):
+            if not entregado and al_entregar:
+                al_entregar()
+            entregado = True
+    return entregado
+
+
+async def _decir_pieza(texto, voz_id, original, mostrar):
     t0 = time.perf_counter()
-    audio, sr, timeline, con_alineacion = await asyncio.to_thread(sintetizar, texto, None, mostrar)
+    audio, sr, timeline, con_alineacion = await asyncio.to_thread(sintetizar, texto, voz_id, original)
     dt = time.perf_counter() - t0
     dur = len(audio) / sr if sr else 0.0
     log(f"síntesis: {dt:.3f}s para {dur:.2f}s de audio ({sr} Hz"
@@ -368,9 +459,9 @@ async def worker_habla(cola):
         # (voz, turno) o (voz, turno, texto a enseñar)
         oracion, estado, *resto = item
         try:
-            entregado = await decir(oracion, resto[0] if resto else None)
-            if entregado and estado is not None:
-                estado.marcar_primer_audio()
+            primera = estado is not None and estado.t_primer_audio is None
+            await decir(oracion, resto[0] if resto else None, primera=primera,
+                        al_entregar=estado.marcar_primer_audio if estado is not None else None)
         except Exception as e:
             log(f"error hablando oración: {e}")
         cola.task_done()

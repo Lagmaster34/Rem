@@ -42,6 +42,40 @@ usa la otra).
   `generate`) y la precarga la repite luego. Antes de eso, una frase fija a medias hizo esperar
   10 s a la primera respuesta.
 
+**Voces que hablan japonés (mismo día, pedido de Esteban)**: «las voces japonesas no hablan
+japonés». Las voces con `idioma = "ja"` (s42 japonesa y s7, renombrada «s7, voz japonesa») dicen
+en japonés lo que en el chat sale en español. `habla.decir` traduce cada oración con Groq
+(`yoru/voz/traduccion.py`: system fijo, la oración como mensaje; caché en memoria; 4 s de tope) y
+manda el audio japonés con la nube en español (`mostrar`). Solo dentro de un turno que empezó el
+usuario. Si falla, la oración va en español con esa voz. La traducción entera va como un solo
+trozo japonés (las siglas como «FPS» no la parten). Frases fijas: `frases_escritorio_ja.json`,
+traducidas a mano (sin LLM fuera de un turno); la caché de esas voces incluye el idioma y la
+traducción. Medido: 0,30-0,60 s por oración (1,4 s la primera, con la conexión en frío). Primer
+prompt demasiado literal («Son NPC con pelo» → «los NPC tienen pelo»); con «traduce el sentido,
+no palabra por palabra» queda bien. Sin contexto de la pregunta, una respuesta suelta («Igual.»)
+puede traducirse corta de sentido.
+
+**Interruptor «Hablar en japonés» y más rapidez (mismo día)**: Esteban quería un interruptor para
+que las voces japonesas hablen japonés o español, y que empiecen antes. Preferencia `voz.japones`
+(por defecto sí; `habla.habla_japones()`), en la lista del botón de voces y en el panel ▸ Voz.
+Apagado: hablan español con su timbre japonés. La caché de frases fijas guarda las dos versiones
+(cambiar el interruptor no borra la otra); al cambiarlo se precargan las del otro idioma.
+Rapidez, sin tocar la calidad (qwen-tts 0.1.1 no genera por trozos: entrega cada audio entero):
+(1) la PRIMERA oración de cada respuesta, si es larga, se parte en su primera coma
+(`habla.partir_primera`: ≥14 caracteres la primera parte y ≥12 el resto; en japonés 6/5, en 、。)
+y suena la primera parte mientras se genera el resto; la segunda pieza va sin texto y la página
+alarga la nube de la primera. Medido con la app de Esteban abierta: español 4,7-6,0 s → 2,1 s;
+japonés 4,8 → 3,4 s. Solo la primera: partir todas suma ~0,5 s fijos por petición y, con Qwen más
+lento que el audio, alarga los huecos. (2) Con una voz japonesa, cada oración empieza a traducirse
+en cuanto sale del LLM (`habla.anticipar` desde `chat_sesion`), mientras suena la anterior.
+En la app, Qwen va a 1,4-1,9× lo que dura el audio (solo, ~1×): la CPU (cada paso del modelo lanza
+muchos kernels pequeños) compite con WebKit. Lo siguiente para ganar más sería CUDA graphs o
+`torch.compile` en el servidor (sin probar: hace falta la GPU libre).
+
+**Botón «Elegir la voz»** en la barra de la ventana (`ui_ventana.js`): lista con la elegida
+marcada y una línea por voz (`voces_disponibles()` manda `tipo` e `idioma`). Oculto con una sola
+voz.
+
 **GPU**: el servidor ocupa ~2,9 GB y ~3,4 GB generando (no los ~2 GB estimados). Medido con
 corriente: con Qwen cargado, Ollama sin `num_gpu` quedó 97 % en CPU (8 tok/s, contra ~50) y con el
 `num_gpu 99` de la app **no cargó** (`cudaMalloc failed: out of memory`). Qwen en CPU: 13,4 s para

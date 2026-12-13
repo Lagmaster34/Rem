@@ -1,7 +1,7 @@
 // web/avatar/ui_ventana.js — la interfaz del modo VENTANA: el avatar ocupa toda
 // la ventana y encima solo hay
 //   - una barra de iconos arriba a la derecha (IA/Eco, modelo, bailar, voz,
-//     fondo noche/atardecer/auto, historial y borrar),
+//     elegir la voz, fondo noche/atardecer/auto, historial y borrar),
 //   - una burbuja de entrada abajo a la derecha que se abre al pulsarla o al
 //     empezar a escribir (con el micrófono dentro),
 //   - el historial (Ctrl+H), que es el panel de chat de siempre
@@ -19,6 +19,7 @@ const _ICONOS_VT = {
   bailar: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
   vozOn: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
   vozOff: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M22 9l-6 6M16 9l6 6"/>',
+  voces: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.6 2.7-6 6-6s6 2.4 6 6"/><path d="M16.5 6a4 4 0 0 1 0 5M19.5 3.5a8 8 0 0 1 0 10"/>',
   noche: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
   atardecer: '<path d="M3 19h18M6 15.5a6 6 0 0 1 12 0M12 4v3M4.6 8.6l2 2M19.4 8.6l-2 2"/>',
   auto: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
@@ -48,12 +49,14 @@ function crearUiVentana() {
     <button type="button" class="vt-btn" data-accion="modelo" data-tip="Modelo del avatar">${_svgVt('modelo')}</button>
     <button type="button" class="vt-btn" data-accion="bailar" data-tip="Bailar">${_svgVt('bailar')}</button>
     <button type="button" class="vt-btn" data-accion="voz" data-tip="Silenciar la voz">${_svgVt('vozOn')}</button>
+    <button type="button" class="vt-btn" data-accion="voces" data-tip="Elegir la voz" hidden>${_svgVt('voces')}</button>
     <button type="button" class="vt-btn" data-accion="escena" data-tip="Fondo">${_svgVt('auto')}</button>
     <button type="button" class="vt-btn" data-accion="encuadre" data-tip="Lugar y distancia de ${NOMBRE_PERSONAJE}">${_svgVt('encuadre')}</button>
     <span class="vt-sep"></span>
     <button type="button" class="vt-btn" data-accion="historial" data-tip="Historial (Ctrl+H)">${_svgVt('historial')}</button>
     <button type="button" class="vt-btn" data-accion="borrar" data-tip="Borrar la conversación">${_svgVt('borrar')}</button>
     <div id="vt-modelos" class="vt-pop" hidden></div>
+    <div id="vt-voces" class="vt-pop" hidden></div>
     <div id="vt-encuadre" class="vt-pop" hidden>
       <div class="vt-enc-titulo">Lugar y distancia</div>
       <label class="vt-enc-fila"><span>Lugar</span><input type="range" data-que="lugar" step="0.01"><b></b></label>
@@ -97,6 +100,7 @@ function crearUiVentana() {
   $baile.addEventListener('click', () => ctrl.alternarBaile());
   $btnModelo.addEventListener('click', () => {
     const abrir = $pop.hidden;
+    if (abrir) abrirVoces(false);   // uno a la vez
     $pop.hidden = !abrir;
     ctrl.alternarModelos(abrir);
     $btnModelo.classList.toggle('activo', abrir);
@@ -127,6 +131,7 @@ function crearUiVentana() {
     $enc.hidden = !abrir;
     $btnEnc.classList.toggle('activo', abrir);
     if (abrir && !$pop.hidden) $btnModelo.click();   // uno a la vez
+    if (abrir) abrirVoces(false);
     if (abrir) pintarEnc();
   };
   window.abrirEncuadreVentana = () => abrirEnc(true);
@@ -144,6 +149,77 @@ function crearUiVentana() {
     pintarEnc();
   });
   setInterval(pintarEscena, 30000);
+
+  // ── Elegir la voz: la lista de las voces con sus archivos (prefs_estado), la
+  // elegida marcada. Lo mismo que el clic derecho ▸ Voz y el panel ▸ Voz. Si
+  // solo hay una voz, el botón no se ve. ──
+  const $btnVoces = $('[data-accion="voces"]'), $voces = $('#vt-voces');
+  const DESC_VOZ = {
+    piper: 'La de siempre: rápida, en tu PC',
+    rvc: 'Otra voz sobre la de siempre',
+    qwen: 'Español y japonés con la misma voz · tarda un poco más en empezar',
+  };
+  const pintarVoces = () => {
+    $btnVoces.hidden = _vocesLista.length < 2;
+    $btnVoces.dataset.tip = `Voz: ${nombreVoz()} (pulsa para elegir otra)`;
+    $voces.replaceChildren();
+    const titulo = document.createElement('div');
+    titulo.className = 'vt-enc-titulo';
+    titulo.textContent = `Voz de ${NOMBRE_PERSONAJE}`;
+    $voces.appendChild(titulo);
+    for (const v of _vocesLista) {
+      const actual = v.id === _vozModelo;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'vt-voz-item' + (actual ? ' actual' : '');
+      b.setAttribute('aria-pressed', String(actual));
+      const nombre = document.createElement('span');
+      nombre.textContent = actual ? `✓ ${v.nombre}` : v.nombre;
+      const desc = document.createElement('small');
+      desc.textContent = v.idioma !== 'ja' ? DESC_VOZ[v.tipo] ?? ''
+        : _vozJapones ? 'Habla en japonés · las nubes y el chat, en español'
+        : 'Timbre japonés, hablando en español («Hablar en japonés» apagado)';
+      b.append(nombre, desc);
+      b.addEventListener('click', () => {
+        abrirVoces(false);
+        if (actual) return;
+        elegirVoz(v.id);
+        aviso(`Voz: ${v.nombre}${v.tipo === 'qwen' ? ' (la primera frase puede salir con la de siempre mientras se prepara)' : ''}`, 4000);
+      });
+      $voces.appendChild(b);
+    }
+    // «Hablar en japonés»: para las voces japonesas (si hay alguna).
+    if (_vocesLista.some(v => v.idioma === 'ja')) {
+      const fila = document.createElement('label');
+      fila.className = 'vt-voz-japones';
+      const caja = document.createElement('input');
+      caja.type = 'checkbox';
+      caja.checked = _vozJapones;
+      caja.addEventListener('change', () => {
+        _vozJapones = caja.checked;   // al momento; el servidor lo confirma
+        if (_wsAbierto()) _ws.send(JSON.stringify({ tipo: 'prefs_set', seccion: 'voz', cambios: { japones: caja.checked } }));
+        aviso(caja.checked ? 'Las voces japonesas hablan en japonés (las nubes, en español)'
+                           : 'Las voces japonesas hablan en español', 3500);
+        pintarVoces();
+      });
+      const txt = document.createElement('span');
+      txt.innerHTML = '<b>Hablar en japonés</b><small>Las voces japonesas dicen en japonés lo que en el chat sale en español. Apagado: hablan en español con la misma voz.</small>';
+      fila.append(caja, txt);
+      $voces.appendChild(fila);
+    }
+  };
+  function abrirVoces(abrir = $voces.hidden) {
+    $voces.hidden = !abrir;
+    $btnVoces.classList.toggle('activo', abrir);
+    if (!abrir) return;
+    if (!$pop.hidden) cerrarPop();   // uno a la vez
+    if (!$enc.hidden) abrirEnc(false);
+    pintarVoces();
+  }
+  $btnVoces.addEventListener('click', () => abrirVoces());
+  document.addEventListener('pointerdown', e => {
+    if (!$voces.hidden && !e.target.closest?.('#vt-voces, [data-accion="voces"]')) abrirVoces(false);
+  });
 
   // ── Historial ──
   const alternarHistorial = (abrir = !panel.classList.contains('abierto')) => {
@@ -183,6 +259,7 @@ function crearUiVentana() {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'h') { e.preventDefault(); alternarHistorial(); return; }
     if (e.key === 'Escape') {
       if (!$pop.hidden) { cerrarPop(); return; }
+      if (!$voces.hidden) { abrirVoces(false); return; }
       if (panel.classList.contains('abierto') && document.activeElement !== $input) { alternarHistorial(false); return; }
       if (document.activeElement === $input && !$input.value) { $input.blur(); return; }
       return;
@@ -277,6 +354,7 @@ function crearUiVentana() {
   // Al conectar llega la preferencia de voz (prefs_estado): sin esto el panel
   // supondría la voz activa y las nubes esperarían un audio que no va a llegar.
   window.__remPrefs = (seccion, v) => {
+    if (seccion === 'voz') pintarVoces();   // la lista y la elegida (también si la cambian en otro sitio)
     if (seccion === 'voz' && typeof v?.activa === 'boolean') window.__remChat.onVozActual(v.activa);
     else if (seccion === 'avatar' && v) aplicarPrefsAvatar(v);   // reacciones a los clics (escritorio_ui.js)
   };
@@ -331,6 +409,7 @@ function _crearNubes() {
     setTimeout(() => n.el.remove(), 500);
     lista = lista.filter(x => x !== n);
   }
+  let ultimaNubeAudio = null;   // la nube de la última oración que sonó
   function agregar(texto, clase = 'yoru', vidaS = null) {
     texto = String(texto ?? '').trim();
     if (!texto) return null;
@@ -370,10 +449,19 @@ function _crearNubes() {
 
   const api = {
     alSonarAudio(item) {
-      if (!item.texto) return;
+      if (!item.texto) {
+        // Segunda parte de una oración partida (habla.partir_primera): sigue
+        // la nube de la primera mientras suene.
+        if (ultimaNubeAudio && lista.includes(ultimaNubeAudio) && !ultimaNubeAudio.saliendo) {
+          ultimaNubeAudio.muere = Infinity;
+          item.nube = ultimaNubeAudio;
+        }
+        return;
+      }
       turno.conAudio = true;
       turno.pendientes = []; turno.buffer = '';   // con audio, el texto lo dice el audio
       item.nube = agregar(item.texto, 'yoru');
+      ultimaNubeAudio = item.nube;
     },
     alTerminarAudio(item) {
       if (item.nube) item.nube.muere = performance.now() + N.permanenciaS * 1000;

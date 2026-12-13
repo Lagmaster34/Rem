@@ -322,6 +322,10 @@ ESQUEMA: dict[str, dict[str, Campo]] = {
         # Qué voz habla: "yoru" (Piper) o una con convertidor RVC
         # (config.toml [tts.voces]). Se aplica en la siguiente frase.
         "modelo": Campo(_validar_voz, config.voz_por_defecto),
+        # Las voces que hablan en japonés (config.toml idioma = "ja"): encendido,
+        # dicen en japonés lo que el chat muestra en español; apagado, hablan
+        # español con su mismo timbre.
+        "japones": Campo(_bool_campo("Hablar en japonés"), lambda: True),
     },
     # Pestaña Micrófono (etapa 5): el resto de la voz de entrada (umbrales,
     # tiempos, frases inventadas) está en config.toml [stt.voz].

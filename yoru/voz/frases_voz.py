@@ -119,7 +119,7 @@ def _identidad_qwen(voz_id: str, datos: dict) -> str:
     config.toml, la siguiente frase ya va con la identidad nueva."""
     q = config.leer_config_qwen()
     h = hashlib.sha256(f"{_VERSION_QWEN}|{_identidad_modelo()}|{q['modelo']}|"
-                       f"semilla={q['semilla']}".encode())
+                       f"semilla={q['semilla']}|idioma={datos.get('idioma')}".encode())
     for cod, (ruta, texto) in sorted(datos["refs"].items()):
         h.update(f"|{cod}|{os.path.abspath(ruta)}|{texto}".encode())
         try:
@@ -151,6 +151,24 @@ def _hablable(texto_voz: str) -> bool:
     return any(c.isalpha() for c in texto_voz)
 
 
+def _lo_que_dice(texto: str, voz_id: str, japones: bool | None = None) -> str:
+    """La frase tal cual o, con una voz que habla en japonés (idioma = "ja" y
+    el interruptor encendido), su traducción escrita a mano (sin ella, la
+    frase en español)."""
+    datos = config.leer_voces().get(voz_id, {})
+    if japones is None:
+        from yoru.voz import habla
+        japones = habla.habla_japones(datos)
+    if japones and datos.get("idioma") == "ja":
+        from yoru.voz import traduccion
+        return traduccion.frase_fija(texto) or texto
+    return texto
+
+
+def _clave_frase(voz: str, texto: str, original: str, voz_id: str) -> str:
+    return _clave(voz if original == texto else f"{voz}|ja={original}", voz_id)
+
+
 def _leer_cache(wav, meta):
     if os.path.exists(wav) and os.path.exists(meta):
         try:
@@ -169,9 +187,10 @@ def _guardar(carpeta, wav, meta, texto, voz, audio, sr, timeline):
     os.replace(meta + ".tmp", meta)
 
 
-def _obtener_qwen(texto, voz, voz_id, carpeta, wav, meta, precargando):
+def _obtener_qwen(texto, voz, voz_id, carpeta, wav, meta, precargando, original):
     """Una frase de una voz Qwen: de su caché; si no está y es para decirla
-    ya, la de Yoru (generarla tardaría segundos); al precargar, se genera."""
+    ya, la de Yoru (generarla tardaría segundos); al precargar, se genera.
+    `original`: lo que dice la voz (la frase, o su traducción al japonés)."""
     r = _leer_cache(wav, meta)
     if r:
         return r
@@ -184,7 +203,7 @@ def _obtener_qwen(texto, voz, voz_id, carpeta, wav, meta, precargando):
             return r
         t0 = time.perf_counter()
         audio, sr, timeline, _alin = habla.sintetizar_qwen(
-            voz, voz_id, original=texto, fondo=True, esperar=qwen_cliente.ARRANQUE_MAX_S)
+            voz, voz_id, original=original, fondo=True, esperar=qwen_cliente.ARRANQUE_MAX_S)
         if len(audio) == 0:
             return None
         _guardar(carpeta, wav, meta, texto, voz, audio, sr, timeline)
@@ -202,11 +221,12 @@ def obtener(texto: str, voz_id: str | None = None, precargando: bool = False):
         return None
     voz_id = _voz_efectiva(voz_id)
     carpeta = _dir_cache(voz_id)
-    clave = _clave(voz, voz_id)
+    original = _lo_que_dice(texto, voz_id)
+    clave = _clave_frase(voz, texto, original, voz_id)
     wav = os.path.join(carpeta, f"{clave}.wav")
     meta = os.path.join(carpeta, f"{clave}.json")
     if _es_qwen(voz_id):
-        return _obtener_qwen(texto, voz, voz_id, carpeta, wav, meta, precargando)
+        return _obtener_qwen(texto, voz, voz_id, carpeta, wav, meta, precargando, original)
     with _lock:
         if os.path.exists(wav) and os.path.exists(meta):
             try:
@@ -275,6 +295,12 @@ def precargar(voz_id: str | None = None):
             continue
         if r:
             vigentes.add(os.path.splitext(os.path.basename(r[0]))[0])
+        if qwen and config.leer_voces().get(voz_id, {}).get("idioma") == "ja":
+            # La versión del otro idioma (el interruptor «Hablar en japonés»)
+            # se conserva: volver a cambiarlo no la regenera.
+            voz = _texto_voz(t)
+            for japones in (True, False):
+                vigentes.add(_clave_frase(voz, t, _lo_que_dice(t, voz_id, japones), voz_id))
     borradas = 0
     if os.path.isdir(carpeta):
         for nombre in os.listdir(carpeta):

@@ -170,12 +170,14 @@ def leer_voces() -> dict:
     convertidor) o "qwen" (Qwen3-TTS por clonación, servidor aparte).
     `rvc` es la ruta absoluta del generador ONNX o None (Piper tal cual).
     `refs` (solo Qwen): {idioma: (ruta absoluta del audio, su texto exacto)}.
+    `idioma` (solo Qwen): "ja" si la voz habla siempre en japonés (se traduce
+    lo que dice, ver yoru/voz/traduccion.py); None si habla lo que se escribe.
     `disponible`: están sus archivos (una voz RVC necesita también el HuBERT;
     una Qwen, al menos una referencia y el Python de su entorno).
     Siempre hay una "yoru" (Piper sola), aunque config.toml no la declare."""
     tts = _seccion_tts()
     voces = {"yoru": {"nombre": "Yoru", "motor": "piper", "rvc": None, "semitonos": 0.0,
-                      "refs": {}, "disponible": True}}
+                      "refs": {}, "idioma": None, "disponible": True}}
     hubert_ok = os.path.isfile(leer_hubert_rvc())
     qwen_ok = None
     for vid, d in dict(tts.get("voces", {})).items():
@@ -191,8 +193,10 @@ def leer_voces() -> dict:
                     ruta = _ruta_abs(os.path.expanduser(str(ruta)))
                     if os.path.isfile(ruta):
                         refs[cod] = (ruta, texto)
+            idioma = str(d.get("idioma", "")).strip().lower()
             voces[vid] = {"nombre": str(d.get("nombre", vid)), "motor": "qwen", "rvc": None,
-                          "semitonos": 0.0, "refs": refs, "disponible": qwen_ok and bool(refs)}
+                          "semitonos": 0.0, "refs": refs, "idioma": "ja" if idioma == "ja" else None,
+                          "disponible": qwen_ok and bool(refs)}
             continue
         rvc = _ruta_abs(d["rvc"]) if d.get("rvc") else None
         try:
@@ -200,7 +204,7 @@ def leer_voces() -> dict:
         except (TypeError, ValueError):
             semitonos = 0.0
         voces[vid] = {"nombre": str(d.get("nombre", vid)), "motor": "piper", "rvc": rvc,
-                      "semitonos": semitonos, "refs": {},
+                      "semitonos": semitonos, "refs": {}, "idioma": None,
                       "disponible": rvc is None or (hubert_ok and os.path.isfile(rvc))}
     return voces
 

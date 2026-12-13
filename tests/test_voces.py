@@ -216,6 +216,101 @@ def test_qwen_identidad_frases():
     assert frases_voz._dir_cache(vid) != frases_voz._dir_cache("yoru")
 
 
+def test_tabla_frases_japones():
+    """Cada frase fija hablable tiene su traducción, y es japonés."""
+    from yoru.voz import frases_voz, traduccion
+    from yoru.voz.qwen_cliente import _es_japones
+    faltan = [t for t in frases_voz.textos() if any(c.isalpha() for c in t) and not traduccion.frase_fija(t)]
+    assert not faltan, faltan
+    for t in frases_voz.textos():
+        ja = traduccion.frase_fija(t)
+        if ja and any(c.isalpha() for c in t):
+            assert any(_es_japones(c) for c in ja), (t, ja)
+
+
+def test_traduccion_con_groq_falso():
+    import asyncio
+    from yoru.voz import traduccion
+    from yoru.llm.base import TextDelta
+
+    class Falso:
+        def __init__(self, respuesta):
+            self.respuesta, self.pedidos = respuesta, []
+
+        async def stream_chat(self, system, messages, tools=None):
+            self.pedidos.append((system, messages[-1].content))
+            for trozo in self.respuesta:
+                yield TextDelta(trozo)
+
+    real = traduccion._provider
+    try:
+        traduccion._cache.clear()
+        traduccion._provider = Falso(["「もう開いた", "よ、ご主人様。」\n(nota)"])
+        assert asyncio.run(traduccion.a_japones("Ya lo abrí, Amo.")) == "もう開いたよ、ご主人様。"
+        assert asyncio.run(traduccion.a_japones("Ya lo abrí, Amo.")) == "もう開いたよ、ご主人様。"
+        assert len(traduccion._provider.pedidos) == 1        # la segunda, de la caché
+        assert traduccion._provider.pedidos[0][0] == traduccion.SISTEMA   # system fijo
+        traduccion._provider = Falso(["Ya lo abrí."])           # sin japonés: no vale
+        assert asyncio.run(traduccion.a_japones("Otra cosa.")) is None
+    finally:
+        traduccion._provider = real
+        traduccion._cache.clear()
+
+
+def test_voz_japonesa_habla_japones():
+    """Con una voz idioma = "ja", la oración traducida va entera en japonés
+    (aunque traiga siglas en letras), y sin traducción va en español."""
+    vid = next((v for v, d in config.leer_voces().items()
+                if d["motor"] == "qwen" and d["idioma"] == "ja" and d["disponible"]), None)
+    if not vid or not _hay_piper():
+        print("  (sin voz Qwen japonesa o sin Piper: se salta)")
+        return
+    from yoru.voz import habla
+
+    def probar(falso):
+        habla.sintetizar("Me bajas los FPS.", vid, "FPSが下がるでしょ。")
+        assert falso.pedidos == [("FPSが下がるでしょ。", vid, "ja")], falso.pedidos
+        falso.pedidos.clear()
+        habla.sintetizar("Me bajas los FPS.", vid, "Me bajas los FPS.")   # traducción fallida
+        assert [p[2] for p in falso.pedidos] == ["es"], falso.pedidos
+    _con_qwen_falso(probar)
+
+
+def test_partir_primera():
+    from yoru.voz.habla import partir_primera
+    assert partir_primera("No es que me importe, pero podrías darme las gracias.", "es") == (
+        "No es que me importe,", "pero podrías darme las gracias.")
+    assert partir_primera("Hola, Amo.", "es") is None                   # corta
+    assert partir_primera("Ya abrí el navegador y no tiene comas.", "es") is None
+    assert partir_primera("Sí, claro, ya abrí el navegador que pediste.", "es") is None   # «Sí, claro,» es poco
+    assert partir_primera("Ya abrí el navegador, Amo, y ahora a trabajar.", "es") == (
+        "Ya abrí el navegador,", "Amo, y ahora a trabajar.")
+    assert partir_primera("別に気にしてないけど、礼くらい言ってもいいんじゃない。", "ja") == (
+        "別に気にしてないけど、", "礼くらい言ってもいいんじゃない。")
+    assert partir_primera("バカ。", "ja") is None
+
+
+def test_interruptor_japones():
+    """voz.japones apagado: las voces japonesas hablan español (sin traducir) y
+    sus frases fijas tienen otra clave; las demás voces, igual siempre."""
+    from yoru import preferencias
+    from yoru.voz import habla, frases_voz
+    voces = config.leer_voces()
+    vid = next((v for v, d in voces.items() if d["idioma"] == "ja" and d["disponible"]), None)
+    real = preferencias.obtener
+    try:
+        for valor in (True, False):
+            preferencias.obtener = lambda sec, _r=real, _v=valor: {**_r(sec), "japones": _v} if sec == "voz" else _r(sec)
+            assert habla.habla_japones(voces["yoru"]) is False
+            if vid:
+                assert habla.habla_japones(voces[vid]) is valor
+                t = "¿Qué quieres, Amo?"
+                dice = frases_voz._lo_que_dice(t, vid)
+                assert (dice != t) is valor, dice
+    finally:
+        preferencias.obtener = real
+
+
 if __name__ == "__main__":
     for nombre, f in list(globals().items()):
         if nombre.startswith("test_") and callable(f):

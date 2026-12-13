@@ -16,6 +16,7 @@ let _ws = null;
 let _modelosLista = [];   // modelos_lista del servidor: los VRM y los Live2D, cada uno con su motor
 let _vocesLista = [];     // voces con sus archivos ([{id, nombre}], de prefs_estado): Yoru, Megumin…
 let _vozModelo = null;    // la voz elegida (preferencia voz.modelo)
+let _vozJapones = true;   // «Hablar en japonés» de las voces japonesas (voz.japones)
 
 // Elegir la voz que habla (menús del clic derecho): se guarda en preferencias y
 // la siguiente frase ya sale con ella.
@@ -189,6 +190,7 @@ function aplicarPrefsGenerales(seccion, valores) {
   if (seccion === 'apariencia') motor.escena?.aplicar(valores);
   if (seccion === 'voz' && typeof valores.volumen === 'number') _audioEl.volume = _sonidoEl.volume = clamp(valores.volumen, 0, 1);
   if (seccion === 'voz' && typeof valores.modelo === 'string') _vozModelo = valores.modelo;
+  if (seccion === 'voz' && typeof valores.japones === 'boolean') _vozJapones = valores.japones;
   window.__remPrefs?.(seccion, valores);
 }
 
