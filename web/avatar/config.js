@@ -560,13 +560,14 @@ const CONFIG = {
   // aparece. Si el perfil no resuelve nada, se cae a la autodetección por los
   // binds de las vocales.
   //
-  // Los cuatro modelos actuales son de VRoid y comparten nombres (Fcl_MTH_*,
+  // Los cinco modelos actuales son de VRoid y comparten nombres (Fcl_MTH_*,
   // índices 25-43, comprobado en el JSON de cada .vrm): usan VISEMAS_VROID.
   modelos: {
     'models/vrm/neru.vrm': { lipsync: { visemas: VISEMAS_VROID } },
     'models/vrm/ls15.vrm': { lipsync: { visemas: VISEMAS_VROID } },
     'models/vrm/lili.vrm': { lipsync: { visemas: VISEMAS_VROID } },
     'models/vrm/noir.vrm': { lipsync: { visemas: VISEMAS_VROID } },
+    'models/vrm/yoru.vrm': { lipsync: { visemas: VISEMAS_VROID } },
   },
   modeloPorDefecto: 'models/vrm/neru.vrm',
 };
